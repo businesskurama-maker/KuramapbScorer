@@ -1408,3 +1408,30 @@ body.q-on .display { grid-template-rows: auto 1fr auto auto; }
 .q-call.stand { z-index: 10; }
 .q-call.stand ~ .overlay, body:has(.q-call.stand:not(.hidden)) #endOverlay { display: none; }
 .qc-stand { grid-auto-flow: column; }
+
+/* ---------- Offline link (hotspot + QR handshake) ---------- */
+#pairOverlay .pair-actions .off-btn { grid-column: 1 / -1; border-color: rgba(0,229,255,.45); color: var(--cyan, #00e5ff); }
+#offOverlay { z-index: 30; }
+.off-card { width: min(1100px, 94vw); max-height: 96vh; overflow: auto; padding: 4vh 3.4vw; border-radius: 3vh; background: var(--navy-900); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2vh; text-align: center; align-items: center; }
+.off-card h1 { font-size: clamp(22px, 3.6vh, 40px); margin: 0; }
+.off-pre { margin: 0; max-width: 820px; color: var(--ink-2, #9fb0c8); font-size: clamp(13px, 2vh, 19px); line-height: 1.45; }
+.off-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; width: 100%; }
+.off-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.4vh; padding: 2.4vh 1.6vw; border-radius: 2vh; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.off-step p { margin: 0; font-size: clamp(13px, 2vh, 19px); line-height: 1.4; }
+.off-n { position: absolute; top: -14px; left: 16px; width: 32px; height: 32px; border-radius: 50%; background: #39ff14; color: #06120a; font-weight: 800; display: grid; place-items: center; }
+.off-qr { width: min(36vh, 34vw); aspect-ratio: 1; background: #fff; border-radius: 1.4vh; padding: 1.2vh; display: grid; place-items: center; color: #0b1228; font-weight: 700; }
+.off-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.off-cam { position: relative; width: min(36vh, 34vw); aspect-ratio: 1; border-radius: 1.4vh; overflow: hidden; background: #000; }
+.off-cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.off-status { min-height: 1.6em; font-weight: 700; font-size: clamp(14px, 2.2vh, 20px); color: var(--ink-2, #9fb0c8); }
+.off-status.ok { color: #39ff14; } .off-status.bad { color: #ff6b7a; }
+#offOverlay .pair-actions { justify-content: center; }
+@media (max-width: 760px) { .off-steps { grid-template-columns: 1fr; } .off-qr, .off-cam { width: min(70vw, 40vh); } }
+/* phone: offline answer code */
+.off-ans { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; background: rgba(4,7,16,.96); }
+.off-ans-card { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.off-ans-card h2 { margin: 0; font-size: 22px; }
+.off-ans-qr { width: min(86vw, 380px); aspect-ratio: 1; background: #fff; border-radius: 18px; padding: 14px; display: grid; place-items: center; color: #0b1228; font-weight: 700; }
+.off-ans-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.off-ans-msg { margin: 0; font-weight: 700; color: #39ff14; min-height: 1.3em; }
+.off-ans-tip { margin: 0; font-size: 13px; color: var(--ink-2, #9fb0c8); }

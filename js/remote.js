@@ -101,7 +101,7 @@
     $('statusTxt').textContent = 'Not paired';
   }
   function join(c) {
-    leaving = false;
+    leaving = false; offlineLink = false; $('offAns').classList.add('hidden');
     $('joinTitle').textContent = 'Scan the scoreboard'; $('joinHint').textContent = 'Point your camera at the QR code on the TV or tablet.';
     code = PBLink.normCode(c);
     if (code.length !== 6) { $('joinErr').textContent = 'Codes are 6 characters.'; return; }
@@ -114,6 +114,33 @@
     link = PBLink.client({ code, onState, onStatus: setStatus, onMessage: onLinkMessage });
     keepAwake();
   }
+  /* ---------- Offline link (no internet): the phone's hotspot + a QR handshake with the laptop ---------- */
+  let offlineLink = false;
+  function joinOffline(text) {
+    leaving = false; offlineLink = true; code = 'OFFLINE';
+    setMode('solo'); store.del('aopb.remoteCode'); history.replaceState(null, '', 'remote.html');
+    if (link) link.destroy();
+    cancelAnimationFrame(scanRaf);   // keep the camera on until the answer code is ready (the browser then shares the real hotspot address)
+    $('offAns').classList.remove('hidden'); $('offAnsQr').innerHTML = '<span>Making your code…</span>'; $('offAnsMsg').textContent = '';
+    const showAnswer = async (ans) => {
+      stopScan();
+      if (typeof qrcode === 'undefined') await loadScript(PBCommon.LIBS.qr).catch(() => {});
+      if (typeof qrcode === 'undefined') { $('offAnsQr').innerHTML = '<span>QR maker not saved on this phone. Open the remote once with internet.</span>'; return; }
+      const qr = qrcode(0, 'L'); qr.addData(ans); qr.make();
+      $('offAnsQr').innerHTML = '<img alt="Show this to the laptop camera" src="' + qr.createDataURL(8, 0) + '">';
+      $('offAnsMsg').textContent = 'Waiting for the laptop…';
+    };
+    link = PBLink.offlineClient({ offer: text, onAnswer: showAnswer, onState, onMessage: onLinkMessage, onStatus: (st) => {
+      if (st === 'badcode') { stopScan(); $('offAns').classList.add('hidden'); offlineLink = false; showJoin('That offline code could not be read. Tap “New offline code” on the laptop and scan again.'); return; }
+      if (st === 'connected') { $('offAns').classList.add('hidden'); $('join').classList.add('hidden'); $('ctrl').classList.remove('hidden'); flash('Linked offline'); buzz([40, 60, 40]); keepAwake(); }
+      if (st === 'lost' && offlineLink && !leaving && $('offAns').classList.contains('hidden')) {
+        offlineLink = false; const l = link; link = null; connected = false; try { l && l.destroy(); } catch (e) {}
+        setStatus('lost'); showJoin('Offline link lost. On the laptop tap “No internet? Offline link”, then scan its new code.'); return;
+      }
+      setStatus(st);
+    } });
+  }
+  $('offAnsCancel').onclick = () => { $('offAns').classList.add('hidden'); offlineLink = false; if (link) { link.destroy(); link = null; } stopScan(); showJoin(''); };
   $('joinBtn').onclick = () => join($('codeIn').value);
   $('codeIn').addEventListener('input', (e) => { e.target.value = PBLink.normCode(e.target.value); });
   $('codeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(e.target.value); });
@@ -160,7 +187,7 @@
     g.classList.toggle('hidden', !state);
     const locked = state === 'denied' && opts.reason === 'OTHER_DEVICE';
     const liveEnded = state === 'denied' && opts.reason === 'LIVE_ENDED';
-    const offer = state === 'denied' && !locked && !liveEnded;   // no pass (or a hiccup) → show packages, never a dead end
+    const offer = state === 'denied' && !locked && !liveEnded && opts.reason !== 'OFFLINE_NO_PASS';   // no pass (or a hiccup) → show packages, never a dead end
     shopKind = (state === 'denied' && (opts.reason === 'NO_LIVE_PASS' || mode === 'act')) ? 'live' : 'solo';
     g.classList.toggle('bad', locked);
     g.classList.toggle('offer', offer);
@@ -188,7 +215,8 @@
         : 'Signed in as ' + who + '. Pick a donation to the support fund, send it with InstaPay, and your scoring time unlocks once the developer confirms it.';
       if (opts.reason === 'OTHER_DEVICE') $('gateBody').textContent += ' Email dinkykongsupport@gmail.com.';
       if (!locked && p && p.trial_until && new Date(p.trial_until) <= new Date()) $('gateBody').textContent = 'Your 7 free days have ended — thanks for trying DinkyKong! ' + $('gateBody').textContent;
-      if (liveEnded) { $('gateTitle').textContent = 'LIVE pass ended'; $('gateBody').textContent = 'The organizer’s LIVE pass for this screen has ended. Ask them to renew it on the LIVE screen, then tap Try again.'; }
+      if (opts.reason === 'OFFLINE_NO_PASS') { $('gateTitle').textContent = 'No saved pass on this phone'; $('gateBody').textContent = 'Offline play uses the pass saved the last time this phone was online. Connect to the internet once, open the scoreboard with your pass, then offline play works until the pass ends.'; }
+      else if (liveEnded) { $('gateTitle').textContent = 'LIVE pass ended'; $('gateBody').textContent = 'The organizer’s LIVE pass for this screen has ended. Ask them to renew it on the LIVE screen, then tap Try again.'; }
       else if (shopKind === 'live' && !locked) { $('gateTitle').textContent = 'Get a LIVE pass'; $('gateBody').textContent = 'Signed in as ' + who + '. Pick how long you need LIVE — from PHP 20 per hour. It unlocks up to 6 courts on one screen, a referee remote for every court and the OBS lower third.'; }
     }
     if (state === 'signin' && mode === 'act') { $('gateTitle').textContent = 'Organizer sign-in'; $('gateBody').textContent = 'Sign in with Google to activate LIVE on this screen. New accounts get 7 free days. After that, a LIVE pass (from PHP 20 / hour) covers every court and the OBS lower third.'; }
@@ -198,6 +226,7 @@
   async function sendAuth(force) {
     if (!link || !connected) return;
     if (!AUTH) { if (mode === 'act') link.sendMsg({ t: 'auth', device }); return; }   // no sign-in configured: the LIVE screen opens straight away
+    if (offlineLink) { setGate('checking'); link.sendMsg({ t: 'auth', device, offline: savedPass() }); return; }   // no internet: the laptop checks the pass saved on this phone
     if (mode === 'live' && !force) { authed = true; return; }   // LIVE court: the organizer's LIVE pass covers referees
     if (!PBAuth.user) { authed = false; setGate('signin'); return; }
     if (!force && Date.now() - lastAuthSend < 4000) return;
@@ -208,7 +237,17 @@
     link.sendMsg({ t: 'auth', token, device });
   }
 
+  // the pass this phone had the last time it was online (used for offline play until it ends)
+  function savedPass() {
+    const p = store.get('aopb.myPass', null), pu = PBAuth.passUntil && PBAuth.passUntil();
+    const best = p && new Date(p.until) > new Date() ? p : null;
+    if (pu && pu > new Date() && (!best || pu > new Date(best.until))) return { until: pu.toISOString(), name: (PBAuth.user && PBAuth.user.name) || (best && best.name) || '', email: (PBAuth.user && PBAuth.user.email) || (best && best.email) || '', brand: !!(best && best.brand) };
+    return best;
+  }
+  function rememberPass(m) { if (m && m.until && !m.offline) store.set('aopb.myPass', { until: m.until, name: m.name || (PBAuth.user && PBAuth.user.name) || '', email: m.email || (PBAuth.user && PBAuth.user.email) || '', brand: !!m.brand }); }
+
   async function silentAuth() {   // quiet pass re-check requested by the scoreboard
+    if (offlineLink) return;
     if (!AUTH || !link || !connected || !PBAuth.user) return;
     const token = await PBAuth.accessToken(); if (!token) return;
     link.sendMsg({ t: 'auth', token, device, silent: true });
@@ -221,6 +260,7 @@
     if (m.t === 'tourOk' && mode === 'live') { flash('Tournament restarted · match 1 is on court'); buzz([40, 60, 40]); return; }
     if (m.t === 'tourErr' && mode === 'live') { flash(m.reason || 'Could not restart'); return; }
     if (onClubMsg(m) || onTourMsg(m)) return;
+    if (m.t === 'authok' && mode === 'solo') rememberPass(m);
     if (m.t === 'authok' && m.silent) { authed = true; if (mode === 'solo') { clubOK = !AUTH || !!m.brand; renderClub(); } return; }
     if (m.t === 'authok' && mode === 'act') { authRetries = 0; authed = true; setGate(null); showActDone(m); buzz([40, 60, 40]); return; }
     if (m.t === 'authok' && mode === 'live') { authed = true; setGate(null); return; }
@@ -916,6 +956,7 @@
             const img = ctx.getImageData(0, 0, cv.width, cv.height); const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
             if (r) text = r.data;
           }
+          if (PBLink.isOffer(text)) { buzz([30, 40, 30]); joinOffline(text); return; }
           const c = text && codeFromText(text);
           if (c && c.length === 6) { buzz([30, 40, 30]); flash('Scoreboard found'); join(c); return; }
         } catch (e) {}
@@ -960,6 +1001,7 @@
   let lastHeard = Date.now(), relinkN = 0, relinkAt = 0;
   function heard() { lastHeard = Date.now(); relinkN = 0; }
   function relink(why) {
+    if (offlineLink) return;   // an offline (hotspot) link can't rebuild itself: the laptop must show a new code
     if (!code || leaving || !$('join').classList.contains('hidden')) return;
     relinkAt = Date.now(); relinkN++; lastHeard = Date.now();
     try { if (link) link.destroy(); } catch (e) {}

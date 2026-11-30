@@ -36,6 +36,7 @@
 </style>
 </head>
 <body>
+<div class="lt-card" id="card"></div>
 <div class="lv-strip off" id="strip"></div>
 <div class="off" id="tb"></div>
 <div class="obs-note hidden" id="note"></div>
@@ -52,6 +53,9 @@
   if (!key) { say('Missing OBS link key — copy the link again from the LIVE screen.'); return; }
   let last = 0, relay = null, lastMsg = null;
   const brand = { id: null, logo: null, caption: '' };
+  const logos = {}, asked = {};   // team logos by team key: { v, data }
+  const cardEl = document.getElementById('card');
+  const teamLogo = (n) => { const l = logos[PBStrip.teamKey(n)]; return l ? l.data : null; };
   const tb = document.getElementById('tb');
   const e = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function board(b) {
@@ -71,11 +75,16 @@
     if (m.brand && m.brand !== brand.id && relay) relay.send({ t: 'brand?' });   // logo changed → fetch it once
     board(m.on ? m.tour : null);
     if (!m.on) { strip.classList.add('off'); say('LIVE pass not active on the LIVE screen'); return; }
-    say(''); PBStrip.render(strip, m.courts || [], { logo: brand.logo, caption: m.caption != null ? m.caption : brand.caption, accent: m.accent != null ? m.accent : brand.accent, sponsor: m.sponsor != null ? m.sponsor : brand.sponsor }); strip.classList.remove('off');
+    const lg = m.lg || {}; let missing = false;
+    Object.keys(lg).forEach((k) => { if (!logos[k] || logos[k].v !== lg[k]) { missing = true; if (relay && asked[k] !== lg[k]) { asked[k] = lg[k]; relay.send({ t: 'logo?', k }); } } });
+    const runCards = () => PBStrip.cards(cardEl, m.courts || [], { teamLogo, intro: !m.cards || m.cards.intro !== false, winner: !m.cards || m.cards.win !== false });
+    if (missing) setTimeout(runCards, 1500); else runCards();
+    say(''); PBStrip.render(strip, m.courts || [], { teamLogo, logo: brand.logo, caption: m.caption != null ? m.caption : brand.caption, accent: m.accent != null ? m.accent : brand.accent, sponsor: m.sponsor != null ? m.sponsor : brand.sponsor }); strip.classList.remove('off');
   }
   window.__obsShow = show;   // test hook
   PBAuth.relay('dk-obs-' + key, (m) => {
     if (m && m.t === 'obs') show(m);
+    if (m && m.t === 'logo' && m.k) { logos[m.k] = { v: m.v, data: m.data }; if (lastMsg) show(lastMsg); }
     if (m && m.t === 'brand') { brand.id = m.id; brand.logo = m.logo || null; brand.caption = m.caption || ''; brand.accent = m.accent || ''; brand.sponsor = m.sponsor || ''; if (lastMsg) show(lastMsg); }
   }).then((r) => {
     relay = r; if (!r) { say('Sign-in service not configured'); return; }

@@ -106,10 +106,32 @@
           </div>
           <div class="lv-accent"><span class="lbe-k">Colour</span><div class="accent-sw" id="accentSw"></div><small class="lv-hint lbe-live">Changes show in OBS within seconds</small></div>
         </div>
+        <button class="btn lv-tl-open" id="tlOpen"><span class="tl-ic">🛡️</span> Team logos <small id="tlCount"></small></button>
         <label class="lv-toggle"><input type="checkbox" id="obsTourToggle"><span></span>Tournament board in OBS <small>(standings · up next)</small></label>
         <label class="lv-toggle"><input type="checkbox" id="stripToggle"><span></span>Show it on this screen too <small>(window capture)</small></label>
         <div class="pair-actions"><button class="btn" id="obsNew" title="Make a new private link (the old one stops working)">New link</button><button class="btn primary" id="obsClose">Done</button></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Team logos -->
+<div class="overlay lv-overlay hidden" id="tlOverlay">
+  <div class="lv-tl-sheet">
+    <div class="lv-sheet-head"><h2>Team logos</h2><p>Upload a logo once per team name. Every match with that team shows it on the score bar, the match-start card and the winner card in OBS.</p><button class="btn primary" id="tlClose">Done</button></div>
+    <div class="tl-body">
+      <div class="tl-add">
+        <input class="text-in" id="tlName" maxlength="22" placeholder="TEAM NAME" list="tlNames" autocomplete="off">
+        <datalist id="tlNames"></datalist>
+        <label class="btn primary">Upload logo<input type="file" id="tlFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>
+      </div>
+      <div class="tl-need" id="tlNeed"></div>
+      <div class="tl-grid" id="tlGrid"></div>
+      <div class="tl-opts">
+        <label class="lv-toggle"><input type="checkbox" id="tlIntro"><span></span>Match-start card <small>(both logos · VS)</small></label>
+        <label class="lv-toggle"><input type="checkbox" id="tlWin"><span></span>Winner card <small>(winner’s logo · final score)</small></label>
+      </div>
+      <small class="lv-hint">Square PNG with a transparent background looks best. Logos are saved on this computer.</small>
     </div>
   </div>
 </div>

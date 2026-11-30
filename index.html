@@ -124,7 +124,33 @@
           <button class="btn" id="pairFs">Full screen</button>
           <button class="btn" id="pairNew" title="Generate a new code (disconnects remotes)">New code</button>
           <button class="btn" id="pairMenu" title="Back to the main menu (Scoreboard · Remote · LIVE)">Main menu</button>
+          <button class="btn off-btn" id="pairOffline" title="No internet? Link a phone over its hotspot">📶 No internet? Offline link</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="offOverlay">
+    <div class="off-card">
+      <div class="eyebrow">Offline link · no internet needed</div>
+      <h1>Link a phone over its hotspot</h1>
+      <p class="off-pre">Turn on the phone’s <b>hotspot</b> and connect this laptop to it (mobile data can be off). Open the DinkyKong remote on the phone.</p>
+      <div class="off-steps">
+        <div class="off-step">
+          <div class="off-n">1</div>
+          <div class="off-qr" id="offQr"><span>Preparing…</span></div>
+          <p>On the phone tap <b>Scan QR code</b> and scan this code.</p>
+        </div>
+        <div class="off-step">
+          <div class="off-n">2</div>
+          <div class="off-cam"><video id="offVideo" playsinline muted autoplay></video><div class="scan-frame"></div><canvas id="offCanvas" hidden></canvas></div>
+          <p>Hold the phone’s QR code up to this laptop’s <b>camera</b>.</p>
+        </div>
+      </div>
+      <div class="off-status" id="offStatus"></div>
+      <div class="pair-actions">
+        <button class="btn primary" id="offClose">Done</button>
+        <button class="btn" id="offAgain">New offline code</button>
       </div>
     </div>
   </div>

@@ -298,18 +298,29 @@
   let obs = null, obsTimer = 0;
   const obsUrl = () => new URL('obs.html?k=' + cfg.obsKey, location.href).href;
   function summaries() { return courts.map((c) => PBStrip.summary(c.state, c.i, c.remotes)); }
+  /* ---------- Team logos: saved by team name on this computer ---------- */
+  const TL_KEY = 'aopb.teamLogos';
+  let teamLogos = store.get(TL_KEY, null) || {};             // { KEY: { name, data, v } }
+  const tlCards = Object.assign({ intro: true, win: true }, store.get('aopb.tlCards', null) || {});
+  const logoFor = (name) => { const t = teamLogos[PBStrip.teamKey(name)]; return t ? t.data : null; };
+  function logoVersions(list) {   // only the teams on the strip right now (OBS fetches each logo once)
+    const out = {};
+    list.forEach((c) => c.names.forEach((n) => { const k = PBStrip.teamKey(n), t = teamLogos[k]; if (t) out[k] = t.v; }));
+    return out;
+  }
   function pushObs() {
     const list = summaries();
-    const opts = { logo: brand.logo, caption: brand.caption, accent: brand.accent, sponsor: brand.sponsor };
+    const opts = { logo: brand.logo, caption: brand.caption, accent: brand.accent, sponsor: brand.sponsor, teamLogo: logoFor };
     PBStrip.render($('strip'), list, opts); PBStrip.render($('obsPreview'), list, opts);
     clearTimeout(obsTimer);
-    obsTimer = setTimeout(() => { if (obs) obs.send({ t: 'obs', on: liveOK(), courts: liveOK() ? list : [], brand: brand.id, caption: brand.caption, accent: brand.accent || '', sponsor: brand.sponsor || '', tour: liveOK() && obsTour ? tourBoard() : null, at: Date.now() }); }, 120);
+    obsTimer = setTimeout(() => { if (obs) obs.send({ t: 'obs', on: liveOK(), courts: liveOK() ? list : [], brand: brand.id, caption: brand.caption, accent: brand.accent || '', sponsor: brand.sponsor || '', tour: liveOK() && obsTour ? tourBoard() : null, lg: logoVersions(list), cards: { intro: tlCards.intro, win: tlCards.win }, at: Date.now() }); }, 120);
   }
   function startObs() {
     if (obs) obs.close();
     if (!PBAuth.relay) return;
     PBAuth.relay('dk-obs-' + cfg.obsKey, (m) => {
       if (m && m.t === 'sync') pushObs();
+      if (m && m.t === 'logo?' && obs && m.k && teamLogos[m.k]) obs.send({ t: 'logo', k: m.k, v: teamLogos[m.k].v, data: teamLogos[m.k].data });   // one team logo, on request
       if (m && m.t === 'brand?' && obs) obs.send({ t: 'brand', id: brand.id, logo: brand.logo, caption: brand.caption, accent: brand.accent || '', sponsor: brand.sponsor || '' });   // logo is sent only when OBS asks
     }).then((r) => { obs = r; pushObs(); }).catch(() => {});
   }
@@ -343,11 +354,11 @@
     renderBrand(); pushObs();
     if (obs) obs.send({ t: 'brand', id: brand.id, logo: brand.logo, caption: brand.caption, accent: brand.accent || '', sponsor: brand.sponsor || '' });
   }
-  function resizeLogo(file) {
+  function resizeLogo(file, maxPx) {
     return new Promise((resolve, reject) => {
       const img = new Image(); const url = URL.createObjectURL(file);
       img.onload = () => {
-        const max = 320, k = Math.min(1, max / Math.max(img.naturalWidth || max, img.naturalHeight || max));
+        const max = maxPx || 320, k = Math.min(1, max / Math.max(img.naturalWidth || max, img.naturalHeight || max));
         const w = Math.max(1, Math.round((img.naturalWidth || max) * k)), h = Math.max(1, Math.round((img.naturalHeight || max) * k));
         const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
         cv.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
@@ -369,6 +380,44 @@
   ['captionIn', 'sponsorIn'].forEach((id) => $(id).addEventListener('keydown', (e) => e.stopPropagation()));
   let capT; $('captionIn').oninput = () => { clearTimeout(capT); capT = setTimeout(() => setBrand({ caption: $('captionIn').value.trim().toUpperCase() }), 400); };
   renderBrand();
+
+  /* Team logo manager */
+  function knownTeams() {
+    const set = new Map();
+    courts.forEach((c) => c.state && c.state.settings && c.state.settings.names.forEach((n) => { const k = PBStrip.teamKey(n); if (k && !/^TEAM [AB12]$/.test(k)) set.set(k, n); }));
+    if (tour && tour.teams) tour.teams.forEach((t) => { const k = PBStrip.teamKey(t.name); if (k) set.set(k, t.name); });
+    return [...set.entries()];
+  }
+  function renderTL() {
+    const keys = Object.keys(teamLogos).sort();
+    $('tlCount').textContent = keys.length ? '· ' + keys.length + ' saved' : '';
+    $('tlGrid').innerHTML = keys.length ? keys.map((k) => '<div class="tl-it"><div class="tl-img"><img src="' + esc(teamLogos[k].data) + '" alt=""></div><b>' + esc(teamLogos[k].name) + '</b><div class="tl-acts"><label class="btn">Replace<input type="file" data-k="' + esc(k) + '" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label><button class="btn" data-del="' + esc(k) + '">Delete</button></div></div>').join('')
+      : '<div class="tl-empty">No team logos yet. Type a team name and upload its logo.</div>';
+    const need = knownTeams().filter(([k]) => !teamLogos[k]);
+    $('tlNeed').innerHTML = need.length ? '<span class="lbe-k">Playing today · no logo yet</span><div class="tl-chips">' + need.map(([k, n]) => '<label class="tl-chip">＋ ' + esc(n) + '<input type="file" data-k="' + esc(k) + '" data-n="' + esc(n) + '" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>').join('') + '</div>' : '';
+    $('tlNames').innerHTML = knownTeams().map(([, n]) => '<option value="' + esc(n) + '">').join('');
+    $('tlIntro').checked = !!tlCards.intro; $('tlWin').checked = !!tlCards.win;
+  }
+  function saveTL() { try { store.set(TL_KEY, teamLogos); return true; } catch (e) { toast('NOT ENOUGH SPACE · DELETE SOME LOGOS'); return false; } }
+  async function setTeamLogo(name, file) {
+    const k = PBStrip.teamKey(name);
+    if (!k) { toast('TYPE THE TEAM NAME FIRST'); return; }
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('IMAGE TOO LARGE (MAX 8 MB)'); return; }
+    let data; try { data = await resizeLogo(file, 200); } catch (e) { toast('COULD NOT READ THAT IMAGE'); return; }
+    const old = teamLogos[k]; teamLogos[k] = { name: old ? old.name : k, data, v: rand(6) };
+    if (!saveTL()) { if (old) teamLogos[k] = old; else delete teamLogos[k]; return; }
+    renderTL(); pushObs(); toast('LOGO SAVED · ' + k);
+  }
+  $('tlOpen').onclick = () => { renderTL(); $('tlOverlay').classList.remove('hidden'); };
+  $('tlClose').onclick = () => $('tlOverlay').classList.add('hidden');
+  $('tlFile').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; setTeamLogo($('tlName').value, f).then(() => { $('tlName').value = ''; }); };
+  $('tlName').addEventListener('keydown', (e) => e.stopPropagation());
+  $('tlOverlay').addEventListener('change', (e) => { const i = e.target; if (i.dataset && i.dataset.k && i.type === 'file') { const f = i.files && i.files[0]; i.value = ''; setTeamLogo(i.dataset.n || teamLogos[i.dataset.k].name, f); } });
+  $('tlGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; const k = b.dataset.del; if (!confirm('Delete the logo for ' + k + '?')) return; delete teamLogos[k]; saveTL(); renderTL(); pushObs(); });
+  $('tlIntro').onchange = () => { tlCards.intro = $('tlIntro').checked; store.set('aopb.tlCards', tlCards); pushObs(); };
+  $('tlWin').onchange = () => { tlCards.win = $('tlWin').checked; store.set('aopb.tlCards', tlCards); pushObs(); };
+  setTimeout(renderTL, 0);   // after the tournament is loaded below
 
   /* ---------- QR overlay ---------- */
   function showQrs(focus) {

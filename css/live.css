@@ -447,3 +447,24 @@
 .lvc-lbl.empty { font-family: inherit; font-size: clamp(10px, 3.2cqh, 3.2cqw); letter-spacing: .06em; color: rgba(255,255,255,.45); border: 1px dashed rgba(255,255,255,.25); border-radius: 8px; padding: .5cqh 1.4cqw; }
 .lvc-lbl:hover { color: #00E5FF; }
 .lvc-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Team logos */
+.lv-tl-open { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.lv-tl-open small { color: var(--ink-3); font-weight: 600; letter-spacing: .06em; }
+.lv-tl-sheet { width: min(980px, 96vw); max-height: 94dvh; overflow: auto; padding: clamp(16px, 3dvh, 28px); border-radius: 22px; background: var(--navy-900, #0b1228); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 16px; }
+.tl-body { display: flex; flex-direction: column; gap: 14px; }
+.tl-add { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.tl-add .text-in { text-transform: uppercase; letter-spacing: .08em; }
+.tl-need { display: flex; flex-direction: column; gap: 8px; }
+.tl-need:empty { display: none; }
+.tl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-chip { cursor: pointer; padding: 8px 14px; border-radius: 999px; border: 1px dashed rgba(0,229,255,.55); color: #00E5FF; font-weight: 700; font-size: 13px; letter-spacing: .06em; }
+.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tl-it { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); text-align: center; }
+.tl-img { width: 86px; height: 86px; display: grid; place-items: center; border-radius: 14px; background: repeating-conic-gradient(rgba(255,255,255,.06) 0 25%, transparent 0 50%) 0 0 / 14px 14px; }
+.tl-img img { max-width: 78px; max-height: 78px; object-fit: contain; }
+.tl-it b { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-acts { display: flex; gap: 6px; }
+.tl-acts .btn { padding: 6px 10px; font-size: 11px; letter-spacing: .08em; min-height: 0; cursor: pointer; }
+.tl-empty { grid-column: 1 / -1; padding: 22px; text-align: center; color: var(--ink-3); border: 1px dashed var(--line); border-radius: 16px; }
+.tl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .tl-opts { grid-template-columns: 1fr; } }

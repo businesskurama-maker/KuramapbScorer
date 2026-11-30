@@ -31,6 +31,10 @@
       'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
       'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
       'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'
+    ],
+    jsqr: [
+      'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+      'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'
     ]
   };
 

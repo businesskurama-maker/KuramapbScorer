@@ -282,6 +282,23 @@
     }
     if (msg.t !== 'auth') return;
     if (!AUTH) { verified.add(id); reply({ t: 'authok', free: true, brand: true }); return; }
+    if (msg.offline !== undefined) {   // phone linked with no internet: use the pass it saved the last time it was online
+      const p = msg.offline, now = Date.now(), pu = p && p.until ? new Date(p.until).getTime() : 0;
+      const own = license && new Date(license.until).getTime() > now ? license : null;
+      if (pu > now || own) {
+        const L = pu > now ? { until: new Date(pu).toISOString(), name: p.name || '', email: p.email || '', brand: !!p.brand } : own;
+        license = Object.assign({}, L, { offline: true }); store.set('aopb.license', license); verified.add(id);
+        reply({ t: 'authok', until: license.until, name: license.name, email: license.email, brand: !!license.brand, offline: true });
+        $('deniedOverlay').classList.add('hidden'); setPairMsg(''); showPair(false);
+        toast('WELCOME ' + String(license.name || license.email || '').split(' ')[0].toUpperCase() + ' · OFFLINE');
+        renderLicense();
+      } else {
+        reply({ t: 'denied', reason: 'OFFLINE_NO_PASS', email: p && p.email });
+        showDenied('No saved pass', 'This phone has no active pass saved. Connect it to the internet once and open the scoreboard with your pass, then offline play works until the pass ends.');
+        setPairMsg('Denied: no saved pass on this phone', 'bad');
+      }
+      return;
+    }
     setPairMsg('Checking account…');
     let res;
     try { res = await PBAuth.verifyToken(msg.token, { device: msg.device }); }
@@ -301,7 +318,7 @@
     if (res.ok) {
       verified.add(id);
       if (res.until) { license = { until: res.until, name: res.name || '', email: res.email || '', brand: !!res.brand }; store.set('aopb.license', license); }
-      reply({ t: 'authok', until: license && license.until, name: res.name, credits: res.credits, brand: !!res.brand });
+      reply({ t: 'authok', until: license && license.until, name: res.name, email: res.email, credits: res.credits, brand: !!res.brand });
       $('deniedOverlay').classList.add('hidden');
       setPairMsg('');
       showPair(false);
@@ -464,6 +481,72 @@
       onStatus: setLinkStatus
     });
   }
+
+  /* ---------- Offline link: phone hotspot + QR handshake (no internet) ---------- */
+  let off = null, offStream = null, offRaf = 0, offDetector = null;
+  function offStatus(t, kind) { const el = $('offStatus'); el.textContent = t || ''; el.className = 'off-status' + (kind ? ' ' + kind : ''); }
+  function offStopCam() { cancelAnimationFrame(offRaf); offRaf = 0; if (offStream) offStream.getTracks().forEach((t) => t.stop()); offStream = null; }
+  async function offStart() {
+    if (off) { off.close(); off = null; }
+    $('offQr').innerHTML = '<span>Preparing…</span>'; offStatus('Starting the camera…');
+    // camera first: it is needed for step 2, and while it runs the browser shares the real hotspot address
+    try { offStream = offStream || await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false }); }
+    catch (e) { offStream = null; offStatus('Camera blocked or missing. Allow the camera for this site — the laptop must read the phone’s QR code.', 'bad'); }
+    if (offStream) { const v = $('offVideo'); v.srcObject = offStream; v.play().catch(() => {}); }
+    try {
+      await Promise.allSettled([typeof qrcode === 'undefined' ? loadScript(LIBS.qr) : 0, ('BarcodeDetector' in window) || typeof jsQR !== 'undefined' ? 0 : loadScript(LIBS.jsqr)]);
+      off = await PBLink.offlineOffer();
+      if (typeof qrcode === 'undefined') { $('offQr').innerHTML = '<span>QR maker not saved on this laptop yet. Open the app once with internet.</span>'; return; }
+      const qr = qrcode(0, 'L'); qr.addData(off.text); qr.make();
+      $('offQr').innerHTML = '<img alt="Offline link code" src="' + qr.createDataURL(8, 0) + '">';
+      if (offStream) offStatus('Step 1: scan this with the phone · Step 2: show the phone’s code to the camera');
+      offScan();
+    } catch (e) { offStatus('Could not start the offline link on this browser.', 'bad'); }
+  }
+  function offScan() {
+    if (!offStream) return;
+    if (!offDetector && 'BarcodeDetector' in window) { try { offDetector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { offDetector = null; } }
+    const v = $('offVideo'), cv = $('offCanvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+    let busy = false;
+    const tick = async () => {
+      if (!offStream || !off) return;
+      if (!busy && v.readyState >= 2) {
+        busy = true;
+        try {
+          let text = '';
+          if (offDetector) { const r = await offDetector.detect(v); if (r && r[0]) text = r[0].rawValue; }
+          else if (typeof jsQR !== 'undefined') {
+            const w = v.videoWidth, h = v.videoHeight, k = Math.min(1, 900 / Math.max(w, h));
+            cv.width = w * k; cv.height = h * k; ctx.drawImage(v, 0, 0, cv.width, cv.height);
+            const img = ctx.getImageData(0, 0, cv.width, cv.height); const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+            if (r) text = r.data;
+          }
+          if (PBLink.isAnswer(text)) { offAccept(text); return; }
+          if (text && PBLink.isOffer(text)) offStatus('That is this laptop’s own code — show the code on the PHONE to the camera.');
+        } catch (e) {}
+        busy = false;
+      }
+      offRaf = requestAnimationFrame(tick);
+    };
+    offRaf = requestAnimationFrame(tick);
+  }
+  async function offAccept(text) {
+    const o = off; if (!o) return;
+    offStatus('Phone found · linking over the hotspot…');
+    try {
+      const dc = await o.accept(text);
+      if (!link) startLink();
+      link.attach(dc); off = null;
+      offStatus('Phone linked offline ✓', 'ok'); toast('PHONE LINKED · OFFLINE');
+      setTimeout(() => { if (!off) { offStopCam(); $('offOverlay').classList.add('hidden'); } }, 1200);
+    } catch (e) {
+      offStatus('Could not reach the phone. Check that this laptop is connected to the phone’s hotspot, then tap New offline code.', 'bad');
+      off = null; o.close();
+    }
+  }
+  $('pairOffline').onclick = () => { $('offOverlay').classList.remove('hidden'); offStart(); };
+  $('offAgain').onclick = () => offStart();
+  $('offClose').onclick = () => { $('offOverlay').classList.add('hidden'); offStopCam(); if (off) { off.close(); off = null; } if (link && link.remotes > 0 && licensed()) showPair(false); };
 
   function rotateCode() {
     code = PBLink.makeCode(); store.set('aopb.code', code);
