@@ -340,7 +340,7 @@
     }
     setPairMsg('Checking account…');
     let res;
-    try { res = await PBAuth.verifyToken(msg.token, { device: msg.device }); }
+    try { res = await PBAuth.verifyToken(msg.token, { device: msg.device, recheck: !!msg.silent }); }
     catch (e) { res = { ok: false, reason: 'ERROR' }; }
     if (msg.silent) {   // periodic re-check: keep playing quietly, or end the pass if the owner undid the approval
       if (res.ok) {
@@ -351,10 +351,21 @@
         if (!verified.size) { license = null; clearClub(); store.del('aopb.license'); renderLicense(); }
         reply({ t: 'denied', reason: res.reason, email: res.email });
         showDenied('Pass ended', 'The scoring time on ' + (res.email || 'this account') + ' was changed by the owner. Support DinkyKong on your phone to keep playing.');
+      } else if (res.reason === 'OTHER_DEVICE') {   // the account was signed in on another phone since: this phone is signed out quietly
+        verified.delete(id);
+        if (!verified.size) { license = null; clearClub(); store.del('aopb.license'); renderLicense(); showPair(true); setPairMsg('Scan to sign in'); }
+        reply({ t: 'denied', reason: 'MOVED', email: res.email });
       }
       return;
     }
     if (res.ok) {
+      // Takeover: whoever scans and signs in now owns the scoreboard. Every other phone is signed out
+      // (no more "locked to another phone"). A different player also gets a fresh match.
+      const prev = license && license.email, newPlayer = !!(prev && res.email && prev !== res.email);
+      const others = [...verified].some((v) => v !== id);
+      if (others || newPlayer) { try { link && link.broadcastMsg({ t: 'takeover', device: msg.device, name: res.name || res.email || '', same: !newPlayer }); } catch (e) {} }
+      verified.clear();
+      if (newPlayer) { clearClub(); rankUI = null; renderRank(); state = E.newMatch(); save(); render(); }
       verified.add(id);
       if (res.until) { license = { until: res.until, name: res.name || '', email: res.email || '', brand: !!res.brand }; store.set('aopb.license', license); }
       reply({ t: 'authok', until: license && license.until, name: res.name, email: res.email, credits: res.credits, brand: !!res.brand });
@@ -378,7 +389,7 @@
     const box = $('pairUser'); if (!box) return;
     const on = AUTH && licensed() && license;
     box.classList.toggle('hidden', !on);
-    $('pairTitle').textContent = on ? 'Scan to connect a phone' : (AUTH ? 'Scan to sign in and start scoring' : 'Scan to use your phone as the remote');
+    $('pairTitle').textContent = on ? 'Scan to sign in · the current player is signed out' : (AUTH ? 'Scan to sign in and start scoring' : 'Scan to use your phone as the remote');
     if (!on) return;
     const nm = license.name || (license.email ? license.email.split('@')[0] : 'Signed-in player');
     $('puName').textContent = nm;

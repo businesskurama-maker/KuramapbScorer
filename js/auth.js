@@ -205,7 +205,9 @@
     const { data: who } = await c.auth.getUser(token);
     if (!who || !who.user) return { ok: false, reason: 'NOT_SIGNED_IN' };
     const live = !!(opts && opts.live);   // LIVE screen: start the organizer's LIVE pass instead of the solo pass
-    const { data: until, error } = await c.rpc(live ? 'start_live_pass' : 'start_pass', { p_device: (opts && opts.device) || '' });
+    // a fresh scan moves the account to this phone; the quiet re-check never does (an old phone just gets OTHER_DEVICE)
+    const fn = live ? 'start_live_pass' : (opts && opts.recheck) ? 'recheck_pass' : 'start_pass';
+    const { data: until, error } = await c.rpc(fn, { p_device: (opts && opts.device) || '' });
     const uid = who && who.user ? who.user.id : null;
     const { data: prof } = uid ? await c.from('profiles').select('email,full_name,credits,pass_until,live_until,trial_until').eq('id', uid).maybeSingle() : { data: null };
     if (error) {

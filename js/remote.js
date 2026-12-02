@@ -185,16 +185,16 @@
     gateState = state;
     const g = $('gate'); opts = opts || {};
     g.classList.toggle('hidden', !state);
-    const locked = state === 'denied' && opts.reason === 'OTHER_DEVICE';
+    const locked = state === 'denied' && (opts.reason === 'OTHER_DEVICE' || opts.reason === 'MOVED');   // account now used on another phone: one tap moves it back here
     const liveEnded = state === 'denied' && opts.reason === 'LIVE_ENDED';
     const offer = state === 'denied' && !locked && !liveEnded && opts.reason !== 'OFFLINE_NO_PASS';   // no pass (or a hiccup) → show packages, never a dead end
     shopKind = (state === 'denied' && (opts.reason === 'NO_LIVE_PASS' || mode === 'act')) ? 'live' : 'solo';
-    g.classList.toggle('bad', locked);
+    g.classList.remove('bad');
     g.classList.toggle('offer', offer);
     $('gateGoogle').classList.toggle('hidden', state !== 'signin' || gisShown);
     $('gateGis').classList.toggle('hidden', state !== 'signin' || !gisShown);
     if (state === 'signin' && PBAuth.googleButtons && !gisShown) mountGis();
-    $('gateRetry').classList.toggle('hidden', !(locked || liveEnded));
+    $('gateRetry').classList.toggle('hidden', !(locked || liveEnded)); $('gateRetry').textContent = locked ? 'Use this phone' : 'Try again';
     $('gateSwitch').classList.toggle('hidden', !locked);
     $('gateBuy').classList.add('hidden');
     $('gatePkgs').classList.toggle('hidden', !offer);
@@ -209,11 +209,10 @@
     if (state === 'checking') { $('gateTitle').textContent = 'Checking your pass…'; $('gateBody').textContent = 'One moment.'; }
     if (state === 'denied') {
       const who = opts.email || (p && p.email) || 'This account';
-      $('gateTitle').textContent = locked ? 'Locked to another phone' : 'Support DinkyKong to start';
+      $('gateTitle').textContent = locked ? 'Signed in on another phone' : 'Support DinkyKong to start';
       $('gateBody').textContent = locked
-        ? who + ' is already used on another phone. Passes work on one account and one phone only. Ask the owner to reset the phone lock if you changed phones.'
+        ? who + ' is now being used on another phone. Tap “Use this phone” to continue here — the other phone will be signed out.'
         : 'Signed in as ' + who + '. Pick a donation to the support fund, send it with InstaPay, and your scoring time unlocks once the developer confirms it.';
-      if (opts.reason === 'OTHER_DEVICE') $('gateBody').textContent += ' Email dinkykongsupport@gmail.com.';
       if (!locked && p && p.trial_until && new Date(p.trial_until) <= new Date()) $('gateBody').textContent = 'Your 7 free days have ended — thanks for trying DinkyKong! ' + $('gateBody').textContent;
       if (opts.reason === 'OFFLINE_NO_PASS') { $('gateTitle').textContent = 'No saved pass on this phone'; $('gateBody').textContent = 'Offline play uses the pass saved the last time this phone was online. Connect to the internet once, open the scoreboard with your pass, then offline play works until the pass ends.'; }
       else if (liveEnded) { $('gateTitle').textContent = 'LIVE pass ended'; $('gateBody').textContent = 'The organizer’s LIVE pass for this screen has ended. Ask them to renew it on the LIVE screen, then tap Try again.'; }
@@ -268,10 +267,16 @@
     else if (m.t === 'denied') {
       authed = false;
       if (m.reason === 'ERROR' && authRetries < 2) { authRetries++; setTimeout(() => sendAuth(true), 2500); return; }
-      authRetries = 0; setGate('denied', m); if (m.reason === 'OTHER_DEVICE') buzz([80, 60, 80]);
+      authRetries = 0; setGate('denied', m); if (m.reason === 'MOVED') buzz([80, 60, 80]);
     }
     else if (m.t === 'reauth' || m.t === 'needauth') { authed = false; sendAuth(); }
     else if (m.t === 'recheck') { silentAuth(); }
+    else if (m.t === 'takeover') {   // someone else signed in on the scoreboard (or this account moved to another phone)
+      if (m.device === device || !authed) return;
+      buzz([80, 60, 80]);
+      leaveScreen(false, m.same ? 'Your account is now signed in on another phone, so this phone was signed out. Scan the QR again to use this phone.'
+        : (m.name ? String(m.name).split(' ')[0] : 'Another player') + ' signed in on the scoreboard, so you were signed out. Scan the QR again to take it back.');
+    }
     else if (m.t === 'reset') { leaveScreen(false, 'The scoreboard restarted for new players. Scan its new QR code to play again.'); }
   }
 
