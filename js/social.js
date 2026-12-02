@@ -15,7 +15,7 @@
   const colorOf = (id) => { let h = 0; String(id || '').split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) | 0; }); return COLORS[Math.abs(h) % COLORS.length]; };
   const avatar = (m, cls) => m && m.avatar_url ? '<img class="' + (cls || 'hf-av') + '" src="' + esc(m.avatar_url) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
     : '<span class="' + (cls || 'hf-av') + '" style="background:' + colorOf(m && m.id) + '">' + esc(initials(m && m.name)) + '</span>';
-  const dupr = (m) => m && m.dupr_doubles ? '<span class="hf-dupr" title="Official DUPR doubles rating">DUPR ' + Number(m.dupr_doubles).toFixed(3) + '</span>' : '';
+  const dupr = (m) => m && m.dupr_doubles ? '<span class="hf-dupr" title="Official DUPR doubles rating"><img src="icons/dupr.webp" alt="DUPR" width="14" height="14"> ' + Number(m.dupr_doubles).toFixed(3) + '</span>' : '';
   const toast = (t) => { let e = $('hfToast'); if (!e) { e = document.createElement('div'); e.id = 'hfToast'; e.className = 'hf-toast'; home.appendChild(e); } e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); };
   const linkify = (s) => esc(s).replace(/\bhttps:\/\/[^\s<]+/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener nofollow ugc">' + u.replace(/^https:\/\//, '') + '</a>');
   const errMsg = (e) => { const m = String((e && e.message) || e || ''); return m.includes('RATE_LIMIT') ? 'Slow down a little — try again later' : m.includes('duplicate key') && m.includes('handle') ? 'That username is taken' : 'Something went wrong — try again'; };
@@ -492,7 +492,7 @@
     const d = dk(r && r.D), s = dk(r && r.S);
     return '<section class="pf-card pf-rates" aria-label="Ratings">'
       + '<div class="pf-rgrp"><div class="pf-rh"><b class="dk">DinkyKong</b></div><div class="pf-rrow">' + rateCell('Doubles', d[0], d[1], 'g') + rateCell('Singles', s[0], s[1], 'c') + '</div></div>'
-      + '<div class="pf-rgrp"><div class="pf-rh"><b>DUPR</b>' + (m.dupr_id ? '<small>official</small>' : '<em>Soon</em>') + '</div><div class="pf-rrow">'
+      + '<div class="pf-rgrp"><div class="pf-rh"><img class="pf-dupr" src="icons/dupr.webp" alt="DUPR" width="28" height="28">' + (m.dupr_id ? '<small>official</small>' : '<em>Soon</em>') + '</div><div class="pf-rrow">'
       + rateCell('Doubles', m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : null, m.dupr_id ? 'via DUPR' : 'not connected', 'g') + rateCell('Singles', m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : null, m.dupr_id ? 'via DUPR' : 'not connected', 'c') + '</div></div></section>';
   }
   function featGrid(m, mine) {
