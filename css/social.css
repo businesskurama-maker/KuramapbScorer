@@ -213,3 +213,6 @@ img.hf-av[src*="dinkykong-logo"] { border-radius: 0; object-fit: contain; backgr
 .home-promo b { flex: none; padding: 2px 7px; border-radius: 6px; background: #ffd400; color: #1a1400; font-size: 11px; letter-spacing: .12em; }
 .home-promo strong { color: #ffd400; }
 .hf-courts { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } .hf-court.add { min-height: 64px; }
+#pfHandle { text-transform: lowercase; }
+.hm-f small { white-space: normal; }
+.hm-handle, .hf-handle { text-transform: none; }
