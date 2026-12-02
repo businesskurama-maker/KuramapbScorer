@@ -42,3 +42,45 @@
 .rk-mem.used { opacity: .45; }
 .tw-rank { width: 100%; min-height: 42px; border: 1px solid rgba(255,212,0,.5) !important; color: #ffd400 !important; background: rgba(255,212,0,.06) !important; font-weight: 700; }
 .rk-join .op-qr-img { width: 110px; }
+
+/* ranked game: spot QRs on the scoreboard (TV) */
+.team.rk-on { position: relative; }
+.rk-qrs { position: absolute; z-index: 4; left: 2.4%; top: 17%; bottom: 13%; width: 31%; display: flex; flex-direction: column; justify-content: center; gap: 1.6vh; pointer-events: none; }
+.rk-qrs-h { font: 700 1.5vh var(--font-ui); letter-spacing: .3em; color: #ffd400; text-align: center; }
+.rk-spot { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6vh; padding: 1vh; border-radius: 1.6vh; background: rgba(6,10,22,.86); border: .3vh solid #ffd400; box-shadow: 0 0 3vh rgba(255,212,0,.18); }
+.rk-spot b { font: 400 3.4vh/1 var(--font-score); letter-spacing: .1em; color: #ffd400; }
+.rk-spot .rk-qr { flex: 1 1 auto; min-height: 0; aspect-ratio: 1; background: #fff; border-radius: 1vh; padding: .5vh; display: grid; place-items: center; }
+.rk-spot .rk-qr svg { width: 100%; height: 100%; display: block; }
+.rk-spot .rk-qr small { color: #0b1228; font: 700 2vh var(--font-ui); }
+.rk-spot i { font: 600 1.3vh var(--font-ui); font-style: normal; color: #aab3cc; text-align: center; letter-spacing: .04em; }
+.rk-spot.ok { border-color: #39ff14; }
+.rk-spot.ok span { font: 400 4vh/1.05 var(--font-score); color: #f3f5fb; text-align: center; overflow-wrap: anywhere; }
+.rk-spot.ok i { color: #39ff14; font-weight: 700; }
+
+/* remote: ranked toggle in the new-match wizard + status bar */
+label.tw-rank { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,212,0,.5); background: rgba(255,212,0,.06); cursor: pointer; width: auto; min-height: 0; font-weight: 400; }
+label.tw-rank.hidden { display: none; }
+label.tw-rank input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: #ffd400; flex: none; }
+label.tw-rank span { display: flex; flex-direction: column; gap: 4px; }
+label.tw-rank b { color: #ffd400; font-size: 15px; }
+label.tw-rank small { color: #aab3cc; font-size: 12.5px; line-height: 1.4; }
+.rk-bar { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; border: 1px solid rgba(255,212,0,.45); background: rgba(255,212,0,.07); }
+.rk-bar.hidden { display: none; }
+.rk-bar-top { display: flex; align-items: center; gap: 10px; }
+.rk-bar-top b { color: #ffd400; font-size: 13px; letter-spacing: .12em; }
+.rk-bar-top span { flex: 1; font-size: 12px; color: #aab3cc; }
+.rk-bar-top .mini-btn { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.rk-bar-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.rk-bar-slots span { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 8px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; color: #6c7695; overflow: hidden; white-space: nowrap; }
+.rk-bar-slots span.on { color: #f3f5fb; font-weight: 700; }
+.rk-bar-slots i { font-style: normal; font-weight: 700; color: #ffd400; font-size: 12px; }
+.rk-bar-slots button { margin-left: auto; border: 0; background: none; color: #aab3cc; font-size: 13px; min-width: 28px; min-height: 28px; cursor: pointer; }
+
+/* consent sheet (phone) */
+.rk-consent { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.rk-consent h3 { margin: 4px 0 0; font: 400 30px/1 var(--font-score); letter-spacing: .05em; color: #ffd400; }
+.rk-consent p { margin: 0; font-size: 14px; line-height: 1.5; color: #cfd6f5; }
+.rk-consent .rk-c-spot { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 14px; }
+.rk-consent .rk-c-spot b { font: 400 30px/1 var(--font-score); color: #ffd400; }
+.rk-consent ul { margin: 0; padding-left: 18px; color: #aab3cc; font-size: 13px; line-height: 1.55; }
+.rk-consent .hm-row { display: flex; gap: 8px; flex-wrap: wrap; }

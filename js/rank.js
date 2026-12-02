@@ -23,7 +23,7 @@
   const ERR = {
     NOT_SIGNED_IN: 'Sign in first', NOT_MEMBER: 'Create your DinkyKong player profile first', NO_SESSION: 'That code has ended or is not valid',
     SESSION_DONE: 'That session has ended', HAS_HOST: 'This session already has a host', FULL: 'This session is full', NOT_HOST: 'Only the host can do that',
-    NO_HOST: 'No host yet', RATE_LIMIT: 'Too many sessions right now — try again in a minute', OFFLINE: 'No internet connection'
+    NO_HOST: 'No host yet', SLOT_TAKEN: 'Another player already took that spot', BAD_SLOT: 'That spot is not in this game', CONSENT_REQUIRED: 'Please agree to ranked recording to join', RATE_LIMIT: 'Too many sessions right now — try again in a minute', OFFLINE: 'No internet connection'
   };
   const msg = (e) => ERR[e && e.code] || ERR[e && e.message] || 'Something went wrong — check the internet connection';
 
@@ -94,7 +94,7 @@
     const ours = /(^|\.)dinkykong\.pro$/i.test(u.hostname) || u.origin === location.origin;
     if (!ours) return null;
     const j = u.searchParams.get('join'), h = u.searchParams.get('host');
-    if (j && /^[A-Z0-9]{6}$/i.test(j)) return { join: j.toUpperCase() };
+    if (j && /^[A-Z0-9]{6}$/i.test(j)) { const sl = +u.searchParams.get('slot'); return sl >= 1 && sl <= 4 ? { join: j.toUpperCase(), slot: sl } : { join: j.toUpperCase() }; }
     if (h && /^[A-Z0-9]{6}$/i.test(h)) return { host: h.toUpperCase() };
     if (/remote\.html$/i.test(u.pathname)) return { url: u.href };
     return null;
@@ -107,7 +107,8 @@
     create: (kind, name, mode, sec) => rpc('dk_op_create', { p_kind: kind, p_name: name || '', p_mode: mode === 'S' ? 'S' : 'D', p_secret: sec || null }),
     rename: (id, sec, name, mode) => rpc('dk_op_rename', { p_id: id, p_secret: sec || null, p_name: name || '', p_mode: mode === 'S' ? 'S' : 'D' }),
     peek: (code) => rpc('dk_op_peek', { p_code: code }),
-    join: (code) => rpc('dk_op_join', { p_code: code }),
+    join: (code, slot, agree) => rpc('dk_op_join', { p_code: code, p_slot: slot || null, p_agree: !!agree }),
+    unslot: (id, sec, slot) => rpc('dk_op_unslot', { p_id: id, p_secret: sec || null, p_slot: slot }),
     leave: (code) => rpc('dk_op_leave', { p_code: code }),
     claim: (code) => rpc('dk_op_claim', { p_code: code }),
     state: (id, sec) => rpc('dk_op_state', { p_id: id, p_secret: sec || null }),

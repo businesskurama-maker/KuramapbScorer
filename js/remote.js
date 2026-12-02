@@ -1236,7 +1236,7 @@
     const s = tw.base, pl = s.players || [[], []];
     tw.teams = [0, 1].map((side) => { const t = side === 0 ? tw.left : 1 - tw.left; return { name: isDefTeam(s.names[t]) ? '' : s.names[t], p: [(pl[t] || [])[0] || '', (pl[t] || [])[1] || ''], color: s.colors[t] }; });
     tw.step = 0; twPaint(); $('teamWiz').classList.remove('hidden'); buzz(15);
-    $('twRankBtn').classList.toggle('hidden', !AUTH || !!rkm); $('twJoin').classList.add('hidden'); if (rkm && AUTH) rkOpen();
+    rkWant = false; rkPaintToggle();
     setTimeout(() => { try { $('twName').focus(); $('twName').select(); } catch (e) {} }, 120);
   }
   function twRead() { const t = tw.teams[tw.step]; t.name = $('twName').value.trim().toUpperCase(); t.p = [$('twP1').value.trim(), $('twP2').value.trim()]; }
@@ -1260,66 +1260,98 @@
     });
     $('twBack').textContent = i ? '← Back' : 'Skip';
     $('twNext').textContent = i ? 'Start match' : 'Next: second team →';
-    if (rkm) rkPaint();
   }
-  /* ---------- ranked match: DinkyKong members scan to join, the result moves their ranking ---------- */
+  /* ---------- Ranked game (DinkyKong local ranking) ----------
+     The scorer switches "Ranked game" on when starting a new match. The scoreboard then shows one QR per player spot
+     (P1/P2 left team, P3/P4 right team). Each player scans with their DinkyKong profile and agrees that the game is
+     recorded; their name drops onto the scoreboard. When the match ends the result is recorded once for every player
+     who joined (undoing the final takes it back). */
   const RKM = 'aopb.rankMatch';
-  let rkm = store.get(RKM, null), rkPoll = 0;
+  let rkm = store.get(RKM, null), rkPoll = 0, rkWant = false;
   if (rkm && Date.now() - (rkm.at || 0) > 14 * 3600e3) { rkm = null; store.del(RKM); }
-  const rkKey = (n) => String(n || '').replace(/\s+/g, ' ').trim().toUpperCase();
-  async function rkOpen() {
-    if (!window.PBRank) return;
-    if (!AUTH || !PBAuth.user) { flash('Sign in first'); return; }
-    $('twJoin').classList.remove('hidden'); $('twRankBtn').classList.add('hidden');
-    if (!rkm) {
-      try { const r = await PBRank.create('match', (tw.base && tw.base.label) || 'Scoreboard match', tw.base && tw.base.mode === 'singles' ? 'S' : 'D', null); rkm = { id: r.id, code: r.code, at: Date.now(), map: {}, done: [] }; store.set(RKM, rkm); }
-      catch (e) { $('twJoin').classList.add('hidden'); $('twRankBtn').classList.remove('hidden'); flash(PBRank.msg(e)); return; }
-    }
-    $('twCode').textContent = rkm.code;
-    $('twQr').innerHTML = (await PBRank.qrSvg(PBRank.joinUrl(rkm.code), 4)) || '<span class="op-qr-off">Use the code</span>';
-    rkRefresh(); clearInterval(rkPoll); rkPoll = setInterval(() => { if ($('teamWiz').classList.contains('hidden')) { clearInterval(rkPoll); return; } rkRefresh(); }, 3000);
+  const rkSlots = () => (rkm && rkm.mode === 'S' ? [1, 3] : [1, 2, 3, 4]);
+  const slotOf = (team, idx) => team * 2 + idx + 1;
+  function rkPaintToggle() {
+    const can = AUTH && tw.kind === 'new' && !!window.PBRank;
+    $('twRank').classList.toggle('hidden', !can);
+    $('twRankOn').checked = rkWant;
+    $('twRankNote').textContent = rkWant ? 'QR codes appear on the scoreboard for each player spot. Players scan with their DinkyKong profile and agree to ranked recording; their names fill in automatically.' : 'A normal match. Turn on to record the result to each player’s DinkyKong ranking.';
   }
-  let rkPlayers = [];
+  $('twRankOn').onchange = () => { rkWant = $('twRankOn').checked; rkPaintToggle(); buzz(10); };
+  async function rkStart(settings) {
+    if (!AUTH || !PBAuth.user) { flash('Sign in first'); return false; }
+    try {
+      const r = await PBRank.create('match', settings.label || (settings.names || []).join(' vs ') || 'Scoreboard match', settings.mode === 'singles' ? 'S' : 'D', null);
+      rkm = { id: r.id, code: r.code, mode: settings.mode === 'singles' ? 'S' : 'D', at: Date.now(), slots: {}, done: [], match: null, prev: st && st.id };
+      store.set(RKM, rkm); return true;
+    } catch (e) { flash(PBRank.msg(e)); return false; }
+  }
+  function rkStop(silent) {
+    clearInterval(rkPoll); rkPoll = 0;
+    if (rkm && link) { try { link.sendMsg({ t: 'rank', off: true }); } catch (e) {} }
+    rkm = null; store.del(RKM); paintRkBar();
+    if (!silent) flash('Ranked game off');
+  }
+  function rkSend() {
+    if (!rkm || !link) return;
+    const names = {}; rkSlots().forEach((n) => { const p = rkm.slots[n]; names[n] = p ? p.name : null; });
+    try { link.sendMsg({ t: 'rank', code: rkm.code, mode: rkm.mode, slots: names, over: !!(st && st.matchOver) }); } catch (e) {}
+  }
   async function rkRefresh() {
     if (!rkm) return;
-    try { const st2 = await PBRank.state(rkm.id, null); rkPlayers = st2.players || []; }
-    catch (e) { if (e.code === 'NO_SESSION' || e.code === 'NOT_HOST') { rkm = null; store.del(RKM); $('twJoin').classList.add('hidden'); $('twRankBtn').classList.remove('hidden'); } return; }
-    rkPaint();
+    let data;
+    try { data = await PBRank.state(rkm.id, null); }
+    catch (e) { if (e.code === 'NO_SESSION' || e.code === 'NOT_HOST') rkStop(true); return; }
+    const next = {};
+    (data.players || []).forEach((p) => { if (p.slot) next[p.slot] = { id: p.id, name: String(p.name || p.handle).replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 16), rd: p.rd, rs: p.rs }; });
+    const before = JSON.stringify(rkm.slots), after = JSON.stringify(next);
+    if (before !== after) {
+      Object.keys(next).forEach((k) => { if (!rkm.slots[k] || rkm.slots[k].id !== next[k].id) { flash('★ ' + next[k].name + ' joined · P' + k); buzz([20, 40, 20]); } });
+      rkm.slots = next; store.set(RKM, rkm);
+      // names onto the scoreboard (team names stay; empty spots keep what the scorer typed)
+      if (st && !st.matchOver) {
+        const pl = [0, 1].map((t) => [0, 1].map((i) => { const p = rkm.slots[slotOf(t, i)]; return p ? p.name : ((st.settings.players || [[], []])[t] || [])[i] || ''; }));
+        send({ a: 'rename', names: st.settings.names, colors: st.settings.colors, players: pl });
+      }
+    }
+    rkSend(); paintRkBar();
   }
-  function rkPaint() {
+  function rkWatch() { clearInterval(rkPoll); if (!rkm) return; rkRefresh(); rkPoll = setInterval(() => { if (document.hidden) return; rkRefresh(); }, 3000); }
+  function paintRkBar() {
+    const bar = $('rkBar'); if (!bar) return;
+    bar.classList.toggle('hidden', !rkm);
     if (!rkm) return;
-    const used = new Set([$('twP1').value, $('twP2').value].concat(...tw.teams.map((t) => t.p)).map(rkKey).filter(Boolean));
-    const rt = (p) => (tw.base && tw.base.mode === 'singles' ? p.rs : p.rd);
-    $('twMems').innerHTML = rkPlayers.length ? rkPlayers.map((p, i) => { const nm = rkKey(p.name || p.handle).slice(0, 16); return '<button type="button" class="rk-mem' + (used.has(nm) ? ' used' : '') + '" data-i="' + i + '">★ ' + esc(nm) + (rt(p) ? ' <small>' + rt(p) + '</small>' : '') + '</button>'; }).join('')
-      : '<small class="op-qr-t">Waiting for players…</small>';
-    $('twMems').querySelectorAll('.rk-mem').forEach((b) => b.onclick = () => {
-      const p = rkPlayers[+b.dataset.i]; if (!p) return; const nm = rkKey(p.name || p.handle).slice(0, 16);
-      rkm.map[nm] = p.id; store.set(RKM, rkm);
-      const singles = tw.base.mode === 'singles';
-      const slot = !$('twP1').value.trim() ? 'twP1' : (!singles && !$('twP2').value.trim() ? 'twP2' : null);
-      if (!slot) { flash('This team is full — clear a name first'); return; }
-      $(slot).value = nm; buzz(10); rkPaint();
-    });
+    const joined = rkSlots().filter((n) => rkm.slots[n]).length;
+    bar.innerHTML = '<div class="rk-bar-top"><b>★ RANKED GAME</b><span>' + joined + '/' + rkSlots().length + ' joined · code ' + esc(rkm.code) + '</span><button type="button" class="mini-btn" data-rk="off">Turn off</button></div>'
+      + '<div class="rk-bar-slots">' + rkSlots().map((n) => { const p = rkm.slots[n]; return '<span class="' + (p ? 'on' : '') + '"><i>P' + n + '</i>' + (p ? esc(p.name) + ' <button type="button" data-rk="clear" data-n="' + n + '" aria-label="Free spot P' + n + '">✕</button>' : 'scan the QR') + '</span>'; }).join('') + '</div>';
   }
-  $('twRankBtn').onclick = rkOpen;
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('#rkBar [data-rk]'); if (!b || !rkm) return;
+    if (b.dataset.rk === 'off') { if (confirm('Turn off ranked recording for this match?')) rkStop(); return; }
+    if (b.dataset.rk === 'clear') { const n = +b.dataset.n, p = rkm.slots[n]; if (!p || !confirm('Free spot P' + n + ' (' + p.name + ')?')) return; try { await PBRank.unslot(rkm.id, null, n); } catch (x) {} rkRefresh(); }
+  });
   // after the final point: record once per match (undoing the final takes it back)
   function rkCheck(s) {
     if (!rkm || !s || !s.id || !window.PBRank) return;
+    if (!rkm.match) { if (s.id === rkm.prev) return; rkm.match = s.id; store.set(RKM, rkm); rkSend(); }
+    if (rkm.match !== s.id) { rkStop(true); return; }   // a different match started: the ranked session ends
     const done = rkm.done || (rkm.done = []);
     if (s.matchOver && done.indexOf(s.id) < 0) {
-      const pl = s.settings.players || [[], []], single = s.settings.mode === 'singles';
-      const ids = (t) => (pl[t] || []).slice(0, single ? 1 : 2).map((n) => rkm.map[rkKey(n)]).filter(Boolean);
-      const a = ids(0), b = ids(1); if (!a.length && !b.length) return;
-      done.push(s.id); store.set(RKM, rkm);
+      const single = rkm.mode === 'S';
+      const ids = (t) => (single ? [0] : [0, 1]).map((i) => rkm.slots[slotOf(t, i)]).filter(Boolean).map((p) => p.id);
+      const a = ids(0), b = ids(1);
+      done.push(s.id); store.set(RKM, rkm); rkSend();
+      if (!a.length && !b.length) return;
       const gw = (t) => (s.gameLog || []).filter((g) => g.winner === t).length;
       PBRank.record(rkm.id, null, s.id, single ? 'S' : 'D', a, b, s.winner === 1 ? 1 : 0, gw(0), gw(1))
-        .then((r) => { if (r && r.delta_a != null) flash('★ Ranking updated'); })
-        .catch(() => { rkm.done = rkm.done.filter((x) => x !== s.id); store.set(RKM, rkm); });
+        .then((r) => { if (r && r.delta_a != null) flash('★ Ranking recorded · ' + (r.delta_a >= 0 ? '+' : '') + r.delta_a + ' / ' + (r.delta_b >= 0 ? '+' : '') + r.delta_b); })
+        .catch((x) => { rkm.done = rkm.done.filter((y) => y !== s.id); store.set(RKM, rkm); flash(PBRank.msg(x)); });
     } else if (!s.matchOver && done.indexOf(s.id) >= 0) {
-      rkm.done = done.filter((x) => x !== s.id); store.set(RKM, rkm);
+      rkm.done = done.filter((x) => x !== s.id); store.set(RKM, rkm); rkSend();
       PBRank.unrecord(rkm.id, null, s.id).catch(() => {});
     }
   }
+  if (rkm) setTimeout(rkWatch, 1500);
 
   function twFinish() {
     const [L, R] = tw.teams, left = tw.left;
@@ -1331,6 +1363,17 @@
     // remember named teams on this phone for next time
     byTeam.forEach((t, k) => { if (!t.name) return; const list = savedTeams().filter((x) => x.name.toLowerCase() !== names[k].toLowerCase()); list.unshift({ name: names[k], players: players[k], color: colors[k] }); store.set(SAVED_T, list.slice(0, 40)); });
     rememberPlayers(players);
+    if (tw.kind === 'new' && rkWant) {   // ranked game: open the ranked session first, then start the match
+      const settings = Object.assign({}, tw.base, { names, players, colors });
+      $('twNext').disabled = true;
+      rkStart(settings).then((okR) => {
+        $('twNext').disabled = false;
+        if (!okR) return;
+        if (send({ a: 'new', settings })) { $('teamWiz').classList.add('hidden'); flash('★ Ranked game · players scan the QR on the scoreboard'); buzz(30); rkm.match = null; rkWatch(); }
+      });
+      return;
+    }
+    if (tw.kind === 'new' && rkm) rkStop(true);
     const ok = tw.kind === 'new' ? send({ a: 'new', settings: Object.assign({}, tw.base, { names, players, colors }) }) : send({ a: 'rename', names, colors, players });
     if (ok) { $('teamWiz').classList.add('hidden'); flash(tw.kind === 'new' ? 'New match · ' + names[0] + ' vs ' + names[1] : names[0] + ' vs ' + names[1]); buzz(30); }
   }

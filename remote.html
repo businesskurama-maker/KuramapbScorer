@@ -51,11 +51,7 @@
       <svg class="tw-court" viewBox="0 0 120 70" aria-hidden="true"><rect x="2" y="12" width="116" height="56" rx="4" fill="#123a63" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><path d="M60 12v56" stroke="#fff" stroke-width="3"/><rect id="twHalfL" x="4" y="14" width="54" height="52" rx="3" fill="#FFE600" fill-opacity=".85"/><rect id="twHalfR" x="62" y="14" width="54" height="52" rx="3" fill="#FFE600" fill-opacity="0"/><rect x="40" y="0" width="40" height="8" rx="2" fill="#cfd6f5"/></svg>
       <div><h2 id="twTitle">FIRST TEAM</h2><p id="twSide">Left side of the court, facing the scoreboard</p></div>
     </div>
-    <button type="button" class="mini-btn tw-rank" id="twRankBtn">★ Ranked match: players scan to join</button>
-    <div class="rk-join hidden" id="twJoin">
-      <div class="rk-join-top"><div class="op-qr-img" id="twQr"></div><div class="op-qr-t"><b>Players: scan with your DinkyKong profile</b><span class="op-qr-code">Code <code id="twCode">······</code></span><small>Tap a name to put that player on this team. Results count for their DinkyKong ranking. Guests can still be typed in.</small></div></div>
-      <div class="rk-mems" id="twMems"><small class="op-qr-t">Waiting for players…</small></div>
-    </div>
+    <label class="tw-rank hidden" id="twRank"><input type="checkbox" id="twRankOn"><span><b>★ Ranked game (DinkyKong)</b><small id="twRankNote"></small></span></label>
     <div class="tw-saved" id="twSaved"></div>
     <label class="tw-f"><span>Team name</span><input class="text-in" id="twName" maxlength="18" placeholder="e.g. NET NINJAS" autocomplete="off" autocapitalize="characters"></label>
     <div class="tw-pl">
@@ -74,6 +70,7 @@
       <div><b>Can’t reach the scoreboard</b><span id="connHelpTxt">It may have restarted with a new code. Scan its QR code again.</span></div>
       <div class="conn-help-btns"><button class="mini-btn" id="connRetry">Retry</button><button class="big-btn" id="connRescan">Scan again</button></div>
     </div>
+    <div class="rk-bar hidden" id="rkBar" aria-live="polite"></div>
     <div class="r-board">
       <div class="r-side" id="bL"><div class="n"><i></i><span></span></div><div class="s">0</div><div class="g"></div></div>
       <div class="r-call"><div class="c" id="call">0-0-2</div><div class="x" id="callX">Game 1</div></div>

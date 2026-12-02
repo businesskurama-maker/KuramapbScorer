@@ -205,8 +205,31 @@
     setPending(null);
     try {
       if (x.host) { const r = await PBRank.claim(x.host); toast('You are hosting ' + (r && r.name ? r.name : 'this open play') + ' — games now count for ranking'); }
-      else { const r = await PBRank.join(x.join); toast('Checked in' + (r && r.name ? ': ' + r.name : '') + (r && r.host ? ' · host @' + r.host.handle : '') + ' ✓'); }
+      else consent(x);
     } catch (e) { toast(PBRank.msg(e)); }
+  }
+  // every ranked check-in needs the player's own OK that the game will be recorded
+  async function consent(x) {
+    let info = null;
+    try { info = await PBRank.peek(x.join); } catch (e) {}
+    if (!info) { toast('That code has ended or is not valid'); return; }
+    if (info.status !== 'open') { toast('That session has ended'); return; }
+    const match = info.kind === 'match', taken = (info.slots || []).indexOf(x.slot) >= 0;
+    const b = $('psBody'); sheet.classList.remove('hidden');
+    b.innerHTML = '<div class="rk-consent"><h3>★ Ranked game</h3>'
+      + (x.slot ? '<div class="rk-c-spot"><b>P' + x.slot + '</b><span>' + (x.slot <= 2 ? 'Left team' : 'Right team') + (info.mode === 'S' ? ' · singles' : ' · doubles') + (info.name ? '<br><small>' + esc(info.name) + '</small>' : '') + '</span></div>'
+        : '<div class="rk-c-spot"><span><b style="font-size:20px">' + esc(info.name || (match ? 'Scoreboard match' : 'Open play')) + '</b><br><small>' + (match ? 'Scoreboard match' : 'Open play') + (info.host ? ' · host @' + esc(info.host.handle) : '') + '</small></span></div>')
+      + '<p>This is a <b>ranking recording</b> game. By joining you agree that:</p><ul><li>the result of ' + (match ? 'this match' : 'every game you play in this session') + ' is recorded to your DinkyKong ranking (' + (info.mode === 'S' ? 'singles' : 'doubles') + '),</li><li>your name and rating are shown on the scoreboard and on DinkyKong,</li><li>wins raise your rating and losses lower it.</li></ul>'
+      + (taken ? '<p style="color:#ff9b8f">Spot P' + x.slot + ' is already taken by another player. If that is wrong, ask the scorer to free it.</p>' : '')
+      + '<div class="hm-row"><button type="button" class="hm-btn" id="rkAgree">I agree, join</button><button type="button" class="hm-btn ghost" id="rkNo">Cancel</button></div></div>';
+    $('rkNo').onclick = () => { closeSheet(); toast('Not joined'); };
+    $('rkAgree').onclick = async () => {
+      $('rkAgree').disabled = true;
+      try {
+        const r = await PBRank.join(x.join, x.slot, true);
+        closeSheet(); toast('Joined' + (x.slot ? ' as P' + x.slot : '') + (r && r.name ? ' · ' + r.name : '') + ' ✓ ranked');
+      } catch (e) { $('rkAgree').disabled = false; toast(PBRank.msg(e)); }
+    };
   }
   function openScanner() {
     if (!member) { needMember(); return; }

@@ -56,6 +56,33 @@
     } else pips.innerHTML = '';
   }
 
+  /* ---------- ranked game QRs on the team panels ---------- */
+  let rankUI = null; const rankQrCache = {};
+  function rankQr(url) {
+    if (rankQrCache[url]) return rankQrCache[url];
+    if (typeof qrcode === 'undefined') return '';
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    return (rankQrCache[url] = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
+  }
+  function renderRank() {
+    ['teamL', 'teamR'].forEach((pid, side) => {
+      const el = $(pid); let box = el.querySelector('.rk-qrs');
+      const team = sideTeam(side);
+      const spots = rankUI ? (rankUI.mode === 'S' ? [0] : [0, 1]).map((i) => team * 2 + i + 1) : [];
+      const show = rankUI && rankUI.code && !rankUI.over && !state.matchOver && spots.some((n) => !rankUI.slots[n]);   // gone once the whole team has joined
+      if (!show) { if (box) box.remove(); el.classList.remove('rk-on'); return; }
+      if (!box) { box = document.createElement('div'); box.className = 'rk-qrs'; el.appendChild(box); }
+      const base = location.origin + '/?join=' + rankUI.code + '&slot=';
+      const html = '<div class="rk-qrs-h">★ RANKED</div>' + spots.map((n) => {
+        const who = rankUI.slots[n];
+        return who ? '<div class="rk-spot ok"><b>P' + n + '</b><span>' + esc(who) + '</span><i>✓ joined</i></div>'
+          : '<div class="rk-spot"><b>P' + n + '</b><div class="rk-qr">' + (rankQr(base + n) || '<small>' + rankUI.code + '</small>') + '</div><i>Scan with your DinkyKong profile</i></div>';
+      }).join('');
+      if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+      el.classList.add('rk-on');
+    });
+  }
+
   function render() {
     const s = state.settings;
     document.documentElement.style.setProperty('--team-a', s.colors[0]);
@@ -63,6 +90,7 @@
     const pub = E.publicState(state);
     renderTeam($('teamL'), sideTeam(0), pub);
     renderTeam($('teamR'), sideTeam(1), pub);
+    if (rankUI) renderRank();
 
     const parts = [];
     parts.push(s.bestOf > 1 ? 'GAME <b>' + state.gameNo + '</b> · BEST OF ' + s.bestOf : 'SINGLE GAME');
@@ -285,6 +313,11 @@
       clubBrand = msg.brand && msg.brand.on ? cleanClub(msg.brand) : null;
       if (clubBrand) store.set('aopb.clubBrand', clubBrand); else store.del('aopb.clubBrand');
       applyClub(); reply({ t: 'clubok', on: !!clubBrand }); return;
+    }
+    if (msg.t === 'rank') {   // ranked game: one join QR per player spot until that player has joined
+      if (AUTH && !verified.has(id)) return;
+      rankUI = msg.off ? null : { code: String(msg.code || '').replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase(), mode: msg.mode === 'S' ? 'S' : 'D', slots: msg.slots || {}, over: !!msg.over };
+      renderRank(); return;
     }
     if (msg.t !== 'auth') return;
     if (!AUTH) { verified.add(id); reply({ t: 'authok', free: true, brand: true }); return; }
