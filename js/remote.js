@@ -1087,7 +1087,7 @@
   function renderClub() {
     $('clubSec').classList.toggle('locked', AUTH && !clubOK);
     $('clubLock').textContent = AUTH && !clubOK
-      ? 'Your club logo, colour and sponsor on the TV scoreboard. Part of the LIVE pass — also included in the 1-month free trial of a new account.'
+      ? 'Your club logo, colour and sponsor on the TV scoreboard. Part of the LIVE pass — also included in the free months of a new account.'
       : 'Shows on the TV scoreboard while you are signed in. Part of your LIVE pass.';
     $('clubOn').querySelectorAll('button').forEach((b) => b.classList.toggle('on', String(club.on ? 1 : 0) === b.dataset.v));
     $('clubLogoBox').classList.toggle('has', !!club.logo); $('clubLogoPrev').src = club.logo || '';

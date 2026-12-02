@@ -43,9 +43,11 @@
 
   /* ---------- court links ---------- */
   async function loadCourts() {
-    const { data } = await sb.from('dk_courts').select('id,name,town,url,badge,color,active').order('sort').order('id');
+    const { data } = await sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id');
     const list = (data || []).filter((c) => c.active);
-    $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '" target="_blank" rel="noopener"><span class="hf-cb" style="background:' + esc(c.color) + '">' + esc(c.badge || initials(c.name)) + '</span><span class="hf-ct"><b>' + esc(c.name) + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
+    const badge = (c) => c.logo_url ? '<span class="hf-cb logo"><img src="' + esc(c.logo_url) + '" alt="' + esc(c.name) + ' logo" loading="lazy"></span>'
+      : '<span class="hf-cb" style="background:' + esc(c.color) + '">' + esc(c.badge || initials(c.name)) + '</span>';
+    $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '" target="_blank" rel="noopener">' + badge(c) + '<span class="hf-ct"><b>' + esc(c.name) + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
       + (admin ? '<button type="button" class="hf-court add" id="hfCourtAdd">+ Add court link</button>' : '');
     $('hfCourts').classList.toggle('hidden', !list.length && !admin);
     if (admin) $('hfCourtAdd').onclick = addCourt;
@@ -59,7 +61,7 @@
   }
 
   /* ---------- feed ---------- */
-  const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members(id,handle,name,avatar_url,dupr_doubles),likes:dk_likes(count),comments:dk_comments(count)';
+  const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members!dk_posts_author_fkey(id,handle,name,avatar_url,dupr_doubles),likes:dk_likes(count),comments:dk_comments(count)';
   async function load(reset) {
     if (loading) return; loading = true;
     if (reset) { posts = []; more = true; }
@@ -110,7 +112,7 @@
   /* ---------- comments ---------- */
   async function loadComments(id) {
     const box = $('hfc' + id); if (!box) return;
-    const { data } = await sb.from('dk_comments').select('id,body,created_at,author:dk_members(id,handle,name,avatar_url)').eq('post_id', id).order('created_at').limit(50);
+    const { data } = await sb.from('dk_comments').select('id,body,created_at,author:dk_members!dk_comments_author_fkey(id,handle,name,avatar_url)').eq('post_id', id).order('created_at').limit(50);
     box.innerHTML = (data || []).map((c) => '<div class="hf-com">' + avatar(c.author, 'hf-av sm') + '<div><b>' + esc(c.author && c.author.name) + '</b> <span class="hf-meta">' + ago(c.created_at) + '</span>' +
       (me && ((c.author && c.author.id === me.id) || admin) ? ' <button type="button" class="hf-cdel" data-cdel="' + c.id + '" data-p="' + id + '">Delete</button>' : '') + '<p>' + linkify(c.body) + '</p></div></div>').join('') +
       (member ? '<form class="hf-cform" data-cf="' + id + '"><input type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="submit">Send</button></form>'
@@ -273,7 +275,7 @@
       e.preventDefault();
       const btn = $('pfSave'); btn.disabled = true; btn.textContent = 'Saving…';
       try {
-        const row = { name: $('pfName').value.trim(), handle: $('pfHandle').value.trim(), home_court: $('pfCourt').value.trim(), bio: $('pfBio').value.trim() };
+        const row = { name: $('pfName').value.trim(), handle: $('pfHandle').value.trim().toLowerCase(), home_court: $('pfCourt').value.trim(), bio: $('pfBio').value.trim() };
         if (!/^[a-z0-9_]{3,20}$/.test(row.handle)) throw new Error('handle');
         if (pendingAv) row.avatar_url = await upload(pendingAv, 'avatar');
         else if (!member && PBAuth.profile && PBAuth.profile.avatar_url) row.avatar_url = PBAuth.profile.avatar_url;

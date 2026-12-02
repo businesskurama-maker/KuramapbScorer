@@ -688,16 +688,17 @@
     const stopAnim = () => { const v = $('dkVideo'); if (v && v.pause) { v.pause(); v.removeAttribute('src'); v.load(); } };
     const pickDisplay = () => { clearInterval(t); stopAnim(); try { sessionStorage.setItem('aopb.tabRole', 'display'); } catch (e) {} try { localStorage.setItem('aopb.role', 'display'); } catch (e) {} el.classList.add('hidden'); keepAwake(); };
     $('asDisplay').onclick = pickDisplay;
-    const pause = () => { clearInterval(t); $('chooserCount').textContent = 'Choose Scoreboard, Remote, LIVE or Basketball'; };
+    const pause = () => { clearInterval(t); $('chooserCount').textContent = 'Choose Scoreboard, Remote, Open Play, LIVE or Basketball'; };
     PBCommon.installButton($('installApp'), { onHelp: (h) => { pause(); const p = $('installHelp'); p.textContent = h; p.classList.remove('hidden'); } });
     $('installApp').addEventListener('click', pause);
     $('asLive').onclick = () => { clearInterval(t); stopAnim(); location.href = 'live.html'; };
     $('asBasket').onclick = () => { clearInterval(t); stopAnim(); location.href = 'basketball.html'; };
+    $('asOpen').onclick = () => { clearInterval(t); stopAnim(); location.href = 'openplay.html'; };
     $('asRemote').onclick = () => { clearInterval(t); try { localStorage.setItem('aopb.role', 'remote'); } catch (e) {} location.href = 'remote.html?scan=1'; };
     el.addEventListener('keydown', (e) => {   // TV remote arrows move between the three choices
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { pause(); e.stopPropagation(); return; }   // typing in the community / profile
-      const opts = [$('asDisplay'), $('asRemote'), $('asLive'), $('asBasket')]; const i = Math.max(0, opts.indexOf(document.activeElement));
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') opts[Math.min(3, i + 1)].focus();
+      const opts = [$('asDisplay'), $('asRemote'), $('asOpen'), $('asLive'), $('asBasket')]; const i = Math.max(0, opts.indexOf(document.activeElement));
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') opts[Math.min(opts.length - 1, i + 1)].focus();
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') opts[Math.max(0, i - 1)].focus();
       e.stopPropagation();
     });
@@ -726,7 +727,7 @@
   /* ---------- Boot ---------- */
   if (AUTH) {
     $('pairTitle').textContent = 'Scan to sign in and start scoring';
-    $('pairBody').textContent = 'Scan with your phone camera and continue with Google. New players get 1 month free — scoreboard and LIVE. After that, a donation to the DinkyKong support fund unlocks scoring time (PHP 50 = 24 hours) on one account and one phone.';
+    $('pairBody').textContent = 'Scan with your phone camera and continue with Google. PROMO: new players get 3 months free scoreboard + remote (sign up until May 2027). LIVE OBS is a paid pass. After the free months, a donation to the DinkyKong support fund unlocks scoring time (PHP 50 = 24 hours) on one account and one phone.';
     if (licensed()) setPairMsg('Pass active until ' + hhmm(license.until) + ' · scan to connect a phone', 'ok');
   }
   renderLicense();

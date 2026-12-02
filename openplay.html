@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DinkyKong Open Play</title>
+<meta name="description" content="Run open play on many courts: check players in, call balanced games, rotate winners and losers, and keep the standings.">
+<meta name="theme-color" content="#060a16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/openplay.css">
+</head>
+<body class="op-body">
+<main class="op" id="op" data-phase="setup">
+  <header class="op-top">
+    <a class="op-brand" href="./?menu=1" title="Main menu"><img src="icons/dinkykong-logo.png" alt=""><span>DINKYKONG <b>OPEN PLAY</b></span></a>
+    <span class="op-sp"></span>
+    <span class="op-chip hidden" id="opClock"></span>
+    <button class="op-chip" id="opUndo" type="button" disabled title="Undo the last step">↶ Undo</button>
+    <button class="op-chip" id="opTv" type="button" title="Big board for a TV or projector">TV board</button>
+    <button class="op-chip danger hidden" id="opEnd" type="button">End session</button>
+  </header>
+
+  <!-- 1. Setup + check-in -->
+  <section class="op-setup" id="opSetup" aria-label="Session setup">
+    <div class="op-card">
+      <h1 class="op-h">New session</h1>
+      <label class="op-f"><span>Session name</span><input id="sName" maxlength="40" placeholder="e.g. Saturday Open Play · YEPJO"></label>
+      <div class="op-f"><span>Courts</span><div class="op-seg" id="sCourts"></div></div>
+      <div class="op-f"><span>Format</span><div class="op-seg" id="sMode"><button type="button" data-v="doubles">Doubles</button><button type="button" data-v="singles">Singles</button></div></div>
+      <div class="op-f" id="sMixRow"><span>Partners</span><div class="op-seg" id="sMix"><button type="button" data-v="auto" title="Mix partners from 9 players">Auto</button><button type="button" data-v="mix">Mix every game</button><button type="button" data-v="pairs">Keep winning pairs</button></div></div>
+      <div class="op-f"><span>Session length</span><div class="op-seg" id="sMin"><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1.5 h</button><button type="button" data-v="120">2 h</button><button type="button" data-v="180">3 h</button><button type="button" data-v="0">No limit</button></div></div>
+      <div class="op-f"><span>Games</span><div class="op-seg" id="sTo"><button type="button" data-v="11">To 11</button><button type="button" data-v="15">To 15</button><button type="button" data-v="21">To 21</button></div></div>
+      <p class="op-note">Winners play winners, losers play losers. Everyone plays once before anyone plays twice, and new arrivals go first.</p>
+    </div>
+    <div class="op-card op-checkin">
+      <div class="op-row"><h2 class="op-h">Check-in <small id="ciCount">0 players</small></h2><button class="op-link" type="button" id="ciClear">Clear list</button></div>
+      <form class="op-add" id="ciForm" autocomplete="off"><input id="ciName" maxlength="200" placeholder="Player name — or paste a list"><button type="submit" class="op-btn">Add</button></form>
+      <ol class="op-plist" id="ciList"></ol>
+      <button class="op-btn big" type="button" id="opStart" disabled>Start open play</button>
+      <p class="op-note" id="ciNeed"></p>
+    </div>
+  </section>
+
+  <!-- 2. Running session -->
+  <section class="op-run" id="opRun" aria-label="Open play session">
+    <div class="op-courts" id="opCourts"></div>
+    <aside class="op-side">
+      <div class="op-card">
+        <div class="op-row"><h2 class="op-h">Up next</h2></div>
+        <div id="opNext" class="op-next"></div>
+      </div>
+      <div class="op-card">
+        <div class="op-row"><h2 class="op-h">Waiting <small id="lnCount"></small></h2></div>
+        <form class="op-add" id="lateForm" autocomplete="off"><input id="lateName" maxlength="200" placeholder="Add a late player"><button type="submit" class="op-btn">Add</button></form>
+        <ol class="op-plist" id="opLine"></ol>
+        <div id="opRestWrap" class="hidden"><h3 class="op-sub">Sitting out</h3><ol class="op-plist rest" id="opRest"></ol></div>
+      </div>
+      <div class="op-card">
+        <div class="op-row"><h2 class="op-h">Standings</h2></div>
+        <table class="op-table" id="opStand"></table>
+      </div>
+    </aside>
+  </section>
+
+  <!-- 3. Finished -->
+  <section class="op-done" id="opDone" aria-label="Final standings">
+    <div class="op-card">
+      <h1 class="op-h" id="doneTitle">Final standings</h1>
+      <p class="op-note" id="doneSub"></p>
+      <table class="op-table big" id="doneStand"></table>
+      <div class="op-btns"><button class="op-btn" type="button" id="doneCopy">Copy results</button><button class="op-btn ghost" type="button" id="doneNew">New session</button></div>
+    </div>
+  </section>
+</main>
+
+<!-- result dialog -->
+<div class="op-modal hidden" id="resModal" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <form class="op-card op-res" id="resForm">
+    <h2 class="op-h" id="resTitle">Court 1 result</h2>
+    <p class="op-note">Who won? The score is optional — enter it to keep it for DUPR.</p>
+    <div class="op-res-teams">
+      <label class="op-res-t" data-s="0"><input type="radio" name="resWin" value="0"><b id="resA"></b><input class="op-score" id="resSa" inputmode="numeric" maxlength="2" placeholder="–" aria-label="Team A score"></label>
+      <label class="op-res-t" data-s="1"><input type="radio" name="resWin" value="1"><b id="resB"></b><input class="op-score" id="resSb" inputmode="numeric" maxlength="2" placeholder="–" aria-label="Team B score"></label>
+    </div>
+    <div class="op-btns"><button class="op-btn" type="submit" id="resSave" disabled>Save &amp; call next game</button><button class="op-btn ghost" type="button" id="resCancel">Back</button></div>
+    <button class="op-link" type="button" id="resVoid">No result — send these players back to the line</button>
+  </form>
+</div>
+<div class="op-toast" id="opToast" role="status" aria-live="polite"></div>
+
+<script src="js/common.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/dupr.js"></script>
+<script src="js/openplay.js"></script>
+</body>
+</html>

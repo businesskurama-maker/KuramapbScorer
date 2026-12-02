@@ -570,7 +570,9 @@
     }
     return null;
   }
-  const api = { pointFor, DEFAULT_SETTINGS, ensure, playerName, newMatch, apply, callout, serveSide, publicState, isDecidingGame, stats };
+  // paddle-stack helpers for the multi-court Open Play manager (st = { queue, settings: { mode }, matchOver, winner })
+  const openPlay = { back: qBack, order: qOrder, rested: qRested, matchFor: qMatchFor, standings: qStandings, need: qNeed };
+  const api = { pointFor, DEFAULT_SETTINGS, ensure, playerName, newMatch, apply, callout, serveSide, publicState, isDecidingGame, stats, openPlay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PBEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
