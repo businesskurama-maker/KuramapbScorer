@@ -4,7 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const home = $('chooser'); if (!home || !$('hfList') || !window.PBAuth || !PBAuth.enabled) return;
-  const PAGE = 15, BUCKET = 'dk-social';
+  const PAGE = 10, MAXPAGES = 10, BUCKET = 'dk-social';
+  let page = 1, pages = 1;
   let sb = null, me = null, member = null, admin = false, filter = 'all', posts = [], liked = new Set(), more = true, loading = false, photo = null, openComments = new Set();
 
   /* ---------- helpers ---------- */
@@ -69,23 +70,20 @@
   }
 
   /* ---------- feed ---------- */
-  const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members!dk_posts_author_fkey(id,handle,name,avatar_url,dupr_doubles),likes:dk_likes(count),comments:dk_comments(count)';
+  const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members!dk_posts_author_fkey(id,handle,name,avatar_url,dupr_doubles,home_court),reacts:dk_likes(kind,user_id),comments:dk_comments(count)';
   async function load(reset) {
     if (filter === 'rank') { loadRank(); return; }
     if (loading) return; loading = true;
-    if (reset) { posts = []; more = true; }
-    let q = sb.from('dk_posts').select(SEL).order('pinned', { ascending: false }).order('created_at', { ascending: false }).range(posts.length, posts.length + PAGE - 1);
+    if (reset) page = 1;
+    let q = sb.from('dk_posts').select(SEL, { count: 'exact' }).eq('archived', false).order('pinned', { ascending: false }).order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
     if (filter === 'members') q = q.in('kind', ['post', 'result']);
     if (filter === 'following') { if (!me) { loading = false; $('hfList').innerHTML = '<div class="hf-empty">Sign in to see posts from players you follow.</div>'; return; } const { data: fl } = await sb.from('dk_follows').select('followee').eq('follower', me.id).limit(500); q = q.in('author', [me.id].concat((fl || []).map((x) => x.followee))).neq('kind', 'announcement'); }
     if (filter === 'ann') q = q.eq('kind', 'announcement');
-    const { data, error } = await q;
+    const { data, error, count } = await q;
     loading = false;
     if (error) { if (reset) $('hfList').innerHTML = '<div class="hf-empty">The community can’t load right now. Check the internet connection.</div>'; return; }
-    posts = posts.concat(data || []); more = (data || []).length === PAGE;
-    if (me && data && data.length) {
-      const { data: l } = await sb.from('dk_likes').select('post_id').eq('user_id', me.id).in('post_id', data.map((p) => p.id));
-      (l || []).forEach((x) => liked.add(x.post_id));
-    }
+    posts = data || [];
+    pages = Math.max(1, Math.min(MAXPAGES, Math.ceil((count || posts.length) / PAGE)));
     render();
   }
   function resultHtml(r) {
@@ -94,66 +92,92 @@
     return '<div class="hf-res"><div class="hf-rl"><small>MATCH RESULT' + (r.where ? ' · ' + esc(r.where) : '') + '</small><b>' + esc(side(w)) + ' <span>def.</span> ' + esc(side(l)) + '</b>' +
       (r.teams && (r.players && r.players[w] && r.players[w].filter(Boolean).length) ? '<small class="hf-rt">' + esc(r.teams[w]) + ' vs ' + esc(r.teams[l]) + '</small>' : '') + '</div><div class="hf-rs">' + esc(games) + '</div></div>';
   }
+  /* reactions: heart, pickleball, funny, thumbs up — one per member, tap again to remove */
+  const PB_SVG = '<svg class="rx-pb" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d7ff1f" stroke="#8fae00" stroke-width="1.3"/><g fill="#6f8a00"><circle cx="8.2" cy="8" r="1.4"/><circle cx="13.6" cy="6.8" r="1.4"/><circle cx="17.2" cy="11.6" r="1.4"/><circle cx="11.4" cy="12" r="1.4"/><circle cx="7" cy="14.4" r="1.4"/><circle cx="13" cy="17.2" r="1.4"/></g></svg>';
+  const RX = { heart: ['❤️', 'Love'], pickle: [PB_SVG, 'Pickleball'], funny: ['😂', 'Funny'], thumbs: ['👍', 'Like'] };
+  const RX_ORDER = ['heart', 'pickle', 'funny', 'thumbs'];
+  const rxIcon = (k) => (k === 'pickle' ? PB_SVG : '<span class="rx-e">' + RX[k][0] + '</span>');
+  function reactHtml(p) {
+    const list = p.reacts || [], mine = me && (list.find((r) => r.user_id === me.id) || {}).kind;
+    const counts = {}; list.forEach((r) => { counts[r.kind] = (counts[r.kind] || 0) + 1; });
+    const top = RX_ORDER.filter((k) => counts[k]).sort((x, y) => counts[y] - counts[x]).slice(0, 3);
+    return '<span class="rx"><button type="button" class="rx-btn' + (mine ? ' on' : '') + '" data-react="' + p.id + '" aria-haspopup="true">' + (mine ? rxIcon(mine) + ' ' + RX[mine][1] : '♡ React') + '</button>'
+      + '<span class="rx-pick hidden" id="rxp' + p.id + '" role="menu">' + RX_ORDER.map((k) => '<button type="button" data-rx="' + k + '" data-p="' + p.id + '" title="' + RX[k][1] + '" aria-label="' + RX[k][1] + '" class="' + (mine === k ? 'on' : '') + '">' + rxIcon(k) + '</button>').join('') + '</span></span>'
+      + (list.length ? '<span class="rx-sum" title="' + RX_ORDER.filter((k) => counts[k]).map((k) => RX[k][1] + ' ' + counts[k]).join(' · ') + '">' + top.map(rxIcon).join('') + '<b>' + list.length + '</b></span>' : '');
+  }
+  function pagerHtml() {
+    if (pages <= 1) return '<div class="hf-end">You’re all caught up</div>';
+    let h = '<nav class="hf-pager" aria-label="Feed pages"><button type="button" data-pg="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + ' aria-label="Newer">‹</button>';
+    for (let i = 1; i <= pages; i++) h += '<button type="button" data-pg="' + i + '" class="' + (i === page ? 'on' : '') + '"' + (i === page ? ' aria-current="page"' : '') + '>' + i + '</button>';
+    return h + '<button type="button" data-pg="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + ' aria-label="Older">›</button></nav>';
+  }
+  const findPost = (id) => posts.find((x) => x.id === id) || album.find((x) => x.id === id);
+  function refresh() { render(); if (viewPost) showPost(viewPost); }
+
   function postHtml(p) {
-    const a = p.author || {}, ann = p.kind === 'announcement', nL = (p.likes && p.likes[0] && p.likes[0].count) || 0, nC = (p.comments && p.comments[0] && p.comments[0].count) || 0, isL = liked.has(p.id);
+    const a = p.author || {}, ann = p.kind === 'announcement', joined = p.kind === 'joined', nC = (p.comments && p.comments[0] && p.comments[0].count) || 0;
     const mine = me && a.id === me.id;
     const head = ann ? '<img class="hf-av" src="icons/dinkykong-logo.png" alt=""><div class="hf-who"><b>DinkyKong</b><span class="hf-badge">ANNOUNCEMENT</span>' + (p.pinned ? '<span class="hf-meta">Pinned</span>' : '') + '<span class="hf-meta">· ' + ago(p.created_at) + '</span></div>'
-      : '<button type="button" class="hf-ub" data-u="' + esc(a.id || '') + '" aria-label="' + esc(a.name || 'Member') + ' profile">' + avatar(a) + '</button><div class="hf-who"><button type="button" class="hf-un" data-u="' + esc(a.id || '') + '">' + esc(a.name || 'Member') + '</button>' + dupr(a) + '<span class="hf-meta">@' + esc(a.handle || '') + ' · ' + ago(p.created_at) + '</span></div>';
+      : '<button type="button" class="hf-ub" data-u="' + esc(a.id || '') + '" aria-label="' + esc(a.name || 'Member') + ' profile">' + avatar(a) + '</button><div class="hf-who"><button type="button" class="hf-un" data-u="' + esc(a.id || '') + '">' + esc(a.name || 'Member') + '</button>' + (joined ? '<span class="hf-joined">joined the DinkyKong community 🎉</span>' : dupr(a)) + '<span class="hf-meta">@' + esc(a.handle || '') + (joined && a.home_court ? ' · ' + esc(a.home_court) : '') + ' · ' + ago(p.created_at) + '</span></div>';
     const menu = (mine || admin) || me ? '<div class="hf-more"><button type="button" class="hf-dots" data-menu="' + p.id + '" aria-label="More">⋯</button><div class="hf-menu hidden" id="hfm' + p.id + '">' +
-      (mine || admin ? '<button type="button" data-del="' + p.id + '">Delete</button>' : '') +
+      ((mine || admin) && !joined ? '<button type="button" data-del="' + p.id + '">Delete' + (p.photo_url ? ' post &amp; photo' : '') + '</button>' : '') +
       (admin && ann ? '<button type="button" data-pin="' + p.id + '" data-v="' + (p.pinned ? 0 : 1) + '">' + (p.pinned ? 'Unpin' : 'Pin to top') + '</button>' : '') +
       (!mine ? '<button type="button" data-rep="' + p.id + '">Report</button>' : '') + '</div></div>' : '';
-    return '<article class="hf-post' + (ann ? ' ann' : '') + (p.kind === 'result' ? ' res' : '') + '" data-id="' + p.id + '">' +
+    return '<article class="hf-post' + (ann ? ' ann' : '') + (p.kind === 'result' ? ' res' : '') + (joined ? ' joined' : '') + '" data-id="' + p.id + '">' +
       '<div class="hf-ph">' + head + menu + '</div>' +
       (p.body ? '<p class="hf-body">' + linkify(p.body) + '</p>' : '') +
       (p.result ? resultHtml(p.result) : '') +
       (p.photo_url ? '<button type="button" class="hf-img" data-zoom="' + esc(p.photo_url) + '"><img src="' + esc(p.photo_url) + '" alt="Photo posted by ' + esc(ann ? 'DinkyKong' : a.name) + '" loading="lazy"></button>' : '') +
-      '<div class="hf-acts"><button type="button" class="' + (isL ? 'on' : '') + '" data-like="' + p.id + '" aria-pressed="' + isL + '">♥ ' + (nL ? nL : 'Like') + '</button><button type="button" data-com="' + p.id + '">Comment' + (nC ? ' · ' + nC : '') + '</button><button type="button" data-share="' + p.id + '">Share</button></div>' +
+      (joined ? '<p class="hf-body hf-welcome">Say hi and welcome ' + esc((a.name || 'them').split(' ')[0]) + ' to the court!</p>' : '') +
+      '<div class="hf-acts">' + reactHtml(p) + '<button type="button" data-com="' + p.id + '">Comment' + (nC ? ' · ' + nC : '') + '</button><button type="button" data-share="' + p.id + '">Share</button></div>' +
       (openComments.has(p.id) ? '<div class="hf-coms" id="hfc' + p.id + '"><div class="hf-empty sm">Loading comments…</div></div>' : '') +
       '</article>';
   }
   function render() {
-    $('hfList').innerHTML = posts.length ? posts.map(postHtml).join('') + (more ? '<button type="button" class="hf-moreload" id="hfMore">Load more</button>' : '<div class="hf-end">You’re all caught up</div>')
+    $('hfList').innerHTML = posts.length ? posts.map(postHtml).join('') + pagerHtml()
       : '<div class="hf-empty">' + (filter === 'ann' ? 'No announcements yet.' : filter === 'following' ? 'No posts yet from players you follow. Find players in You → People.' : 'No posts yet. Be the first to share a match or an open play invite!') + '</div>';
-    if ($('hfMore')) $('hfMore').onclick = () => load(false);
     openComments.forEach((id) => loadComments(id));
   }
 
   /* ---------- comments ---------- */
   async function loadComments(id) {
-    const box = $('hfc' + id); if (!box) return;
+    const boxes = document.querySelectorAll('[id="hfc' + id + '"]'); if (!boxes.length) return;
     const { data } = await sb.from('dk_comments').select('id,body,created_at,author:dk_members!dk_comments_author_fkey(id,handle,name,avatar_url)').eq('post_id', id).order('created_at').limit(50);
-    box.innerHTML = (data || []).map((c) => '<div class="hf-com">' + avatar(c.author, 'hf-av sm') + '<div><button type="button" class="hf-un" data-u="' + esc(c.author && c.author.id || '') + '">' + esc(c.author && c.author.name) + '</button> <span class="hf-meta">' + ago(c.created_at) + '</span>' +
+    const html = (data || []).map((c) => '<div class="hf-com">' + avatar(c.author, 'hf-av sm') + '<div><button type="button" class="hf-un" data-u="' + esc(c.author && c.author.id || '') + '">' + esc(c.author && c.author.name) + '</button> <span class="hf-meta">' + ago(c.created_at) + '</span>' +
       (me && ((c.author && c.author.id === me.id) || admin) ? ' <button type="button" class="hf-cdel" data-cdel="' + c.id + '" data-p="' + id + '">Delete</button>' : '') + '<p>' + linkify(c.body) + '</p></div></div>').join('') +
       (member ? '<form class="hf-cform" data-cf="' + id + '"><input type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="submit">Send</button></form>'
         : '<button type="button" class="hf-join sm" data-join="1">' + (me ? 'Create your profile to comment' : 'Sign in to comment') + '</button>');
+    boxes.forEach((x) => { x.innerHTML = html; });
   }
 
   /* ---------- actions (one listener for the whole feed) ---------- */
-  $('hfList').addEventListener('click', async (e) => {
+  async function postClick(e) {
     const u = e.target.closest('[data-u]'); if (u && u.dataset.u) { openMember(u.dataset.u); return; }
-    const b = e.target.closest('button'); if (!b) { document.querySelectorAll('.hf-menu').forEach((m) => m.classList.add('hidden')); return; }
+    const b = e.target.closest('button'); if (!b) { document.querySelectorAll('.hf-menu, .rx-pick').forEach((m) => m.classList.add('hidden')); return; }
     const d = b.dataset;
-    if (d.menu) { const m = $('hfm' + d.menu); const was = m.classList.contains('hidden'); document.querySelectorAll('.hf-menu').forEach((x) => x.classList.add('hidden')); m.classList.toggle('hidden', !was); return; }
-    if (d.join) { needMember(); return; }
-    if (d.zoom) { zoom(d.zoom); return; }
-    if (d.like) {
+    if (d.pg) { const n = Number(d.pg); if (n >= 1 && n <= pages && n !== page) { page = n; await load(false); const f = $('homeFeed'); if (f) f.scrollTop = 0; } return; }
+    if (d.react) { if (!member) { needMember(); return; } const art = b.closest('article'), m = art ? art.querySelector('.rx-pick') : $('rxp' + d.react); const was = m && m.classList.contains('hidden'); document.querySelectorAll('.rx-pick, .hf-menu').forEach((x) => x.classList.add('hidden')); if (m) m.classList.toggle('hidden', !was); return; }
+    if (d.rx) {
       if (!member) { needMember(); return; }
-      const id = Number(d.like), p = posts.find((x) => x.id === id), was = liked.has(id);
-      const c = p.likes && p.likes[0] ? p.likes[0] : (p.likes = [{ count: 0 }])[0];
-      if (was) { liked.delete(id); c.count = Math.max(0, c.count - 1); } else { liked.add(id); c.count++; }
-      render();
-      const { error } = was ? await sb.from('dk_likes').delete().eq('post_id', id).eq('user_id', me.id) : await sb.from('dk_likes').insert({ post_id: id });
-      if (error && !/duplicate/.test(error.message)) { toast(errMsg(error)); load(true); }
+      const id = Number(d.p), p = findPost(id); if (!p) return;
+      const list = p.reacts || (p.reacts = []), cur = list.find((r) => r.user_id === me.id);
+      let r;
+      if (cur && cur.kind === d.rx) { p.reacts = list.filter((x) => x !== cur); refresh(); r = await sb.from('dk_likes').delete().eq('post_id', id).eq('user_id', me.id); }
+      else if (cur) { cur.kind = d.rx; refresh(); r = await sb.from('dk_likes').update({ kind: d.rx }).eq('post_id', id).eq('user_id', me.id); }
+      else { list.push({ kind: d.rx, user_id: me.id }); refresh(); r = await sb.from('dk_likes').insert({ post_id: id, kind: d.rx }); }
+      if (r && r.error) { toast(errMsg(r.error)); load(false); }
       return;
     }
-    if (d.com) { const id = Number(d.com); if (openComments.has(id)) openComments.delete(id); else openComments.add(id); render(); return; }
+    if (d.menu) { const art = b.closest('article'), m = art ? art.querySelector('.hf-menu') : $('hfm' + d.menu); const was = m.classList.contains('hidden'); document.querySelectorAll('.hf-menu').forEach((x) => x.classList.add('hidden')); m.classList.toggle('hidden', !was); return; }
+    if (d.join) { needMember(); return; }
+    if (d.zoom) { zoom(d.zoom); return; }
+    if (d.com) { const id = Number(d.com); if (openComments.has(id)) openComments.delete(id); else openComments.add(id); refresh(); return; }
     if (d.share) {
       const url = location.origin + '/?post=' + d.share;
       try { if (navigator.share) await navigator.share({ title: 'DinkyKong', url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (x) {}
       return;
     }
-    if (d.del) { if (!confirm('Delete this post?')) return; const { error } = await sb.rpc('dk_delete_post', { p_id: Number(d.del) }); if (error) toast(errMsg(error)); else { posts = posts.filter((p) => p.id !== Number(d.del)); render(); toast('Post deleted'); loadMe(); } return; }
+    if (d.del) { await deletePost(Number(d.del)); return; }
     if (d.pin) { const { error } = await sb.rpc('dk_pin_post', { p_id: Number(d.pin), p_pin: d.v === '1' }); if (error) toast(errMsg(error)); else load(true); return; }
     if (d.rep) {
       if (!me) { needMember(); return; }
@@ -161,9 +185,10 @@
       const { error } = await sb.from('dk_reports').insert({ post_id: Number(d.rep), reason: why.slice(0, 200) });
       toast(error ? errMsg(error) : 'Thanks — the DinkyKong owner will review it'); document.querySelectorAll('.hf-menu').forEach((m) => m.classList.add('hidden')); return;
     }
-    if (d.cdel) { if (!confirm('Delete this comment?')) return; const { error } = await sb.rpc('dk_delete_comment', { p_id: Number(d.cdel) }); if (error) toast(errMsg(error)); else { const p = posts.find((x) => x.id === Number(d.p)); if (p && p.comments && p.comments[0]) p.comments[0].count--; render(); } }
-  });
-  $('hfList').addEventListener('submit', async (e) => {
+    if (d.cdel) { if (!confirm('Delete this comment?')) return; const { error } = await sb.rpc('dk_delete_comment', { p_id: Number(d.cdel) }); if (error) toast(errMsg(error)); else { const p = findPost(Number(d.p)); if (p && p.comments && p.comments[0]) p.comments[0].count--; refresh(); } }
+  }
+  $('hfList').addEventListener('click', postClick);
+  async function postSubmit(e) {
     const f = e.target.closest('[data-cf]'); if (!f) return; e.preventDefault();
     const inp = f.querySelector('input'), body = inp.value.trim(); if (!body) return;
     inp.disabled = true;
@@ -171,9 +196,10 @@
     const { error } = await sb.from('dk_comments').insert({ post_id: id, author: me.id, body });
     inp.disabled = false;
     if (error) { toast(errMsg(error)); return; }
-    const p = posts.find((x) => x.id === id); if (p) { p.comments = p.comments && p.comments[0] ? p.comments : [{ count: 0 }]; p.comments[0].count++; }
-    render();
-  });
+    const p = findPost(id); if (p) { p.comments = p.comments && p.comments[0] ? p.comments : [{ count: 0 }]; p.comments[0].count++; }
+    refresh();
+  }
+  $('hfList').addEventListener('submit', postSubmit);
   function zoom(src) {
     let z = $('hfZoom'); if (!z) { z = document.createElement('button'); z.type = 'button'; z.id = 'hfZoom'; z.className = 'hf-zoom'; z.setAttribute('aria-label', 'Close photo'); home.appendChild(z); z.onclick = () => z.classList.add('hidden'); }
     z.innerHTML = '<img src="' + esc(src) + '" alt="">'; z.classList.remove('hidden');
@@ -215,7 +241,7 @@
     if (!info) { toast('That code has ended or is not valid'); return; }
     if (info.status !== 'open') { toast('That session has ended'); return; }
     const match = info.kind === 'match', taken = (info.slots || []).indexOf(x.slot) >= 0;
-    const b = $('psBody'); sheet.classList.remove('hidden');
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
     b.innerHTML = '<div class="rk-consent"><h3>★ Ranked game</h3>'
       + (x.slot ? '<div class="rk-c-spot"><b>P' + x.slot + '</b><span>' + (x.slot <= 2 ? 'Left team' : 'Right team') + (info.mode === 'S' ? ' · singles' : ' · doubles') + (info.name ? '<br><small>' + esc(info.name) + '</small>' : '') + '</span></div>'
         : '<div class="rk-c-spot"><span><b style="font-size:20px">' + esc(info.name || (match ? 'Scoreboard match' : 'Open play')) + '</b><br><small>' + (match ? 'Scoreboard match' : 'Open play') + (info.host ? ' · host @' + esc(info.host.handle) : '') + '</small></span></div>')
@@ -320,7 +346,7 @@
     const m = member;
     b.innerHTML = '<div class="hm-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Featured photo">' : '<span>Add a featured photo</span>') + '</div>' +
       '<div class="hm-in">' + avatar(m, 'hm-av') + '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</span>' +
-      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + '<button type="button" class="hm-people" id="hmPeople">' + (ppl ? '<b>' + ppl.followers + '</b> followers · <b>' + ppl.following + '</b> following · <b>' + ppl.buddies + '</b> buddies' + (ppl.requests ? ' <em>' + ppl.requests + ' request' + (ppl.requests > 1 ? 's' : '') + '</em>' : '') : 'People') + '</button>' + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn" id="hmScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scan QR</button><button type="button" class="hm-btn ghost" id="hmEdit">Edit</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
+      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + featHtml(m, true) + '<button type="button" class="hm-people" id="hmPeople">' + (ppl ? '<b>' + ppl.followers + '</b> followers · <b>' + ppl.following + '</b> following · <b>' + ppl.buddies + '</b> buddies' + (ppl.requests ? ' <em>' + ppl.requests + ' request' + (ppl.requests > 1 ? 's' : '') + '</em>' : '') : 'People') + '</button>' + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn" id="hmScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scan QR</button><button type="button" class="hm-btn ghost" id="hmEdit">Edit</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
       '<div class="hm-card hm-dupr hm-rank" title="DinkyKong local ranking from games played with other members in Open Play and scoreboard matches"><b>DINKYKONG</b>' + rankCell('Doubles', ratings && ratings.D, 'g') + rankCell('Singles', ratings && ratings.S, 'c') + '</div>' +
       '<div class="hm-card hm-dupr" title="Your official DUPR rating will come straight from DUPR once DinkyKong is an approved DUPR partner. It can\u2019t be typed in."><b>DUPR</b>' +
       '<span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span>' +
@@ -373,11 +399,11 @@
   const sheet = document.createElement('div'); sheet.className = 'ps hidden'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
   sheet.innerHTML = '<div class="ps-box"><button type="button" class="ps-x" aria-label="Close">✕</button><div class="ps-body" id="psBody"></div></div>';
   home.appendChild(sheet);
-  const closeSheet = () => sheet.classList.add('hidden');
+  const closeSheet = () => { sheet.classList.add('hidden'); viewPost = null; albumOf = null; };
   sheet.querySelector('.ps-x').onclick = closeSheet;
   sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.classList.contains('hidden')) closeSheet(); });
-  const MSEL = 'id,name,handle,avatar_url,cover_url,bio,home_court,dupr_doubles,dupr_singles';
+  const MSEL = 'id,name,handle,avatar_url,cover_url,bio,home_court,dupr_doubles,dupr_singles,featured';
   const prow = (m, extra) => (m ? '<li><button type="button" class="ps-m" data-u="' + esc(m.id) + '">' + avatar(m, 'hf-av sm') + '<span><b>' + esc(m.name) + '</b><small>@' + esc(m.handle) + '</small></span></button>' + (extra || '') + '</li>' : '');
   async function relAct(id, what) {
     if (!member) { closeSheet(); needMember(); return false; }
@@ -394,7 +420,7 @@
   async function openMember(id) {
     if (!id) return;
     if (me && id === me.id && member) { closeSheet(); showTab('me'); return; }
-    const b = $('psBody'); b.innerHTML = '<div class="hf-empty">Loading…</div>'; sheet.classList.remove('hidden');
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; b.innerHTML = '<div class="hf-empty">Loading…</div>'; sheet.classList.remove('hidden');
     const [{ data: m }, { data: st }, { data: rr }] = await Promise.all([
       sb.from('dk_members').select(MSEL).eq('id', id).maybeSingle(), sb.rpc('dk_people_stats', { p_member: id }),
       sb.from('dk_ratings').select('kind,rating,wins,losses,games').eq('member_id', id)]);
@@ -408,7 +434,7 @@
     b.innerHTML = '<div class="hm-card ps-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="">' : '') + '</div><div class="hm-in">' + avatar(m, 'hm-av') +
       '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + (s.follows_me ? ' · <em class="ps-fy">Follows you</em>' : '') + '</span>' +
       (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') +
-      '<span class="hm-mini"><b>' + (s.followers || 0) + '</b> followers · <b>' + (s.following || 0) + '</b> following · <b>' + (s.buddies || 0) + '</b> buddies</span>' +
+      featHtml(m, false) + '<span class="hm-mini"><b>' + (s.followers || 0) + '</b> followers · <b>' + (s.following || 0) + '</b> following · <b>' + (s.buddies || 0) + '</b> buddies</span>' +
       '<div class="hm-row">' + (s.i_follow ? '<button type="button" class="hm-btn ghost" data-r="unfollow">✓ Following</button>' : '<button type="button" class="hm-btn" data-r="follow">Follow</button>') + bud + '</div></div></div>' +
       '<div class="hm-card hm-dupr hm-rank"><b>DINKYKONG</b>' + rankCell('Doubles', r.D, 'g') + rankCell('Singles', r.S, 'c') + '</div>' +
       '<div class="hm-card hm-dupr"><b>DUPR</b><span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span></div>';
@@ -421,7 +447,7 @@
   async function openPeople(tab) {
     if (!member) { needMember(); return; }
     peopleTab = tab || peopleTab;
-    const b = $('psBody'); sheet.classList.remove('hidden');
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
     const tabs = [['buddies', 'Buddies'], ['req', 'Requests' + (ppl && ppl.requests ? ' (' + ppl.requests + ')' : '')], ['followers', 'Followers'], ['following', 'Following'], ['find', 'Find players']];
     b.innerHTML = '<h3 class="ps-h">People</h3><div class="rk-seg ps-tabs">' + tabs.map(([k, l]) => '<button type="button" data-t="' + k + '" class="' + (k === peopleTab ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
       + (peopleTab === 'find' ? '<form class="ps-find" id="psFind"><input id="psQ" maxlength="40" placeholder="Name or @username" autocomplete="off" autocapitalize="none"><button type="submit" class="hm-btn">Search</button></form>' : '')
@@ -462,6 +488,82 @@
     };
   }
 
+  /* ---------- photo album + 4 featured photos ----------
+     Every photo a member posts stays in their album (with caption, reactions and comments) even after it leaves
+     the 10-page feed. Members pick up to 4 album photos to feature on their profile, and can delete any of their posts. */
+  let album = [], albumOf = null, viewPost = null;
+  const storagePath = (url) => { const i = String(url || '').indexOf('/' + BUCKET + '/'); return i < 0 ? null : decodeURIComponent(url.slice(i + BUCKET.length + 2).split('?')[0]); };
+  function featHtml(m, mine) {
+    const f = (m.featured || []).slice(0, 4);
+    return '<div class="hm-feat">' + f.map((u) => '<button type="button" class="hm-ft" data-fz="' + esc(u) + '"><img src="' + esc(u) + '" alt="Featured photo" loading="lazy"></button>').join('')
+      + (mine && f.length < 4 ? '<button type="button" class="hm-ft add" data-album="' + esc(m.id) + '" title="Pick featured photos from your album">＋<small>Feature</small></button>' : '')
+      + '<button type="button" class="hm-ft all" data-album="' + esc(m.id) + '">Photos<small>album →</small></button></div>';
+  }
+  async function openAlbum(id) {
+    const mine = !!(me && id === me.id);
+    albumOf = id; viewPost = null;
+    const b = $('psBody'); sheet.classList.remove('hidden');
+    b.innerHTML = '<div class="hf-empty">Loading photos…</div>';
+    const [{ data }, { data: m }] = await Promise.all([
+      sb.from('dk_posts').select(SEL).eq('author', id).not('photo_url', 'is', null).order('created_at', { ascending: false }).limit(120),
+      sb.from('dk_members').select('id,name,handle,featured').eq('id', id).maybeSingle()]);
+    if (albumOf !== id) return;
+    album = data || [];
+    const feat = new Set((m && m.featured) || []);
+    b.innerHTML = '<div class="al-head"><h3 class="ps-h">' + (mine ? 'My photos' : esc(m ? m.name.split(' ')[0] + '’s photos' : 'Photos')) + '</h3><small>' + album.length + ' photo' + (album.length === 1 ? '' : 's') + (mine ? ' · ★ feature up to 4 on your profile' : '') + '</small></div>'
+      + (album.length ? '<div class="al-grid">' + album.map((p) => '<div class="al-it"><button type="button" class="al-open" data-open="' + p.id + '"><img src="' + esc(p.photo_url) + '" alt="' + esc(p.body || 'Photo') + '" loading="lazy">' + ((p.reacts || []).length || (p.comments && p.comments[0] && p.comments[0].count) ? '<small>' + ((p.reacts || []).length ? '♡ ' + p.reacts.length : '') + (p.comments && p.comments[0] && p.comments[0].count ? ' 💬 ' + p.comments[0].count : '') + '</small>' : '') + '</button>'
+        + (mine ? '<button type="button" class="al-star' + (feat.has(p.photo_url) ? ' on' : '') + '" data-feat="' + p.id + '" aria-label="' + (feat.has(p.photo_url) ? 'Remove from featured' : 'Feature on profile') + '">★</button><button type="button" class="al-del" data-adel="' + p.id + '" aria-label="Delete photo">🗑</button>' : '') + '</div>').join('') + '</div>'
+        : '<div class="hf-empty">' + (mine ? 'No photos yet. Post a photo in the community and it lands here.' : 'No photos yet.') + '</div>');
+    b.onclick = async (e) => {
+      const x = e.target.closest('button'); if (!x) return;
+      if (x.dataset.open) { showPost(Number(x.dataset.open)); return; }
+      if (x.dataset.feat) { await toggleFeature(Number(x.dataset.feat)); return; }
+      if (x.dataset.adel) { if (await deletePost(Number(x.dataset.adel))) openAlbum(id); }
+    };
+    b.onsubmit = null;
+  }
+  function showPost(id) {
+    const p = album.find((x) => x.id === id) || posts.find((x) => x.id === id); if (!p) return;
+    viewPost = id;
+    const b = $('psBody'); sheet.classList.remove('hidden');
+    b.innerHTML = (albumOf ? '<button type="button" class="al-back" data-back="1">← All photos</button>' : '') + '<div class="al-post">' + postHtml(p) + '</div>';
+    b.onclick = (e) => { if (e.target.closest('[data-back]')) { viewPost = null; openAlbum(albumOf); return; } postClick(e); };
+    b.onsubmit = postSubmit;
+    if (openComments.has(id)) loadComments(id);
+  }
+  async function toggleFeature(postId) {
+    const p = album.find((x) => x.id === postId); if (!p || !member) return;
+    let f = (member.featured || []).slice();
+    if (f.indexOf(p.photo_url) >= 0) f = f.filter((u) => u !== p.photo_url);
+    else { if (f.length >= 4) { toast('Up to 4 featured photos — remove one first'); return; } f.push(p.photo_url); }
+    const { data, error } = await sb.from('dk_members').update({ featured: f }).eq('id', me.id).select().single();
+    if (error) { toast(errMsg(error)); return; }
+    member = data; renderMe(); toast(f.indexOf(p.photo_url) >= 0 ? 'Featured on your profile' : 'Removed from featured'); openAlbum(me.id);
+  }
+  async function deletePost(id) {
+    const p = findPost(id);
+    if (!confirm(p && p.photo_url ? 'Delete this post and its photo? Reactions and comments go too.' : 'Delete this post?')) return false;
+    const { error } = await sb.rpc('dk_delete_post', { p_id: id });
+    if (error) { toast(errMsg(error)); return false; }
+    if (p && p.photo_url && me && p.author && p.author.id === me.id) {
+      const path = storagePath(p.photo_url); if (path) sb.storage.from(BUCKET).remove([path]).catch(() => {});
+      if (member && (member.featured || []).indexOf(p.photo_url) >= 0) {
+        const { data } = await sb.from('dk_members').update({ featured: member.featured.filter((u) => u !== p.photo_url) }).eq('id', me.id).select().single();
+        if (data) member = data;
+      }
+    }
+    posts = posts.filter((x) => x.id !== id); album = album.filter((x) => x.id !== id);
+    if (viewPost === id) { viewPost = null; if (albumOf) openAlbum(albumOf); else closeSheet(); }
+    render(); renderMe(); loadMe(); toast('Deleted');
+    return true;
+  }
+  // featured thumbnails + album buttons anywhere in the home
+  home.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-fz],[data-album]'); if (!x) return;
+    if (x.dataset.fz) { zoom(x.dataset.fz); return; }
+    if (x.dataset.album) openAlbum(x.dataset.album);
+  });
+
   /* ---------- boot ---------- */
   async function whoAmI() {
     me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
@@ -475,7 +577,7 @@
     await whoAmI();
     loadCourts(); load(true);
     let was = me && me.id;
-    PBAuth.onChange(async () => { const now = PBAuth.user && PBAuth.user.id; admin = !!(PBAuth.profile && PBAuth.profile.is_admin); if (now !== was) { was = now; liked.clear(); await whoAmI(); loadCourts(); load(true); } else { renderMe(); } });
+    PBAuth.onChange(async () => { const now = PBAuth.user && PBAuth.user.id; admin = !!(PBAuth.profile && PBAuth.profile.is_admin); if (now !== was) { was = now; await whoAmI(); loadCourts(); load(true); } else { renderMe(); } });
     const q = new URLSearchParams(location.search);
     if (q.get('home') === 'me') showTab('me');
     const code = PBRank.parse(location.href);
@@ -485,6 +587,6 @@
     }
     if (q.get('post')) { filter = 'all'; showTab('feed'); }
     // keep the feed fresh while the home is open
-    setInterval(() => { if (!home.classList.contains('hidden') && !document.hidden && !loading && !$('hfText').value && !document.activeElement.closest('.hf-cform')) load(true); }, 90000);
+    setInterval(() => { if (!home.classList.contains('hidden') && !document.hidden && !loading && !$('hfText').value && !document.activeElement.closest('.hf-cform') && !document.querySelector('.rx-pick:not(.hidden)')) load(false); }, 90000);
   })();
 })();

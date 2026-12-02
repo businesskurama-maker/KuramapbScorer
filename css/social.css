@@ -291,3 +291,44 @@ img.hf-av[src*="dinkykong-logo"] { border-radius: 0; object-fit: contain; backgr
 .ps-fy { font-style: normal; color: var(--ball); font-weight: 700; }
 .ps-list .hf-empty { background: none; text-align: center; padding: 18px 8px; }
 .ps-m .hf-av, .rk-list .hf-av { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 12px; font-weight: 700; color: #06120a; flex: none; object-fit: cover; }
+/* v179: reactions, pager, new-member posts, album + featured photos */
+.rx { position: relative; display: inline-flex; }
+.hf-acts .rx-btn { display: inline-flex; align-items: center; gap: 6px; }
+.hf-acts .rx-btn.on { color: #ffd400; }
+.rx-e { font-size: 16px; line-height: 1; }
+.rx-pb { width: 17px; height: 17px; display: inline-block; vertical-align: -3px; }
+.rx-pick { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 5; display: flex; gap: 2px; padding: 6px; border-radius: 999px; background: #141d36; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.rx-pick.hidden { display: none; }
+.hf-acts .rx-pick button { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; transition: transform .12s; }
+.hf-acts .rx-pick button:hover, .hf-acts .rx-pick button:focus-visible { transform: scale(1.22); background: rgba(255,255,255,.08); }
+.hf-acts .rx-pick button.on { background: rgba(255,212,0,.16); }
+.rx-pick .rx-e { font-size: 24px; } .rx-pick .rx-pb { width: 26px; height: 26px; }
+.rx-sum { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 13px; color: var(--ink-2, #aab3cc); }
+.rx-sum .rx-e { font-size: 14px; } .rx-sum .rx-pb { width: 15px; height: 15px; }
+.rx-sum b { margin-left: 4px; font-weight: 700; }
+.hf-acts { align-items: center; }
+.hf-pager { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px 0 14px; }
+.hf-pager button { min-width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); color: #f3f5fb; font: 700 14px var(--font-ui); cursor: pointer; }
+.hf-pager button.on { background: var(--ball); border-color: var(--ball); color: #06120a; }
+.hf-pager button:disabled { opacity: .3; cursor: default; }
+.hf-post.joined { border-color: rgba(57,255,20,.3); background: linear-gradient(135deg, rgba(57,255,20,.07), #0d1428 55%); }
+.hf-joined { font-size: 14px; color: #f3f5fb; }
+.hf-welcome { color: var(--ink-2, #aab3cc); font-size: 13.5px; }
+.hm-feat { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 4px 0 2px; }
+.hm-ft { aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); padding: 0; cursor: pointer; color: var(--ink-2, #aab3cc); font: 700 11px var(--font-ui); display: grid; place-items: center; align-content: center; line-height: 1.2; text-align: center; }
+.hm-ft img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hm-ft small { display: block; font-size: 9.5px; font-weight: 600; color: var(--ink-3, #6c7695); }
+.hm-ft.add { border-style: dashed; font-size: 18px; color: #ffd400; }
+.hm-ft.all { color: var(--ball); }
+.al-head { display: flex; flex-direction: column; gap: 2px; padding-right: 40px; }
+.al-head small { color: var(--ink-2, #aab3cc); font-size: 12px; }
+.al-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.al-it { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #141d36; }
+.al-open { width: 100%; height: 100%; border: 0; padding: 0; background: none; cursor: pointer; display: block; }
+.al-open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.al-open small { position: absolute; left: 6px; bottom: 6px; font: 700 11px var(--font-ui); color: #fff; background: rgba(0,0,0,.55); padding: 2px 7px; border-radius: 999px; }
+.al-star, .al-del { position: absolute; top: 5px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; cursor: pointer; display: grid; place-items: center; }
+.al-star { left: 5px; } .al-star.on { color: #ffd400; background: rgba(0,0,0,.75); }
+.al-del { right: 5px; font-size: 13px; }
+.al-back { align-self: flex-start; border: 0; background: none; color: var(--team-b, #00e5ff); font: 700 13px var(--font-ui); cursor: pointer; padding: 4px 0; }
+.al-post .hf-post { margin: 0; }
