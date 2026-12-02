@@ -419,13 +419,13 @@
     g.clearRect(0, 0, size, size); g.imageSmoothingQuality = 'high';
     g.drawImage(src, (size - dw) / 2, fit === 'top' ? 0 : (size - dh) / 2, dw, dh);
   }
-  // any image file → square WebP Blob ≤ maxBytes (default 500 KB). fit 'top' keeps faces (photos) in frame.
+  // any image file → square WebP Blob ≤ maxBytes (max 200 KB — storage saver). fit 'top' keeps faces (photos) in frame.
   async function toWebp(file, opts) {
     opts = opts || {};
-    const maxB = opts.maxBytes || 500 * 1024, url = URL.createObjectURL(file);
+    const maxB = Math.min(opts.maxBytes || 200 * 1024, 200 * 1024), url = URL.createObjectURL(file);
     try {
       const im = await loadImg(url);
-      for (const size of opts.sizes || [512, 448, 384, 320, 256]) {
+      for (const size of (opts.sizes || [512, 448, 384, 320, 256]).concat([224, 192, 160])) {
         const cv = document.createElement('canvas'); cv.width = cv.height = size;
         drawSquare(cv.getContext('2d'), im, im.naturalWidth, im.naturalHeight, size, opts.fit || 'cover');
         for (const q of [0.9, 0.82, 0.74, 0.65, 0.55]) {
@@ -442,7 +442,7 @@
   async function seasonLogo(file, onProgress) {
     const prog = onProgress || (() => {});
     const isVid = /^video\//.test(file.type), isGif = file.type === 'image/gif';
-    if (!isVid && !isGif) return { poster: await toWebp(file, { maxBytes: 300 * 1024, fit: 'contain' }), anim: null };
+    if (!isVid && !isGif) return { poster: await toWebp(file, { maxBytes: 200 * 1024, fit: 'contain' }), anim: null };
     const SIZE = 320, MAXS = 6;
     const cv = document.createElement('canvas'); cv.width = cv.height = SIZE; const g = cv.getContext('2d');
     const canRec = typeof MediaRecorder !== 'undefined' && cv.captureStream && MediaRecorder.isTypeSupported('video/webm;codecs=vp8');

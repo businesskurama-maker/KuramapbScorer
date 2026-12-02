@@ -610,7 +610,7 @@
       const row = el.closest('[data-pid]');
       if (row && el.matches('[data-pphoto]') && el.files[0]) {
         const f = el.files[0]; el.value = ''; row.classList.add('busy');
-        const blob = await PBB.toWebp(f, { fit: 'top', maxBytes: 500 * 1024 });
+        const blob = await PBB.toWebp(f, { fit: 'top', maxBytes: 200 * 1024 });
         const url = await PBB.upload(sb, 's/' + SS.data.id + '/p-' + row.dataset.pid.slice(0, 8), blob);
         const prev = (t.players.find((p) => p.id === row.dataset.pid) || {}).photo;
         paintSeason(await rpc('bb_season_player', { p: { id: row.dataset.pid, photo: url } })); PBB.removeMedia(sb, [prev]);

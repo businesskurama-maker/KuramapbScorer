@@ -19,23 +19,31 @@
   const linkify = (s) => esc(s).replace(/\bhttps:\/\/[^\s<]+/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener nofollow ugc">' + u.replace(/^https:\/\//, '') + '</a>');
   const errMsg = (e) => { const m = String((e && e.message) || e || ''); return m.includes('RATE_LIMIT') ? 'Slow down a little — try again later' : m.includes('duplicate key') && m.includes('handle') ? 'That username is taken' : 'Something went wrong — try again'; };
 
-  // photos: shrink to WebP before upload (max 1600 px, under ~400 KB)
-  function shrink(file, max, q) {
-    return new Promise((res, rej) => {
-      const img = new Image(), url = URL.createObjectURL(file);
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-        const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-        const tryQ = (qq) => cv.toBlob((b) => { if (!b) return rej(new Error('image')); if (b.size > 450000 && qq > 0.5) return tryQ(qq - 0.12); res(b); }, 'image/webp', qq);
-        tryQ(q || 0.84);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
-      img.src = url;
-    });
+  // every photo: WebP, at most 200 KB (JPEG only on browsers that cannot make WebP, e.g. older iPhones)
+  const MAXB = 200 * 1024;
+  const toBlob = (cv, type, q) => new Promise((r) => cv.toBlob(r, type, q));
+  async function shrink(file, max) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = url; });
+      let side = Math.min(max, Math.max(img.naturalWidth, img.naturalHeight));
+      for (let pass = 0; pass < 8; pass++) {
+        const k = side / Math.max(img.naturalWidth, img.naturalHeight);
+        const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, cv.width, cv.height);
+        for (const q of [0.82, 0.72, 0.62, 0.52]) {
+          let b = await toBlob(cv, 'image/webp', q);
+          if (b && b.type !== 'image/webp') b = await toBlob(cv, 'image/jpeg', q);   // no WebP encoder on this browser
+          if (b && b.size <= MAXB) return b;
+        }
+        side = Math.round(side * 0.8);
+      }
+      throw new Error('image');
+    } finally { URL.revokeObjectURL(url); }
   }
+
   async function upload(blob, kind) {
-    const path = me.id + '/' + kind + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.webp';
+    const path = me.id + '/' + kind + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (blob.type === 'image/jpeg' ? '.jpg' : '.webp');
     const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/webp', upsert: false });
     if (error) throw error;
     return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
@@ -68,6 +76,7 @@
     if (reset) { posts = []; more = true; }
     let q = sb.from('dk_posts').select(SEL).order('pinned', { ascending: false }).order('created_at', { ascending: false }).range(posts.length, posts.length + PAGE - 1);
     if (filter === 'members') q = q.in('kind', ['post', 'result']);
+    if (filter === 'following') { if (!me) { loading = false; $('hfList').innerHTML = '<div class="hf-empty">Sign in to see posts from players you follow.</div>'; return; } const { data: fl } = await sb.from('dk_follows').select('followee').eq('follower', me.id).limit(500); q = q.in('author', [me.id].concat((fl || []).map((x) => x.followee))).neq('kind', 'announcement'); }
     if (filter === 'ann') q = q.eq('kind', 'announcement');
     const { data, error } = await q;
     loading = false;
@@ -89,7 +98,7 @@
     const a = p.author || {}, ann = p.kind === 'announcement', nL = (p.likes && p.likes[0] && p.likes[0].count) || 0, nC = (p.comments && p.comments[0] && p.comments[0].count) || 0, isL = liked.has(p.id);
     const mine = me && a.id === me.id;
     const head = ann ? '<img class="hf-av" src="icons/dinkykong-logo.png" alt=""><div class="hf-who"><b>DinkyKong</b><span class="hf-badge">ANNOUNCEMENT</span>' + (p.pinned ? '<span class="hf-meta">Pinned</span>' : '') + '<span class="hf-meta">· ' + ago(p.created_at) + '</span></div>'
-      : avatar(a) + '<div class="hf-who"><b>' + esc(a.name || 'Member') + '</b>' + dupr(a) + '<span class="hf-meta">@' + esc(a.handle || '') + ' · ' + ago(p.created_at) + '</span></div>';
+      : '<button type="button" class="hf-ub" data-u="' + esc(a.id || '') + '" aria-label="' + esc(a.name || 'Member') + ' profile">' + avatar(a) + '</button><div class="hf-who"><button type="button" class="hf-un" data-u="' + esc(a.id || '') + '">' + esc(a.name || 'Member') + '</button>' + dupr(a) + '<span class="hf-meta">@' + esc(a.handle || '') + ' · ' + ago(p.created_at) + '</span></div>';
     const menu = (mine || admin) || me ? '<div class="hf-more"><button type="button" class="hf-dots" data-menu="' + p.id + '" aria-label="More">⋯</button><div class="hf-menu hidden" id="hfm' + p.id + '">' +
       (mine || admin ? '<button type="button" data-del="' + p.id + '">Delete</button>' : '') +
       (admin && ann ? '<button type="button" data-pin="' + p.id + '" data-v="' + (p.pinned ? 0 : 1) + '">' + (p.pinned ? 'Unpin' : 'Pin to top') + '</button>' : '') +
@@ -105,7 +114,7 @@
   }
   function render() {
     $('hfList').innerHTML = posts.length ? posts.map(postHtml).join('') + (more ? '<button type="button" class="hf-moreload" id="hfMore">Load more</button>' : '<div class="hf-end">You’re all caught up</div>')
-      : '<div class="hf-empty">' + (filter === 'ann' ? 'No announcements yet.' : 'No posts yet. Be the first to share a match or an open play invite!') + '</div>';
+      : '<div class="hf-empty">' + (filter === 'ann' ? 'No announcements yet.' : filter === 'following' ? 'No posts yet from players you follow. Find players in You → People.' : 'No posts yet. Be the first to share a match or an open play invite!') + '</div>';
     if ($('hfMore')) $('hfMore').onclick = () => load(false);
     openComments.forEach((id) => loadComments(id));
   }
@@ -114,7 +123,7 @@
   async function loadComments(id) {
     const box = $('hfc' + id); if (!box) return;
     const { data } = await sb.from('dk_comments').select('id,body,created_at,author:dk_members!dk_comments_author_fkey(id,handle,name,avatar_url)').eq('post_id', id).order('created_at').limit(50);
-    box.innerHTML = (data || []).map((c) => '<div class="hf-com">' + avatar(c.author, 'hf-av sm') + '<div><b>' + esc(c.author && c.author.name) + '</b> <span class="hf-meta">' + ago(c.created_at) + '</span>' +
+    box.innerHTML = (data || []).map((c) => '<div class="hf-com">' + avatar(c.author, 'hf-av sm') + '<div><button type="button" class="hf-un" data-u="' + esc(c.author && c.author.id || '') + '">' + esc(c.author && c.author.name) + '</button> <span class="hf-meta">' + ago(c.created_at) + '</span>' +
       (me && ((c.author && c.author.id === me.id) || admin) ? ' <button type="button" class="hf-cdel" data-cdel="' + c.id + '" data-p="' + id + '">Delete</button>' : '') + '<p>' + linkify(c.body) + '</p></div></div>').join('') +
       (member ? '<form class="hf-cform" data-cf="' + id + '"><input type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="submit">Send</button></form>'
         : '<button type="button" class="hf-join sm" data-join="1">' + (me ? 'Create your profile to comment' : 'Sign in to comment') + '</button>');
@@ -122,6 +131,7 @@
 
   /* ---------- actions (one listener for the whole feed) ---------- */
   $('hfList').addEventListener('click', async (e) => {
+    const u = e.target.closest('[data-u]'); if (u && u.dataset.u) { openMember(u.dataset.u); return; }
     const b = e.target.closest('button'); if (!b) { document.querySelectorAll('.hf-menu').forEach((m) => m.classList.add('hidden')); return; }
     const d = b.dataset;
     if (d.menu) { const m = $('hfm' + d.menu); const was = m.classList.contains('hidden'); document.querySelectorAll('.hf-menu').forEach((x) => x.classList.add('hidden')); m.classList.toggle('hidden', !was); return; }
@@ -178,7 +188,7 @@
     if (filter !== 'rank') return;
     const rows = (data || []).filter((r) => r.member);
     list.innerHTML = '<div class="rk-board"><div class="rk-head"><b>DinkyKong ranking</b><div class="rk-seg" role="tablist"><button type="button" data-k="D" class="' + (rankKind === 'D' ? 'on' : '') + '">Doubles</button><button type="button" data-k="S" class="' + (rankKind === 'S' ? 'on' : '') + '">Singles</button></div></div>'
-      + (error ? '<div class="hf-empty">Rankings can’t load right now.</div>' : rows.length ? '<ol class="rk-list">' + rows.map((r, i) => '<li class="' + (me && r.member.id === me.id ? 'me' : '') + '"><span class="rk-n">' + (i + 1) + '</span>' + avatar(r.member, 'hf-av sm') + '<span class="rk-who"><b>' + esc(r.member.name) + '</b><small>@' + esc(r.member.handle) + '</small></span><span class="rk-wl">' + r.wins + '–' + r.losses + '</span><span class="rk-r">' + r.rating + '</span></li>').join('') + '</ol>'
+      + (error ? '<div class="hf-empty">Rankings can’t load right now.</div>' : rows.length ? '<ol class="rk-list">' + rows.map((r, i) => '<li class="' + (me && r.member.id === me.id ? 'me' : '') + '" data-u="' + esc(r.member.id) + '" tabindex="0"><span class="rk-n">' + (i + 1) + '</span>' + avatar(r.member, 'hf-av sm') + '<span class="rk-who"><b>' + esc(r.member.name) + '</b><small>@' + esc(r.member.handle) + '</small></span><span class="rk-wl">' + r.wins + '–' + r.losses + '</span><span class="rk-r">' + r.rating + '</span></li>').join('') + '</ol>'
         : '<div class="hf-empty">No ranked ' + (rankKind === 'D' ? 'doubles' : 'singles') + ' games yet. Members check in to Open Play or a scoreboard match by QR, and every game they play counts.</div>')
       + '<p class="rk-foot">Everyone starts at 1000. Beat a higher-rated side to gain more. Guests are not ranked. Separate from the official DUPR rating.</p></div>';
     list.querySelectorAll('.rk-seg button').forEach((b) => b.onclick = () => { rankKind = b.dataset.k; loadRank(); });
@@ -256,7 +266,7 @@
     const [{ count: posts }, { count: results }] = await Promise.all([
       sb.from('dk_posts').select('id', { count: 'exact', head: true }).eq('author', me.id).in('kind', ['post', 'announcement']),
       sb.from('dk_posts').select('id', { count: 'exact', head: true }).eq('author', me.id).eq('kind', 'result')]);
-    stats = { posts: posts || 0, results: results || 0 }; renderMe();
+    stats = { posts: posts || 0, results: results || 0 }; renderMe(); loadPeople();
     try {
       const [{ data: rr }, dRank, sRank] = await Promise.all([sb.from('dk_ratings').select('kind,rating,wins,losses,games').eq('member_id', me.id), PBRank.rankOf(me.id, 'D'), PBRank.rankOf(me.id, 'S')]);
       ratings = { D: null, S: null }; (rr || []).forEach((r) => { ratings[r.kind] = r; });
@@ -264,13 +274,14 @@
       renderMe();
     } catch (e) {}
   }
-  let ratings = null;
+  let ratings = null, ppl = null;
+  async function loadPeople() { if (!member) return; try { const { data } = await sb.rpc('dk_people_stats', { p_member: me.id }); ppl = data; renderMe(); } catch (e) {} }
   function rankCell(label, r, cls) {
     return '<span>' + label + ' <i class="' + cls + '">' + (r && r.games ? r.rating : '—') + '</i><small>' + (r && r.games ? (r.rank ? '#' + r.rank + ' · ' : '') + r.wins + '–' + r.losses : 'unranked') + '</small></span>';
   }
   function renderMe() {
     const b = $('hmBody');
-    $('homeMeChip').innerHTML = member ? avatar(member, 'hf-av sm') + '<span>' + esc(member.name.split(' ')[0]) + '</span>' : me ? '<span>Create profile</span>' : '<span>Sign in</span>';
+    $('homeMeChip').innerHTML = member ? avatar(member, 'hf-av sm') + '<span>' + esc(member.name.split(' ')[0]) + '</span>' + (ppl && ppl.requests ? '<i class="hm-dot" title="Buddy requests">' + ppl.requests + '</i>' : '') : me ? '<span>Create profile</span>' : '<span>Sign in</span>';
     $('hfMyAv').innerHTML = member ? avatar(member) : '';
     $('hfCompose').classList.toggle('guest', !member);
     $('hfJoin').classList.toggle('hidden', !!member);
@@ -286,13 +297,14 @@
     const m = member;
     b.innerHTML = '<div class="hm-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Featured photo">' : '<span>Add a featured photo</span>') + '</div>' +
       '<div class="hm-in">' + avatar(m, 'hm-av') + '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</span>' +
-      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn" id="hmScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scan QR</button><button type="button" class="hm-btn ghost" id="hmEdit">Edit</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
+      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + '<button type="button" class="hm-people" id="hmPeople">' + (ppl ? '<b>' + ppl.followers + '</b> followers · <b>' + ppl.following + '</b> following · <b>' + ppl.buddies + '</b> buddies' + (ppl.requests ? ' <em>' + ppl.requests + ' request' + (ppl.requests > 1 ? 's' : '') + '</em>' : '') : 'People') + '</button>' + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn" id="hmScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scan QR</button><button type="button" class="hm-btn ghost" id="hmEdit">Edit</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
       '<div class="hm-card hm-dupr hm-rank" title="DinkyKong local ranking from games played with other members in Open Play and scoreboard matches"><b>DINKYKONG</b>' + rankCell('Doubles', ratings && ratings.D, 'g') + rankCell('Singles', ratings && ratings.S, 'c') + '</div>' +
       '<div class="hm-card hm-dupr" title="Your official DUPR rating will come straight from DUPR once DinkyKong is an approved DUPR partner. It can\u2019t be typed in."><b>DUPR</b>' +
       '<span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span>' +
       (m.dupr_id ? '' : '<em>Soon</em>') + '</div>';
     $('hmEdit').onclick = () => { editing = true; renderMe(); };
     $('hmScan').onclick = openScanner;
+    $('hmPeople').onclick = () => openPeople(ppl && ppl.requests ? 'req' : 'buddies');
     $('hmOut').onclick = async () => { if (confirm('Sign out of DinkyKong on this device?')) await PBAuth.signOut(); };
   }
   let editing = false, pendingAv = null, pendingCover = null;
@@ -312,7 +324,7 @@
   function bindForm() {
     pendingAv = null; pendingCover = null;
     $('pfHandle').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); });
-    $('pfAv').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { pendingAv = await shrink(f, 400, 0.86); $('pfAvPrev').src = URL.createObjectURL(pendingAv); } catch (x) { toast('Could not read that photo'); } };
+    $('pfAv').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { pendingAv = await shrink(f, 400); $('pfAvPrev').src = URL.createObjectURL(pendingAv); } catch (x) { toast('Could not read that photo'); } };
     $('pfCover').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { pendingCover = await shrink(f, 1400); const i = $('pfCoverPrev'); i.src = URL.createObjectURL(pendingCover); i.classList.remove('hidden'); } catch (x) { toast('Could not read that photo'); } };
     if ($('pfCancel')) $('pfCancel').onclick = () => { editing = false; renderMe(); };
     if ($('hmOut2')) $('hmOut2').onclick = () => PBAuth.signOut();
@@ -334,10 +346,103 @@
     };
   }
 
+  /* ---------- people: follow, play buddies, find players ---------- */
+  const sheet = document.createElement('div'); sheet.className = 'ps hidden'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+  sheet.innerHTML = '<div class="ps-box"><button type="button" class="ps-x" aria-label="Close">✕</button><div class="ps-body" id="psBody"></div></div>';
+  home.appendChild(sheet);
+  const closeSheet = () => sheet.classList.add('hidden');
+  sheet.querySelector('.ps-x').onclick = closeSheet;
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.classList.contains('hidden')) closeSheet(); });
+  const MSEL = 'id,name,handle,avatar_url,cover_url,bio,home_court,dupr_doubles,dupr_singles';
+  const prow = (m, extra) => (m ? '<li><button type="button" class="ps-m" data-u="' + esc(m.id) + '">' + avatar(m, 'hf-av sm') + '<span><b>' + esc(m.name) + '</b><small>@' + esc(m.handle) + '</small></span></button>' + (extra || '') + '</li>' : '');
+  async function relAct(id, what) {
+    if (!member) { closeSheet(); needMember(); return false; }
+    let r;
+    if (what === 'follow') r = await sb.from('dk_follows').insert({ follower: me.id, followee: id });
+    if (what === 'unfollow') r = await sb.from('dk_follows').delete().eq('follower', me.id).eq('followee', id);
+    if (what === 'buddy') r = await sb.from('dk_buddies').insert({ requester: me.id, addressee: id });
+    if (what === 'accept') r = await sb.from('dk_buddies').update({ status: 'accepted' }).eq('requester', id).eq('addressee', me.id);
+    if (what === 'unbuddy' || what === 'decline' || what === 'cancel') r = await sb.from('dk_buddies').delete().or('and(requester.eq.' + me.id + ',addressee.eq.' + id + '),and(requester.eq.' + id + ',addressee.eq.' + me.id + ')');
+    if (r && r.error) { toast(errMsg(r.error)); return false; }
+    toast({ follow: 'Following', unfollow: 'Unfollowed', buddy: 'Play buddy request sent', accept: 'You are now play buddies', unbuddy: 'Removed from play buddies', decline: 'Request declined', cancel: 'Request cancelled' }[what]);
+    loadPeople(); return true;
+  }
+  async function openMember(id) {
+    if (!id) return;
+    if (me && id === me.id && member) { closeSheet(); showTab('me'); return; }
+    const b = $('psBody'); b.innerHTML = '<div class="hf-empty">Loading…</div>'; sheet.classList.remove('hidden');
+    const [{ data: m }, { data: st }, { data: rr }] = await Promise.all([
+      sb.from('dk_members').select(MSEL).eq('id', id).maybeSingle(), sb.rpc('dk_people_stats', { p_member: id }),
+      sb.from('dk_ratings').select('kind,rating,wins,losses,games').eq('member_id', id)]);
+    if (!m) { b.innerHTML = '<div class="hf-empty">This player is not on DinkyKong anymore.</div>'; return; }
+    const r = { D: null, S: null }; (rr || []).forEach((x) => { r[x.kind] = x; });
+    const s = st || {};
+    const bud = s.buddy === 'buddies' ? '<button type="button" class="hm-btn ghost" data-r="unbuddy">✓ Play buddies</button>'
+      : s.buddy === 'sent' ? '<button type="button" class="hm-btn ghost" data-r="cancel">Requested · cancel</button>'
+      : s.buddy === 'received' ? '<button type="button" class="hm-btn" data-r="accept">Accept buddy</button><button type="button" class="hm-btn ghost" data-r="decline">Decline</button>'
+      : '<button type="button" class="hm-btn ghost" data-r="buddy">+ Play buddy</button>';
+    b.innerHTML = '<div class="hm-card ps-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="">' : '') + '</div><div class="hm-in">' + avatar(m, 'hm-av') +
+      '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + (s.follows_me ? ' · <em class="ps-fy">Follows you</em>' : '') + '</span>' +
+      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') +
+      '<span class="hm-mini"><b>' + (s.followers || 0) + '</b> followers · <b>' + (s.following || 0) + '</b> following · <b>' + (s.buddies || 0) + '</b> buddies</span>' +
+      '<div class="hm-row">' + (s.i_follow ? '<button type="button" class="hm-btn ghost" data-r="unfollow">✓ Following</button>' : '<button type="button" class="hm-btn" data-r="follow">Follow</button>') + bud + '</div></div></div>' +
+      '<div class="hm-card hm-dupr hm-rank"><b>DINKYKONG</b>' + rankCell('Doubles', r.D, 'g') + rankCell('Singles', r.S, 'c') + '</div>' +
+      '<div class="hm-card hm-dupr"><b>DUPR</b><span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span></div>';
+    b.querySelectorAll('[data-r]').forEach((x) => x.onclick = async () => {
+      if (x.dataset.r === 'unbuddy' && !confirm('Remove ' + m.name + ' from your play buddies?')) return;
+      x.disabled = true; if (await relAct(id, x.dataset.r)) openMember(id); else x.disabled = false;
+    });
+  }
+  let peopleTab = 'buddies';
+  async function openPeople(tab) {
+    if (!member) { needMember(); return; }
+    peopleTab = tab || peopleTab;
+    const b = $('psBody'); sheet.classList.remove('hidden');
+    const tabs = [['buddies', 'Buddies'], ['req', 'Requests' + (ppl && ppl.requests ? ' (' + ppl.requests + ')' : '')], ['followers', 'Followers'], ['following', 'Following'], ['find', 'Find players']];
+    b.innerHTML = '<h3 class="ps-h">People</h3><div class="rk-seg ps-tabs">' + tabs.map(([k, l]) => '<button type="button" data-t="' + k + '" class="' + (k === peopleTab ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
+      + (peopleTab === 'find' ? '<form class="ps-find" id="psFind"><input id="psQ" maxlength="40" placeholder="Name or @username" autocomplete="off" autocapitalize="none"><button type="submit" class="hm-btn">Search</button></form>' : '')
+      + '<ul class="ps-list" id="psList"><li class="hf-empty">Loading…</li></ul>';
+    b.querySelectorAll('.ps-tabs button').forEach((x) => x.onclick = () => openPeople(x.dataset.t));
+    const L = $('psList');
+    const P = (alias, fk) => alias + ':dk_members!' + fk + '(id,name,handle,avatar_url)';
+    if (peopleTab === 'buddies') {
+      const { data } = await sb.from('dk_buddies').select('requester,addressee,' + P('r', 'dk_buddies_requester_fkey') + ',' + P('a', 'dk_buddies_addressee_fkey')).eq('status', 'accepted').or('requester.eq.' + me.id + ',addressee.eq.' + me.id).limit(200);
+      L.innerHTML = (data || []).map((x) => prow(x.requester === me.id ? x.a : x.r)).join('') || '<li class="hf-empty">No play buddies yet. Open a player’s profile and tap “+ Play buddy”.</li>';
+    } else if (peopleTab === 'req') {
+      const [{ data }, { data: sent }] = await Promise.all([
+        sb.from('dk_buddies').select('requester,' + P('m', 'dk_buddies_requester_fkey')).eq('addressee', me.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(100),
+        sb.from('dk_buddies').select('addressee,' + P('m', 'dk_buddies_addressee_fkey')).eq('requester', me.id).eq('status', 'pending').limit(100)]);
+      L.innerHTML = (data || []).map((x) => prow(x.m, '<span class="ps-acts"><button type="button" class="hm-btn" data-a="accept" data-id="' + esc(x.requester) + '">Accept</button><button type="button" class="hm-btn ghost" data-a="decline" data-id="' + esc(x.requester) + '" aria-label="Decline">✕</button></span>')).join('')
+        + (sent || []).map((x) => prow(x.m, '<span class="ps-acts"><small>Sent</small><button type="button" class="hm-btn ghost" data-a="cancel" data-id="' + esc(x.addressee) + '">Cancel</button></span>')).join('')
+        || '<li class="hf-empty">No buddy requests.</li>';
+    } else if (peopleTab === 'followers') {
+      const { data } = await sb.from('dk_follows').select('follower,' + P('m', 'dk_follows_follower_fkey')).eq('followee', me.id).order('created_at', { ascending: false }).limit(200);
+      L.innerHTML = (data || []).map((x) => prow(x.m)).join('') || '<li class="hf-empty">No followers yet.</li>';
+    } else if (peopleTab === 'following') {
+      const { data } = await sb.from('dk_follows').select('followee,' + P('m', 'dk_follows_followee_fkey')).eq('follower', me.id).order('created_at', { ascending: false }).limit(200);
+      L.innerHTML = (data || []).map((x) => prow(x.m)).join('') || '<li class="hf-empty">You’re not following anyone yet.</li>';
+    } else {
+      const search = async (q) => {
+        q = String(q || '').replace(/^@/, '').replace(/[%,()*.:]/g, ' ').trim();
+        let qq = sb.from('dk_members').select('id,name,handle,avatar_url').neq('id', me.id).order('created_at', { ascending: false }).limit(30);
+        if (q) qq = qq.or('name.ilike.*' + q + '*,handle.ilike.*' + q.toLowerCase() + '*');
+        const { data } = await qq;
+        L.innerHTML = (data || []).map((x) => prow(x)).join('') || '<li class="hf-empty">No players found.</li>';
+      };
+      $('psFind').onsubmit = (e) => { e.preventDefault(); search($('psQ').value); };
+      search(''); setTimeout(() => { const q = $('psQ'); if (q) q.focus(); }, 50);
+    }
+    L.onclick = async (e) => {
+      const a = e.target.closest('[data-a]'); if (a) { a.disabled = true; if (await relAct(a.dataset.id, a.dataset.a)) openPeople('req'); return; }
+      const u = e.target.closest('[data-u]'); if (u) openMember(u.dataset.u);
+    };
+  }
+
   /* ---------- boot ---------- */
   async function whoAmI() {
     me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
-    member = null; ratings = null;
+    member = null; ratings = null; ppl = null;
     if (me) { const { data } = await sb.from('dk_members').select('*').eq('id', me.id).maybeSingle(); member = data || null; }
     renderMe(); if (member) { loadMe(); if (getPending()) act(getPending()); }
   }

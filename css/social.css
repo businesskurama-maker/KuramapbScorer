@@ -261,3 +261,33 @@ img.hf-av[src*="dinkykong-logo"] { border-radius: 0; object-fit: contain; backgr
 .rk-r { font: 400 26px/1 var(--font-score); color: var(--ball); text-align: right; }
 .rk-foot { margin: 0; font-size: 12px; color: var(--ink-3, #6c7695); line-height: 1.45; }
 .hf-tabs { flex-wrap: wrap; }
+/* v176: people — follow, play buddies, member profiles */
+.hf-ub, .hf-un { border: 0; background: none; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.hf-un { font-weight: 700; } .hf-un:hover { text-decoration: underline; }
+.hf-ub { border-radius: 50%; flex: none; }
+.rk-list li[data-u] { cursor: pointer; } .rk-list li[data-u]:hover { background: rgba(255,255,255,.07); }
+.hm-people { border: 0; background: none; padding: 2px 0; margin: 0; color: var(--ink-2, #aab3cc); font: 600 12.5px var(--font-ui); text-align: left; cursor: pointer; }
+.hm-people b { color: #f3f5fb; }
+.hm-people em { font-style: normal; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #ff2e4d; color: #fff; font-size: 11px; font-weight: 700; }
+.hm-people:hover b { color: var(--ball); }
+.home-me-chip { position: relative; }
+.hm-dot { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ff2e4d; color: #fff; font: 700 11px/18px var(--font-ui); font-style: normal; text-align: center; }
+.ps { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.66); display: grid; place-items: center; padding: 16px; }
+.ps-box { position: relative; width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: none; background: #0a1022; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; padding: 14px; text-align: left; }
+.ps-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; cursor: pointer; }
+.ps-body { display: flex; flex-direction: column; gap: 10px; }
+.ps-h { margin: 4px 0 0; font: 400 28px/1 var(--font-score); letter-spacing: .06em; }
+.ps-tabs { flex-wrap: wrap; border-radius: 16px; }
+.ps-tabs button { padding: 7px 11px; font-size: 12px; }
+.ps-find { display: flex; gap: 8px; }
+.ps-find input { flex: 1; min-width: 0; min-height: 42px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: #f3f5fb; font: 600 15px var(--font-ui); padding: 0 12px; text-transform: none; }
+.ps-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ps-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(255,255,255,.03); }
+.ps-m { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: inherit; padding: 2px 0; cursor: pointer; text-align: left; font: inherit; }
+.ps-m span { display: flex; flex-direction: column; min-width: 0; } .ps-m b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ps-m small { font-size: 12px; color: var(--ink-2, #aab3cc); }
+.ps-acts { display: flex; align-items: center; gap: 6px; } .ps-acts small { font-size: 11px; color: var(--ink-3, #6c7695); }
+.ps-acts .hm-btn { min-height: 34px; padding: 0 12px; font-size: 12px; }
+.ps-card { margin: 0; }
+.ps-fy { font-style: normal; color: var(--ball); font-weight: 700; }
+.ps-list .hf-empty { background: none; text-align: center; padding: 18px 8px; }
+.ps-m .hf-av, .rk-list .hf-av { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 12px; font-weight: 700; color: #06120a; flex: none; object-fit: cover; }
