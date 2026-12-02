@@ -1438,3 +1438,7 @@ body.q-on .display { grid-template-rows: auto 1fr auto auto; }
 /* lobby: DUPR results link */
 .dupr-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 1.2vh; padding: .8vh 1.6vw; border-radius: 999px; border: 1px solid rgba(0,229,255,.35); color: #00E5FF; font-weight: 700; font-size: clamp(12px, 1.7vh, 16px); letter-spacing: .08em; text-decoration: none; }
 .dupr-link span { color: var(--ink-2); font-weight: 600; letter-spacing: .04em; }
+.r-home { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #f3f5fb; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.r-home svg { width: 20px; height: 20px; }
+.r-home:active { transform: scale(.96); }
+.r-head .brand-sm { margin-right: auto; }

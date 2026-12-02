@@ -604,3 +604,5 @@
   else showJoin('');
   window.__bbRemote = { get S() { return S; }, get conn() { return conn; } };
 })();
+// Home from the basketball remote (the game keeps running on the scoreboard; scan again to continue)
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#hHome') && confirm('Go to Home? The game keeps running on the scoreboard. Scan its QR again to keep scoring.')) location.href = './?menu=1'; });
