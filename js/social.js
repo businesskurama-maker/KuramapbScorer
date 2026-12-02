@@ -70,7 +70,7 @@
   }
 
   /* ---------- feed ---------- */
-  const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members!dk_posts_author_fkey(id,handle,name,avatar_url,dupr_doubles,home_court),reacts:dk_likes(kind,user_id),comments:dk_comments(count)';
+  const SEL = 'id,kind,body,photo_url,result,meta,pinned,created_at,author:dk_members!dk_posts_author_fkey(id,handle,name,avatar_url,dupr_doubles,home_court),reacts:dk_likes(kind,user_id),comments:dk_comments(count)';
   async function load(reset) {
     if (filter === 'rank') { loadRank(); return; }
     if (loading) return; loading = true;
@@ -127,6 +127,7 @@
       '<div class="hf-ph">' + head + menu + '</div>' +
       (p.body ? '<p class="hf-body">' + linkify(p.body) + '</p>' : '') +
       (p.result ? resultHtml(p.result) : '') +
+      (p.kind === 'reclub' && p.meta ? reclubHtml(p.meta) : '') +
       (p.photo_url ? '<button type="button" class="hf-img" data-zoom="' + esc(p.photo_url) + '"><img src="' + esc(p.photo_url) + '" alt="Photo posted by ' + esc(ann ? 'DinkyKong' : a.name) + '" loading="lazy"></button>' : '') +
       (joined ? '<p class="hf-body hf-welcome">Say hi and welcome ' + esc((a.name || 'them').split(' ')[0]) + ' to the court!</p>' : '') +
       '<div class="hf-acts">' + reactHtml(p) + '<button type="button" data-com="' + p.id + '">Comment' + (nC ? ' · ' + nC : '') + '</button><button type="button" data-share="' + p.id + '">Share</button></div>' +
@@ -134,8 +135,8 @@
       '</article>';
   }
   function render() {
-    $('hfList').innerHTML = posts.length ? posts.map(postHtml).join('') + pagerHtml()
-      : '<div class="hf-empty">' + (filter === 'ann' ? 'No announcements yet.' : filter === 'following' ? 'No posts yet from players you follow. Find players in You → People.' : 'No posts yet. Be the first to share a match or an open play invite!') + '</div>';
+    $('hfList').innerHTML = schedStripHtml() + (posts.length ? posts.map(postHtml).join('') + pagerHtml()
+      : '<div class="hf-empty">' + (filter === 'ann' ? 'No announcements yet.' : filter === 'following' ? 'No posts yet from players you follow. Find players in You → People.' : 'No posts yet. Be the first to share a match or an open play invite!') + '</div>');
     openComments.forEach((id) => loadComments(id));
   }
 
@@ -344,17 +345,9 @@
     }
     if (!member || editing) { b.innerHTML = formHtml(); bindForm(); return; }
     const m = member;
-    b.innerHTML = '<div class="hm-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Featured photo">' : '<span>Add a featured photo</span>') + '</div>' +
-      '<div class="hm-in">' + avatar(m, 'hm-av') + '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</span>' +
-      (me && me.email ? '<span class="hm-mail" title="The Google account you are signed in with (only you see this)">✉ ' + esc(me.email) + '</span>' : '') +
-      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + featHtml(m, true) + '<button type="button" class="hm-people" id="hmPeople">' + (ppl ? '<b>' + ppl.followers + '</b> followers · <b>' + ppl.following + '</b> following · <b>' + ppl.buddies + '</b> buddies' + (ppl.requests ? ' <em>' + ppl.requests + ' request' + (ppl.requests > 1 ? 's' : '') + '</em>' : '') : 'People') + '</button>' + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn" id="hmScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scan QR</button><button type="button" class="hm-btn ghost" id="hmEdit">Edit</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
-      '<div class="hm-card hm-dupr hm-rank" title="DinkyKong local ranking from games played with other members in Open Play and scoreboard matches"><b>DINKYKONG</b>' + rankCell('Doubles', ratings && ratings.D, 'g') + rankCell('Singles', ratings && ratings.S, 'c') + '</div>' +
-      '<div class="hm-card hm-dupr" title="Your official DUPR rating will come straight from DUPR once DinkyKong is an approved DUPR partner. It can\u2019t be typed in."><b>DUPR</b>' +
-      '<span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span>' +
-      (m.dupr_id ? '' : '<em>Soon</em>') + '</div>';
+    b.innerHTML = profileHtml(m, { mine: true, counts: ppl || {}, posts: stats ? stats.posts : null, results: stats ? stats.results : 0 }) + ratingsHtml(m, ratings);
     $('hmEdit').onclick = () => { editing = true; renderMe(); };
     $('hmScan').onclick = openScanner;
-    $('hmPeople').onclick = () => openPeople(ppl && ppl.requests ? 'req' : 'buddies');
     $('hmOut').onclick = async () => { if (confirm('Sign out of DinkyKong on this device?')) await PBAuth.signOut(); };
   }
   let editing = false, pendingAv = null, pendingCover = null;
@@ -368,6 +361,7 @@
       '<label class="hm-f"><span>Name</span><input id="pfName" maxlength="40" required value="' + esc(nm) + '"></label>' +
       '<label class="hm-f"><span>Username</span><input id="pfHandle" maxlength="20" required pattern="[a-z0-9_]{3,20}" value="' + esc(String(handle).toLowerCase()) + '" autocapitalize="none" spellcheck="false"><small>Lowercase only: a–z, 0–9 or _ (3–20)</small></label>' +
       '<label class="hm-f"><span>Home court</span><input id="pfCourt" maxlength="40" value="' + esc(m.home_court || '') + '" placeholder="e.g. YEPJO Courts"></label>' +
+      '<label class="hm-f"><span>Reclub profile link (optional)</span><input id="pfReclub" type="url" maxlength="300" value="' + esc(m.reclub_url || '') + '" placeholder="https://reclub.co/…" autocapitalize="none" spellcheck="false"></label>' +
       '<label class="hm-f"><span>Short bio</span><textarea id="pfBio" maxlength="160" rows="2" placeholder="Playing style, level, looking for partners…">' + esc(m.bio || '') + '</textarea></label>' +
       '<div class="hm-row"><button type="submit" class="hm-btn" id="pfSave">' + (member ? 'Save' : 'Create profile') + '</button>' + (member ? '<button type="button" class="hm-btn ghost" id="pfCancel">Cancel</button>' : '<button type="button" class="hm-btn ghost" id="hmOut2">Sign out</button>') + '</div>' +
       '<small class="hm-note">Your profile, posts and photos are public on dinkykong.pro.</small></form>';
@@ -385,6 +379,7 @@
       try {
         const row = { name: $('pfName').value.trim(), handle: $('pfHandle').value.trim().toLowerCase(), home_court: $('pfCourt').value.trim(), bio: $('pfBio').value.trim() };
         if (!/^[a-z0-9_]{3,20}$/.test(row.handle)) throw new Error('handle');
+        const rc = $('pfReclub').value.trim(); if (rc && !RECLUB_RE.test(rc)) throw new Error('reclub'); row.reclub_url = rc || null;
         if (pendingAv) row.avatar_url = await upload(pendingAv, 'avatar');
         else if (!member && PBAuth.profile && PBAuth.profile.avatar_url) row.avatar_url = PBAuth.profile.avatar_url;
         if (pendingCover) row.cover_url = await upload(pendingCover, 'cover');
@@ -393,7 +388,7 @@
         if (r.error) throw r.error;
         member = r.data; editing = false; toast(member ? 'Profile saved' : 'Welcome!'); renderMe(); loadMe(); load(true);
         if (getPending()) act(getPending());
-      } catch (x) { toast(String(x.message) === 'handle' ? 'Username: 3–20 letters, numbers or _' : errMsg(x)); btn.disabled = false; btn.textContent = member ? 'Save' : 'Create profile'; }
+      } catch (x) { toast(String(x.message) === 'handle' ? 'Username: 3–20 letters, numbers or _' : String(x.message) === 'reclub' ? 'Reclub link must start with https://reclub.co/' : errMsg(x)); btn.disabled = false; btn.textContent = member ? 'Save' : 'Create profile'; }
     };
   }
 
@@ -405,7 +400,7 @@
   sheet.querySelector('.ps-x').onclick = closeSheet;
   sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.classList.contains('hidden')) closeSheet(); });
-  const MSEL = 'id,name,handle,avatar_url,cover_url,bio,home_court,dupr_doubles,dupr_singles,featured';
+  const MSEL = 'id,name,handle,avatar_url,cover_url,bio,home_court,dupr_doubles,dupr_singles,dupr_id,featured,reclub_url';
   const prow = (m, extra) => (m ? '<li><button type="button" class="ps-m" data-u="' + esc(m.id) + '">' + avatar(m, 'hf-av sm') + '<span><b>' + esc(m.name) + '</b><small>@' + esc(m.handle) + '</small></span></button>' + (extra || '') + '</li>' : '');
   async function relAct(id, what) {
     if (!member) { closeSheet(); needMember(); return false; }
@@ -429,17 +424,7 @@
     if (!m) { b.innerHTML = '<div class="hf-empty">This player is not on DinkyKong anymore.</div>'; return; }
     const r = { D: null, S: null }; (rr || []).forEach((x) => { r[x.kind] = x; });
     const s = st || {};
-    const bud = s.buddy === 'buddies' ? '<button type="button" class="hm-btn ghost" data-r="unbuddy">✓ Play buddies</button>'
-      : s.buddy === 'sent' ? '<button type="button" class="hm-btn ghost" data-r="cancel">Requested · cancel</button>'
-      : s.buddy === 'received' ? '<button type="button" class="hm-btn" data-r="accept">Accept buddy</button><button type="button" class="hm-btn ghost" data-r="decline">Decline</button>'
-      : '<button type="button" class="hm-btn ghost" data-r="buddy">+ Play buddy</button>';
-    b.innerHTML = '<div class="hm-card ps-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="">' : '') + '</div><div class="hm-in">' + avatar(m, 'hm-av') +
-      '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + (s.follows_me ? ' · <em class="ps-fy">Follows you</em>' : '') + '</span>' +
-      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') +
-      featHtml(m, false) + '<span class="hm-mini"><b>' + (s.followers || 0) + '</b> followers · <b>' + (s.following || 0) + '</b> following · <b>' + (s.buddies || 0) + '</b> buddies</span>' +
-      '<div class="hm-row">' + (s.i_follow ? '<button type="button" class="hm-btn ghost" data-r="unfollow">✓ Following</button>' : '<button type="button" class="hm-btn" data-r="follow">Follow</button>') + bud + '</div></div></div>' +
-      '<div class="hm-card hm-dupr hm-rank"><b>DINKYKONG</b>' + rankCell('Doubles', r.D, 'g') + rankCell('Singles', r.S, 'c') + '</div>' +
-      '<div class="hm-card hm-dupr"><b>DUPR</b><span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span></div>';
+    b.innerHTML = profileHtml(m, { mine: false, rel: s, counts: s }) + ratingsHtml(m, r);
     b.querySelectorAll('[data-r]').forEach((x) => x.onclick = async () => {
       if (x.dataset.r === 'unbuddy' && !confirm('Remove ' + m.name + ' from your play buddies?')) return;
       x.disabled = true; if (await relAct(id, x.dataset.r)) openMember(id); else x.disabled = false;
@@ -489,6 +474,189 @@
       const u = e.target.closest('[data-u]'); if (u) openMember(u.dataset.u);
     };
   }
+
+  /* ---------- profile card (own + other players) ---------- */
+  const IC = {
+    scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
+    out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>'
+  };
+  const RECLUB_RE = /^https:\/\/([a-z0-9-]+\.)*reclub\.co(\/[^\s<>"]*)?$/i;
+  function rateCell(label, val, sub, cls) { return '<div class="pf-rc"><small>' + label + '</small><b class="' + (val ? cls : 'na') + '">' + (val || '—') + '</b><i>' + esc(sub) + '</i></div>'; }
+  function ratingsHtml(m, r) {
+    const dk = (x) => (x && x.games ? [x.rating, (x.rank ? '#' + x.rank + ' · ' : '') + x.wins + '–' + x.losses] : [null, 'unranked']);
+    const d = dk(r && r.D), s = dk(r && r.S);
+    return '<section class="pf-card pf-rates" aria-label="Ratings">'
+      + '<div class="pf-rgrp"><div class="pf-rh"><b class="dk">DinkyKong</b></div><div class="pf-rrow">' + rateCell('Doubles', d[0], d[1], 'g') + rateCell('Singles', s[0], s[1], 'c') + '</div></div>'
+      + '<div class="pf-rgrp"><div class="pf-rh"><b>DUPR</b>' + (m.dupr_id ? '<small>official</small>' : '<em>Soon</em>') + '</div><div class="pf-rrow">'
+      + rateCell('Doubles', m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : null, m.dupr_id ? 'via DUPR' : 'not connected', 'g') + rateCell('Singles', m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : null, m.dupr_id ? 'via DUPR' : 'not connected', 'c') + '</div></div></section>';
+  }
+  function featGrid(m, mine) {
+    const f = (m.featured || []).slice(0, 4);
+    const cells = [0, 1, 2, 3].map((i) => f[i] ? '<button type="button" class="pf-ft" data-fz="' + esc(f[i]) + '"><img src="' + esc(f[i]) + '" alt="Featured photo ' + (i + 1) + '" loading="lazy"></button>'
+      : mine ? '<button type="button" class="pf-ft empty" data-album="' + esc(m.id) + '" aria-label="Choose a featured photo">＋</button>' : '<span class="pf-ft blank"></span>').join('');
+    if (!f.length && !mine) return '<div class="pf-sec"><div class="pf-sh"><b>Photos</b><button type="button" class="pf-link" data-album="' + esc(m.id) + '">See album →</button></div></div>';
+    return '<div class="pf-sec"><div class="pf-sh"><b>Featured</b><button type="button" class="pf-link" data-album="' + esc(m.id) + '">All photos →</button></div><div class="pf-feat">' + cells + '</div></div>';
+  }
+  // o: { mine, counts: {followers, following, buddies, requests}, posts, results, rel (dk_people_stats for others) }
+  function profileHtml(m, o) {
+    const c = o.counts || {}, rel = o.rel || {};
+    const stat = (n, l, k) => '<button type="button" class="pf-st"' + (o.mine ? ' data-people="' + k + '"' : ' disabled') + '><b>' + (n == null ? '–' : n) + '</b><small>' + l + '</small></button>';
+    let actions;
+    if (o.mine) {
+      actions = '<button type="button" class="pf-btn pri" id="hmScan">' + IC.scan + 'Scan QR</button>'
+        + '<button type="button" class="pf-btn" data-sched="' + esc(m.id) + '">' + IC.cal + 'Schedule</button>'
+        + '<button type="button" class="pf-ico" id="hmEdit" aria-label="Edit profile" title="Edit profile">' + IC.edit + '</button>'
+        + '<button type="button" class="pf-ico" id="hmOut" aria-label="Sign out" title="Sign out">' + IC.out + '</button>';
+    } else {
+      const bud = rel.buddy === 'buddies' ? '<button type="button" class="pf-btn" data-r="unbuddy">✓ Buddies</button>'
+        : rel.buddy === 'sent' ? '<button type="button" class="pf-btn" data-r="cancel">Requested</button>'
+        : rel.buddy === 'received' ? '<button type="button" class="pf-btn pri" data-r="accept">Accept buddy</button>'
+        : '<button type="button" class="pf-btn" data-r="buddy">+ Play buddy</button>';
+      actions = (rel.i_follow ? '<button type="button" class="pf-btn" data-r="unfollow">✓ Following</button>' : '<button type="button" class="pf-btn pri" data-r="follow">Follow</button>')
+        + bud + '<button type="button" class="pf-btn" data-sched="' + esc(m.id) + '">' + IC.cal + 'Schedule</button>'
+        + (rel.buddy === 'received' ? '<button type="button" class="pf-ico" data-r="decline" aria-label="Decline buddy request" title="Decline">✕</button>' : '');
+    }
+    const meta = [m.home_court ? '<span class="pf-tag">' + IC.pin + esc(m.home_court) + '</span>' : '',
+      m.reclub_url ? '<a class="pf-tag rc" href="' + esc(m.reclub_url) + '" target="_blank" rel="noopener nofollow">Reclub ' + IC.ext + '</a>' : '',
+      !o.mine && rel.follows_me ? '<span class="pf-tag fy">Follows you</span>' : ''].join('');
+    return '<section class="pf-card pf">'
+      + '<div class="pf-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Cover photo">' : '') + '</div>'
+      + '<div class="pf-body"><div class="pf-id">' + avatar(m, 'pf-av') + '<div class="pf-nm"><b>' + esc(m.name) + '</b><span>@' + esc(m.handle) + '</span></div></div>'
+      + (meta ? '<div class="pf-tags">' + meta + '</div>' : '')
+      + (o.mine && me && me.email ? '<div class="pf-mail" title="The Google account you are signed in with — only you see this">' + IC.mail + esc(me.email) + '</div>' : '')
+      + (m.bio ? '<p class="pf-bio">' + esc(m.bio) + '</p>' : '')
+      + '<div class="pf-stats">' + stat(c.followers, 'Followers', 'followers') + stat(c.following, 'Following', 'following') + stat(c.buddies, 'Buddies', c.requests ? 'req' : 'buddies')
+      + (o.mine && c.requests ? '<span class="pf-req">' + c.requests + ' buddy request' + (c.requests > 1 ? 's' : '') + '</span>' : '') + '</div>'
+      + featGrid(m, o.mine)
+      + '<div class="pf-acts">' + actions + '</div>'
+      + (o.mine && o.posts != null ? '<p class="pf-foot">' + o.posts + ' post' + (o.posts === 1 ? '' : 's') + ' · ' + o.results + ' result' + (o.results === 1 ? '' : 's') + ' shared</p>' : '')
+      + '</div></section>';
+  }
+
+  /* ---------- play schedules (buddies only) ---------- */
+  const fmtDay = (d) => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const fmtTime = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const durTxt = (min) => (min % 60 ? (min / 60).toFixed(1).replace('.0', '') : min / 60) + ' h';
+  function schedRow(x, mine) {
+    const a = new Date(x.starts_at), z = new Date(a.getTime() + x.minutes * 60000), live = Date.now() >= a && Date.now() < z;
+    return '<li class="sc-it' + (live ? ' live' : '') + '"><div class="sc-date"><b>' + a.toLocaleDateString([], { day: 'numeric' }) + '</b><small>' + a.toLocaleDateString([], { month: 'short' }) + '</small></div>'
+      + '<div class="sc-info"><b>' + esc(x.place) + (x.court ? ' · Court ' + esc(x.court) : '') + '</b><span>' + (live ? '<em>Playing now</em> · ' : '') + a.toLocaleDateString([], { weekday: 'long' }) + ' · ' + fmtTime(a) + '–' + fmtTime(z) + ' (' + durTxt(x.minutes) + ')</span>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</div>'
+      + (mine ? '<button type="button" class="sc-del" data-sdel="' + x.id + '" aria-label="Delete this schedule">✕</button>' : '') + '</li>';
+  }
+  async function openSchedule(id) {
+    if (!me) { needMember(); return; }
+    const mine = !!(member && id === me.id);
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
+    b.innerHTML = '<div class="hf-empty">Loading schedule…</div>';
+    const [{ data: m }, { data: can }] = await Promise.all([sb.from('dk_members').select('id,name,handle,home_court').eq('id', id).maybeSingle(), sb.rpc('dk_can_see_schedule', { p_member: id })]);
+    if (!m) { b.innerHTML = '<div class="hf-empty">Player not found.</div>'; return; }
+    const head = '<div class="sc-head">' + IC.cal + '<div><h3 class="ps-h">' + (mine ? 'My schedule' : esc(m.name.split(' ')[0]) + '’s schedule') + '</h3><small>Shared with play buddies only</small></div></div>';
+    if (!can) {
+      b.innerHTML = head + '<div class="sc-lock"><b>Buddies only</b><p>' + esc(m.name) + ' shares where and when they play with play buddies. Send a buddy request — once accepted you’ll see their courts and times here and on your feed.</p><button type="button" class="pf-btn pri" data-r="buddy">+ Play buddy</button></div>';
+      b.querySelector('[data-r]').onclick = async (e) => { e.target.disabled = true; if (await relAct(id, 'buddy')) b.querySelector('.sc-lock p').textContent = 'Request sent. You’ll see the schedule once ' + m.name.split(' ')[0] + ' accepts.'; };
+      return;
+    }
+    const { data } = await sb.from('dk_schedules').select('id,place,court,starts_at,minutes,note').eq('member_id', id).gte('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString()).order('starts_at').limit(40);
+    const list = (data || []).filter((x) => new Date(x.starts_at).getTime() + x.minutes * 60000 > Date.now());
+    const today = new Date(); const ds = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    b.innerHTML = head + '<ul class="sc-list">' + (list.map((x) => schedRow(x, mine)).join('') || '<li class="hf-empty">' + (mine ? 'No upcoming games yet. Add where you play next — your play buddies see it on their feed.' : 'No upcoming games posted.') + '</li>') + '</ul>'
+      + (mine ? '<form class="sc-form" id="scForm"><b>Add a game</b>'
+        + '<label class="sc-f wide"><span>Court location</span><input id="scPlace" maxlength="80" required placeholder="e.g. YEPJO Courts, Tanauan" value="' + esc(member.home_court || '') + '"></label>'
+        + '<label class="sc-f"><span>Court no.</span><input id="scCourt" maxlength="20" placeholder="e.g. 2"></label>'
+        + '<label class="sc-f"><span>Date</span><input id="scDate" type="date" required min="' + ds + '" value="' + ds + '"></label>'
+        + '<label class="sc-f"><span>Start</span><input id="scTime" type="time" required value="18:00"></label>'
+        + '<label class="sc-f"><span>Duration</span><select id="scDur"><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>'
+        + '<label class="sc-f wide"><span>Note (optional)</span><input id="scNote" maxlength="140" placeholder="e.g. Looking for 1 more for doubles"></label>'
+        + '<button type="submit" class="pf-btn pri wide">Add to my schedule</button></form>' : '');
+    if (!mine) return;
+    b.onclick = async (e) => {
+      const d = e.target.closest('[data-sdel]'); if (!d) return;
+      if (!confirm('Delete this game from your schedule?')) return;
+      const { error } = await sb.from('dk_schedules').delete().eq('id', Number(d.dataset.sdel));
+      if (error) toast(errMsg(error)); else { openSchedule(id); loadSched(); }
+    };
+    $('scForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const starts = new Date($('scDate').value + 'T' + $('scTime').value);
+      if (isNaN(starts)) { toast('Pick a date and time'); return; }
+      const row = { place: $('scPlace').value.trim(), court: $('scCourt').value.trim() || null, starts_at: starts.toISOString(), minutes: Number($('scDur').value), note: $('scNote').value.trim() || null };
+      const { error } = await sb.from('dk_schedules').insert(row);
+      if (error) { toast(/BAD_DATE/.test(error.message) ? 'Pick a date within the next 4 months' : errMsg(error)); return; }
+      toast('Added — your play buddies can see it'); openSchedule(id); loadSched();
+    };
+  }
+  // pinned strip at the top of the feed: the next game of each play buddy (and mine)
+  let sched = null;
+  async function loadSched() {
+    if (!member) { sched = null; return; }
+    const { data } = await sb.from('dk_schedules').select('id,place,court,starts_at,minutes,note,member_id,m:dk_members(id,name,handle,avatar_url)').gte('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString()).order('starts_at').limit(60);
+    const seen = new Set(); sched = [];
+    (data || []).forEach((x) => { if (new Date(x.starts_at).getTime() + x.minutes * 60000 <= Date.now() || seen.has(x.member_id) || !x.m) return; seen.add(x.member_id); sched.push(x); });
+    if (filter === 'all' || filter === 'following') render();
+  }
+  function schedStripHtml() {
+    if (!member || !(filter === 'all' || filter === 'following') || page !== 1) return '';
+    const items = (sched || []).slice(0, 12);
+    return '<section class="sc-pin" aria-label="Play buddies’ schedules"><div class="sc-pin-h"><b>' + IC.cal + 'Buddies’ schedules</b><small>Pinned · buddies only</small><button type="button" class="pf-link" data-sched="' + esc(me.id) + '">+ My schedule</button></div>'
+      + (items.length ? '<div class="sc-strip">' + items.map((x) => { const a = new Date(x.starts_at), z = new Date(a.getTime() + x.minutes * 60000), live = Date.now() >= a; const isMe = x.member_id === me.id;
+        return '<button type="button" class="sc-card' + (live ? ' live' : '') + '" data-sched="' + esc(x.member_id) + '">' + avatar(x.m, 'hf-av sm') + '<span class="sc-c"><b>' + (isMe ? 'You' : esc(x.m.name.split(' ')[0])) + '</b><span>' + esc(x.place) + (x.court ? ' · Ct ' + esc(x.court) : '') + '</span><small>' + (live ? '<em>Playing now</em>' : fmtDay(a)) + ' · ' + fmtTime(a) + '–' + fmtTime(z) + '</small></span></button>'; }).join('') + '</div>'
+        : '<p class="sc-none">No upcoming games from your play buddies yet. Add yours so buddies know where to find you.</p>')
+      + '</section>';
+  }
+
+  /* ---------- Reclub open play post ---------- */
+  function reclubHtml(meta) {
+    let host = ''; try { host = new URL(meta.url).hostname.replace(/^www\./, ''); } catch (e) {}
+    return '<a class="rc-card" href="' + esc(meta.url) + '" target="_blank" rel="noopener nofollow ugc"><span class="rc-badge">RECLUB · OPEN PLAY</span><b>' + esc(meta.title || 'Open play') + '</b>'
+      + (meta.when || meta.where ? '<span class="rc-meta">' + [meta.when ? IC.cal + esc(meta.when) : '', meta.where ? IC.pin + esc(meta.where) : ''].filter(Boolean).join('<i></i>') + '</span>' : '')
+      + '<span class="rc-go">Join on ' + esc(host || 'reclub.co') + ' ' + IC.ext + '</span></a>';
+  }
+  function openReclubForm() {
+    if (!member) { needMember(); return; }
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
+    b.innerHTML = '<form class="sc-form rc-form" id="rcForm"><h3 class="ps-h">Post a Reclub open play</h3><small class="rc-hint">Paste the link of your open play on Reclub. Players tap it to join there.</small>'
+      + '<label class="sc-f wide"><span>Reclub link</span><input id="rcUrl" type="url" required maxlength="300" placeholder="https://reclub.co/…" autocomplete="off"></label>'
+      + '<label class="sc-f wide"><span>Title</span><input id="rcTitle" maxlength="80" placeholder="e.g. Saturday Morning Open Play"></label>'
+      + '<label class="sc-f"><span>When</span><input id="rcWhen" maxlength="60" placeholder="Sat, Dec 6 · 7–10 AM"></label>'
+      + '<label class="sc-f"><span>Where</span><input id="rcWhere" maxlength="80" placeholder="YEPJO Courts, Tanauan" value="' + esc(member.home_court || '') + '"></label>'
+      + '<label class="sc-f wide"><span>Caption (optional)</span><textarea id="rcBody" maxlength="1000" rows="2" placeholder="Levels, slots left, fees…"></textarea></label>'
+      + '<button type="submit" class="pf-btn pri wide">Post to the community</button></form>';
+    $('rcForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const url = $('rcUrl').value.trim();
+      if (!RECLUB_RE.test(url)) { toast('Use a reclub.co link (https://reclub.co/…)'); return; }
+      const meta = { url, title: $('rcTitle').value.trim().slice(0, 80), when: $('rcWhen').value.trim().slice(0, 60), where: $('rcWhere').value.trim().slice(0, 80) };
+      const { error } = await sb.from('dk_posts').insert({ author: me.id, kind: 'reclub', body: $('rcBody').value.trim(), meta });
+      if (error) { toast(errMsg(error)); return; }
+      closeSheet(); toast('Reclub open play posted'); load(true); loadMe();
+    };
+  }
+
+  /* ---------- reactions open on hover (mouse); tap still works on phones ---------- */
+  if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let hideT = 0;
+    document.addEventListener('mouseover', (e) => {
+      const rx = e.target.closest && e.target.closest('.rx'); if (!rx || !member) return;
+      clearTimeout(hideT);
+      const pick = rx.querySelector('.rx-pick'); if (!pick || !pick.classList.contains('hidden')) return;
+      document.querySelectorAll('.rx-pick').forEach((x) => x.classList.add('hidden')); pick.classList.remove('hidden');
+    });
+    document.addEventListener('mouseout', (e) => {
+      const rx = e.target.closest && e.target.closest('.rx'); if (!rx) return;
+      if (e.relatedTarget && rx.contains(e.relatedTarget)) return;
+      clearTimeout(hideT); hideT = setTimeout(() => { const p = rx.querySelector('.rx-pick'); if (p) p.classList.add('hidden'); }, 350);
+    });
+  }
+  home.addEventListener('click', (e) => {
+    const s = e.target.closest('[data-sched]'); if (s) { openSchedule(s.dataset.sched); return; }
+    const pp = e.target.closest('[data-people]'); if (pp) { openPeople(pp.dataset.people); return; }
+    if (e.target.closest('#hfReclub')) openReclubForm();
+  });
 
   /* ---------- photo album + 4 featured photos ----------
      Every photo a member posts stays in their album (with caption, reactions and comments) even after it leaves
@@ -571,7 +739,7 @@
     me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
     member = null; ratings = null; ppl = null;
     if (me) { const { data } = await sb.from('dk_members').select('*').eq('id', me.id).maybeSingle(); member = data || null; }
-    renderMe(); if (member) { loadMe(); if (getPending()) act(getPending()); }
+    renderMe(); if (member) { loadMe(); loadSched(); if (getPending()) act(getPending()); } else sched = null;
   }
   (async () => {
     try { await PBAuth.init(); } catch (e) { $('hfList').innerHTML = '<div class="hf-empty">The community needs an internet connection.</div>'; return; }
