@@ -60,6 +60,12 @@
  </section>
  <section class="home-col home-feed" id="homeFeed" aria-label="Community">
   <div class="hf-head"><h2 class="home-h">Community</h2><div class="hf-tabs" role="tablist" aria-label="Feed filter"><button type="button" role="tab" data-f="all" class="on" aria-selected="true">All</button><button type="button" role="tab" data-f="following" aria-selected="false">Following</button><button type="button" role="tab" data-f="ann" aria-selected="false">Announcements</button><button type="button" role="tab" data-f="rank" aria-selected="false">Rankings</button></div></div>
+  <div class="hf-search" id="hfSearch" role="search">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+   <label class="sr" for="hfFind">Search players</label>
+   <input id="hfFind" type="search" maxlength="40" placeholder="Search players by name or @username" autocomplete="off" autocapitalize="none" spellcheck="false">
+   <div class="hf-sres hidden" id="hfFindRes" role="listbox" aria-label="Players found"></div>
+  </div>
   <div class="hf-courts" id="hfCourts"></div>
   <form class="hf-compose" id="hfCompose" autocomplete="off">
    <div class="hf-me" id="hfMyAv" aria-hidden="true"></div>

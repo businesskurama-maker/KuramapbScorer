@@ -736,6 +736,33 @@
     if (x.dataset.album) openAlbum(x.dataset.album);
   });
 
+  /* ---------- search a friend ---------- */
+  (function () {
+    const inp = $('hfFind'), box = $('hfFindRes'); let t = 0, seq = 0;
+    const close = () => box.classList.add('hidden');
+    async function run(q) {
+      q = String(q || '').replace(/^@/, '').replace(/[%,()*.:]/g, ' ').trim();
+      if (q.length < 2) { close(); return; }
+      const my = ++seq;
+      let qq = sb.from('dk_members').select('id,name,handle,avatar_url,home_court').or('name.ilike.*' + q + '*,handle.ilike.*' + q.toLowerCase() + '*').order('name').limit(8);
+      const { data } = await qq;
+      if (my !== seq) return;
+      const list = (data || []);
+      box.innerHTML = list.length ? list.map((m) => '<button type="button" class="hf-sr" data-u="' + esc(m.id) + '" role="option">' + avatar(m, 'hf-av sm') + '<span><b>' + esc(m.name) + (me && m.id === me.id ? ' <em>you</em>' : '') + '</b><small>@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</small></span></button>').join('')
+        : '<div class="hf-sr none">No players found for “' + esc(q) + '”</div>';
+      box.classList.remove('hidden');
+    }
+    inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (sb) run(inp.value); }, 250); });
+    inp.addEventListener('focus', () => { if (inp.value.trim().length >= 2 && sb) run(inp.value); });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { inp.value = ''; close(); inp.blur(); }
+      if (e.key === 'Enter') { const f = box.querySelector('[data-u]'); if (f) { e.preventDefault(); f.click(); } }
+      e.stopPropagation();
+    });
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-u]'); if (!b) return; close(); inp.value = ''; openMember(b.dataset.u); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#hfSearch')) close(); });
+  })();
+
   /* ---------- boot ---------- */
   async function whoAmI() {
     me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
