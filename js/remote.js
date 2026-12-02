@@ -1332,12 +1332,22 @@
     }
     bar.classList.remove('hidden', 'off'); bar.dataset.v = '';
     const joined = rkSlots().filter((n) => rkm.slots[n]).length;
+    const myId = PBAuth.user && PBAuth.user.id, meIn = !myId || Object.keys(rkm.slots).some((k) => rkm.slots[k] && rkm.slots[k].id === myId);
     bar.innerHTML = '<div class="rk-bar-top"><b>★ RANKED GAME</b><span>' + joined + '/' + rkSlots().length + ' joined · code ' + esc(rkm.code) + '</span><button type="button" class="mini-btn" data-rk="off">Turn off</button></div>'
-      + '<div class="rk-bar-slots">' + rkSlots().map((n) => { const p = rkm.slots[n]; return '<span class="' + (p ? 'on' : '') + '"><i>P' + n + '</i>' + (p ? esc(p.name) + ' <button type="button" data-rk="clear" data-n="' + n + '" aria-label="Free spot P' + n + '">✕</button>' : 'scan the QR') + '</span>'; }).join('') + '</div>';
+      + '<div class="rk-bar-slots">' + rkSlots().map((n) => { const p = rkm.slots[n]; return '<span class="' + (p ? 'on' : '') + '"><i>P' + n + '</i>' + (p ? esc(p.name) + ' <button type="button" data-rk="clear" data-n="' + n + '" aria-label="Free spot P' + n + '">✕</button>' : (meIn ? 'scan the QR' : 'scan QR') + (meIn ? '' : ' <button type="button" class="rk-me" data-rk="me" data-n="' + n + '">I’m P' + n + '</button>')) + '</span>'; }).join('') + '</div>'
+      + (meIn ? '' : '<small class="rk-bar-hint">Playing too? Tap “I’m P…” on your spot — no second phone needed.</small>');
   }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('#rkBar [data-rk]'); if (!b || (!rkm && b.dataset.rk !== 'start')) return;
     if (b.dataset.rk === 'start') { if (st && !st.matchOver && (st.score[0] + st.score[1] + st.games[0] + st.games[1]) > 0 && !confirm('Start a new ranked match? The current score resets.')) return; openTeamWiz('new'); rkWant = true; rkPaintToggle(); return; }
+    if (b.dataset.rk === 'me') {   // the scorer plays too: join a spot from this phone, with the same consent as a scan
+      const n = +b.dataset.n;
+      if (!confirm('Join this ranked game as P' + n + '?\n\nThe result will be recorded to your DinkyKong ranking (' + (rkm.mode === 'S' ? 'singles' : 'doubles') + '), and your name and rating are shown on the scoreboard. Wins raise your rating, losses lower it.\n\nTap OK to agree and join.')) return;
+      b.disabled = true;
+      try { await PBRank.join(rkm.code, n, true); flash('★ You joined as P' + n); rkRefresh(); }
+      catch (x) { b.disabled = false; flash(x.code === 'NOT_MEMBER' ? 'Create your DinkyKong player profile first (dinkykong.pro → You)' : PBRank.msg(x)); }
+      return;
+    }
     if (b.dataset.rk === 'off') { if (confirm('Turn off ranked recording for this match?')) rkStop(); return; }
     if (b.dataset.rk === 'clear') { const n = +b.dataset.n, p = rkm.slots[n]; if (!p || !confirm('Free spot P' + n + ' (' + p.name + ')?')) return; try { await PBRank.unslot(rkm.id, null, n); } catch (x) {} rkRefresh(); }
   });
