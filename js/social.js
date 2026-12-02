@@ -52,8 +52,8 @@
 
   /* ---------- court links ---------- */
   async function loadCourts() {
-    const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until').limit(40)]);
-    const live = (v) => new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now());
+    const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until,published').limit(40)]);
+    const live = (v) => v.published !== false && (new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now()));
     const list = (vs || []).filter(live).map((v) => ({ name: v.name, town: (v.address || '').split(',').slice(-1)[0].trim(), url: location.origin + '/book/' + v.slug, color: v.color || '#39ff14', logo_url: v.logo_url, own: true }))
       .concat((data || []).filter((c) => c.active));
     const badge = (c) => c.logo_url ? '<span class="hf-cb logo"><img src="' + esc(c.logo_url) + '" alt="' + esc(c.name) + ' logo" loading="lazy"></span>'

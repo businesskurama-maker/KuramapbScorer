@@ -8,18 +8,20 @@
   const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH');
   const fmtH = (h) => { h = ((h % 24) + 24) % 24; const s = h % 12 || 12; return s + (h < 12 ? ' AM' : ' PM'); };
   const fmtRange = (a, n) => fmtH(a) + ' – ' + fmtH(a + n);
+  // one-hour block label, e.g. "2–3 PM", "11 AM–12 PM"
+  const fmtSlot = (h) => { const a = fmtH(h), b = fmtH(h + 1); return a.slice(-2) === b.slice(-2) ? a.slice(0, -3) + '–' + b : a + '–' + b; };
   const TZ = 'Asia/Manila';
   const manilaNow = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => p.find((x) => x.type === t).value; return { day: g('year') + '-' + g('month') + '-' + g('day'), hour: Number(g('hour')) % 24 }; };
   const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const dayLabel = (iso, opt) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', Object.assign({ timeZone: 'UTC' }, opt));
   const isWeekend = (iso) => { const w = new Date(iso + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6; };
   function toast(t) { const e = $('bkToast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
-  const ERR = { NOT_SIGNED_IN: 'Please sign in first', VENUE_PAUSED: 'Online booking is paused at this venue', COURT_UNAVAILABLE: 'That court is not open for booking', BAD_TIME: 'That time is no longer available', BAD_METHOD: 'Choose a payment option', NEED_PHONE: 'Enter your mobile number', RATE_LIMIT: 'Too many bookings — try again later', TOO_MANY_PENDING: 'You already have 4 bookings waiting for the venue', SLOT_TAKEN: 'Someone just booked that time — pick another slot', TOO_LATE: 'Too late to cancel online — please contact the venue', NOT_ALLOWED: 'That booking can no longer be changed', BAD_IMAGE: 'Upload the receipt again' };
+  const ERR = { VENUE_OFF: 'This venue isn’t taking online bookings', NOT_SIGNED_IN: 'Please sign in first', VENUE_PAUSED: 'Online booking is paused at this venue', COURT_UNAVAILABLE: 'That court is not open for booking', BAD_TIME: 'That time is no longer available', BAD_METHOD: 'Choose a payment option', NEED_PHONE: 'Enter your mobile number', RATE_LIMIT: 'Too many bookings — try again later', TOO_MANY_PENDING: 'You already have 4 bookings waiting for the venue', SLOT_TAKEN: 'Someone just booked that time — pick another slot', TOO_LATE: 'Too late to cancel online — please contact the venue', NOT_ALLOWED: 'That booking can no longer be changed', BAD_IMAGE: 'Upload the receipt again' };
   const errMsg = (e) => { const m = String((e && e.message) || e || ''); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : 'Something went wrong — check the internet connection'; };
 
   const slug = (location.pathname.match(/\/book\/([a-z0-9-]+)/) || [])[1] || new URLSearchParams(location.search).get('v') || '';
   let sb = null, me = null, V = null, courts = [], day = null, busy = [], sel = null, mine = [], courtId = null;
-  const isLive = (v) => new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now());
+  const isLive = (v) => v.published !== false && (new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now()));
   function bookableCourts() {
     const act = courts.filter((c) => c.active).sort((a, b) => a.sort - b.sort || a.id - b.id);
     return new Date(V.trial_until) > new Date() ? act : act.slice(0, Math.max(0, V.courts_paid));
@@ -36,6 +38,7 @@
     if (!slug) { directory(); return; }
     const { data: v } = await sb.from('dk_venues').select('*').eq('slug', slug).maybeSingle();
     if (!v) { $('bkMain').innerHTML = '<div class="bk-empty"><b>Venue not found</b><p>Check the link, or browse all DinkyKong courts.</p><a class="bk-btn" href="/book/">See all courts</a></div>'; return; }
+    if (v.published === false) { $('bkMain').innerHTML = '<div class="bk-empty"><b>' + esc(v.name) + ' isn’t taking online bookings</b><p>' + (v.phone ? 'Contact the venue at <a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>, or browse' : 'Browse') + ' other DinkyKong courts.</p><a class="bk-btn" href="/book/">See all courts</a></div>'; return; }
     V = v;
     const { data: cs } = await sb.from('dk_venue_courts').select('*').eq('venue_id', V.id).order('sort').order('id');
     courts = cs || [];
@@ -57,7 +60,7 @@
   /* ---------- directory: every venue with online booking open ---------- */
   async function directory() {
     document.title = 'Book a court · DinkyKong';
-    const [{ data: vs }, { data: cs }] = await Promise.all([sb.from('dk_venues').select('id,slug,name,tagline,logo_url,address,photos,color,trial_until,paid_until,courts_paid'), sb.from('dk_venue_courts').select('venue_id,rate_off,rate_peak,active')]);
+    const [{ data: vs }, { data: cs }] = await Promise.all([sb.from('dk_venues').select('id,slug,name,tagline,logo_url,address,photos,color,trial_until,paid_until,courts_paid,published'), sb.from('dk_venue_courts').select('venue_id,rate_off,rate_peak,active')]);
     const list = (vs || []).filter(isLive);
     $('bkMain').innerHTML = '<section class="bk-dir-head"><h1>Book a pickleball court</h1><p>Courts that take bookings on DinkyKong. Pick a venue, choose your time, pay the venue directly.</p></section>'
       + (list.length ? '<div class="bk-dir">' + list.map((v) => {
@@ -143,7 +146,7 @@
     for (let t = V.open_hour; t < V.close_hour; t++) {
       const s = slotState(c, t), inSel = sel && t >= sel.start && t < sel.start + sel.hours, pk = rateAt(c, day, t) === c.rate_peak && c.rate_peak !== c.rate_off;
       const dis = !live || s !== 'free';
-      h += '<button type="button" class="bk-slot ' + s + (inSel ? ' sel' : '') + (pk ? ' peak' : '') + '" data-h="' + t + '"' + (dis ? ' disabled' : '') + '><b>' + fmtH(t) + '</b><small>' + (s === 'free' ? peso(rateAt(c, day, t)) : s === 'past' ? '—' : s === 'mine' ? 'Yours' : s === 'held' ? 'On hold' : 'Booked') + '</small></button>';
+      h += '<button type="button" class="bk-slot ' + s + (inSel ? ' sel' : '') + (pk ? ' peak' : '') + '" data-h="' + t + '"' + (dis ? ' disabled' : '') + '><b>' + fmtSlot(t) + '</b><small>' + (s === 'free' ? peso(rateAt(c, day, t)) : s === 'past' ? '—' : s === 'mine' ? 'Yours' : s === 'held' ? 'On hold' : 'Booked') + '</small></button>';
     }
     el.innerHTML = h;
     el.onclick = (e) => {
@@ -159,7 +162,7 @@
   function paintSum() {
     const el = $('bkSum'); if (!el) return;
     const c = courts.find((x) => x.id === courtId);
-    if (!sel || !c) { el.innerHTML = '<span class="bk-hint">' + (isLive(V) ? 'Tap a start time — tap the next hours to book longer (up to 6 h).' : 'Online booking is paused.') + '</span>'; el.classList.remove('on'); return; }
+    if (!sel || !c) { el.innerHTML = '<span class="bk-hint">' + (isLive(V) ? 'Tap an hour block — tap the next blocks to book longer (up to 6 hours).' : 'Online booking is paused.') + '</span>'; el.classList.remove('on'); return; }
     el.classList.add('on');
     el.innerHTML = '<div class="bk-sum-t"><b>' + esc(c.name) + ' · ' + dayLabel(day, { weekday: 'short', month: 'short', day: 'numeric' }) + '</b><span>' + fmtRange(sel.start, sel.hours) + ' · ' + sel.hours + ' hour' + (sel.hours > 1 ? 's' : '') + '</span></div><div class="bk-sum-p">' + peso(price(c, day, sel.start, sel.hours)) + '</div><button type="button" class="bk-btn" id="bkGo">Continue</button>';
     $('bkGo').onclick = openCheckout;

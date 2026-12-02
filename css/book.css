@@ -208,3 +208,5 @@ svg { flex: none; }
 }
 #bkMe { max-width: 160px; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 36px; }
 @media (max-width: 600px) { #bkMe { max-width: 110px; } }
+.bk-slot b { white-space: nowrap; }
+@media (max-width: 600px) { .bk-slot b { font-size: 13px; } }

@@ -9,6 +9,7 @@
   const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH');
   const fmtH = (h) => { h = ((h % 24) + 24) % 24; const s = h % 12 || 12; return s + (h < 12 ? ' AM' : ' PM'); };
   const fmtRange = (a, n) => fmtH(a) + ' – ' + fmtH(a + n);
+  const fmtSlot = (h) => { const a = fmtH(h), b = fmtH(h + 1); return a.slice(-2) === b.slice(-2) ? a.slice(0, -3) + '–' + b : a + '–' + b; };
   const TZ = 'Asia/Manila';
   const manilaNow = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => p.find((x) => x.type === t).value; return { day: g('year') + '-' + g('month') + '-' + g('day'), hour: Number(g('hour')) % 24 }; };
   const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -23,7 +24,7 @@
     SLOT_TAKEN: 'That time is already booked', BAD_TIME: 'Check the time', NOT_ALLOWED: 'You can’t change that', ALREADY_DECIDED: 'Someone already answered this booking',
     BAD_REF: 'Enter the last 6 digits of the reference number', ALREADY_PENDING: 'Your last payment is still being checked', TOO_MANY_COURTS: 'Up to 30 courts per venue',
     TOO_MANY_STAFF: 'Up to 2 staff per venue', IS_OWNER: 'You are already the owner', BAD_AMOUNT: 'Check the amount', dk_venues_slug_key: 'That link is already taken — try another',
-    duplicate: 'That one already exists', BAD_IMAGE: 'Upload the photo again', NO_COURT: 'That court was removed'
+    duplicate: 'That one already exists', BAD_IMAGE: 'Upload the photo again', CONFIRM_SLUG: 'Type your page link name exactly to confirm', NO_COURT: 'That court was removed'
   };
   const errMsg = (e) => { const m = String((e && (e.message || e.details)) || e || ''); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : 'Something went wrong — check the internet connection'; };
   const svg = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -156,6 +157,7 @@
 
   /* ---------- header & nav ---------- */
   function status() {
+    if (V.published === false) return { k: 'off', t: 'Offline · hidden from players' };
     const now = Date.now(), tr = new Date(V.trial_until).getTime(), pu = V.paid_until ? new Date(V.paid_until).getTime() : 0;
     if (pu > now) return { k: 'ok', t: 'Active until ' + dateLabel(pu) };
     if (tr > now) return { k: 'trial', t: 'Free trial · ' + Math.max(1, Math.ceil((tr - now) / 86400e3)) + ' day' + (Math.ceil((tr - now) / 86400e3) > 1 ? 's' : '') + ' left' };
@@ -309,7 +311,7 @@
     let h = '<div class="vn-cal-h vn-cal-corner"></div>' + cs.map((c) => '<div class="vn-cal-h">' + esc(c.name) + '</div>').join('');
     for (let hr = V.open_hour; hr < V.close_hour; hr++) {
       const peak = (hr >= V.peak_from && hr < V.peak_to) || (V.weekend_peak && isWeekend(calDay));
-      h += '<div class="vn-cal-t' + (peak ? ' peak' : '') + '">' + fmtH(hr) + '</div>';
+      h += '<div class="vn-cal-t' + (peak ? ' peak' : '') + '">' + fmtSlot(hr) + '</div>';
       cs.forEach((c) => {
         const b = list.find((x) => x.court_id === c.id && hr >= x.start_hour && hr < x.start_hour + x.hours);
         if (b && b.start_hour === hr) {
@@ -317,7 +319,7 @@
           h += '<button class="vn-ev ' + b.status + '" style="grid-row: span ' + Math.min(b.hours, V.close_hour - hr) + '" data-b="' + b.id + '"><b>' + esc(b.status === 'blocked' ? (b.note || 'Blocked') : b.name) + '</b><small>' + fmtRange(b.start_hour, b.hours) + (b.status !== 'blocked' ? ' · ' + peso(b.amount) : '') + '</small><i>' + st[0] + '</i></button>';
         } else if (!b) {
           const past = calDay < now.day || (calDay === now.day && hr < now.hour);
-          h += '<button class="vn-slot' + (past ? ' past' : '') + '" data-c="' + c.id + '" data-h="' + hr + '" aria-label="' + esc(c.name) + ' ' + fmtH(hr) + '">' + IC.plus + '</button>';
+          h += '<button class="vn-slot' + (past ? ' past' : '') + '" data-c="' + c.id + '" data-h="' + hr + '" aria-label="' + esc(c.name) + ' ' + fmtSlot(hr) + '">' + IC.plus + '</button>';
         } else if (b.start_hour < V.open_hour && hr === V.open_hour) {
           h += '<button class="vn-ev ' + b.status + '" style="grid-row: span ' + Math.min(b.start_hour + b.hours - hr, V.close_hour - hr) + '" data-b="' + b.id + '"><b>' + esc(b.name) + '</b></button>';
         }
@@ -411,7 +413,44 @@
       + '<div class="vn-qr-row"><button type="button" class="vn-qrup" id="pgQr">' + (v.pay_qr_url ? '<img src="' + esc(v.pay_qr_url) + '" alt="">' : IC.img + '<span>Upload your GCash / Maya / bank QR</span>') + '</button><div class="vn-grow">'
       + f('pgPayName', 'Account name', v.pay_name, 'maxlength="60"') + f('pgPayNum', 'Account number', v.pay_number, 'maxlength="40"') + '</div></div>'
       + '<label class="vn-check"><input type="checkbox" id="pgCourtPay"' + (v.allow_court_pay ? ' checked' : '') + '><span>Also allow “pay at the court”</span></label></section>'
-      + '<div class="vn-save"><button class="bk-btn wide" id="pgSave">Save changes</button></div></div></form>');
+      + '<div class="vn-save"><button class="bk-btn wide" id="pgSave">Save changes</button></div></div></form>'
+      + '<section class="bk-card vn-danger"><div class="bk-card-h"><h2>Booking page status</h2></div>'
+      + '<div class="vn-dz"><div><b>' + (v.published === false ? 'Your page is offline' : 'Your page is online') + '</b><span>' + (v.published === false ? 'Players can’t open your page or book. Your bookings, sales and settings are kept — turn it back on any time.' : 'Take it offline to stop new bookings and hide it from players. Nothing is deleted.') + '</span></div>'
+      + '<button type="button" class="bk-btn sm ' + (v.published === false ? '' : 'ghost') + '" id="pgPub">' + (v.published === false ? 'Put back online' : 'Take offline') + '</button></div>'
+      + '<div class="vn-dz bad"><div><b>Delete booking system forever</b><span>Removes your page, courts, all bookings, sales history and staff. Paid months are not refunded. This can’t be undone.</span></div>'
+      + '<button type="button" class="bk-btn sm danger" id="pgDel">Delete forever</button></div></section>');
+    $('pgPub').onclick = () => {
+      const off = v.published !== false;
+      sheet('<div class="bk-sh-h"><h3>' + (off ? 'Take your page offline?' : 'Put your page back online?') + '</h3><button class="bk-x" data-close>' + IC.x + '</button></div>'
+        + '<p class="bk-muted">' + (off ? 'Players won’t be able to open dinkykong.pro/book/' + esc(v.slug) + ' or make new bookings. Bookings already confirmed stay on your calendar.' : 'Players can find and book your courts again' + (status().k === 'off' ? ' once your subscription is active.' : '.')) + '</p>'
+        + '<button class="bk-btn wide' + (off ? ' danger' : '') + '" id="pubGo">' + (off ? 'Take offline' : 'Put back online') + '</button>');
+      $('pubGo').onclick = async () => {
+        $('pubGo').disabled = true;
+        const { data, error } = await sb.from('dk_venues').update({ published: !off }).eq('id', V.id).select().single();
+        closeSheet(); if (error) return toast(errMsg(error));
+        V = data; paintHead(); toast(off ? 'Your page is offline' : 'Your page is back online'); viewPage();
+      };
+    };
+    $('pgDel').onclick = () => {
+      sheet('<div class="bk-sh-h"><h3>Delete forever?</h3><button class="bk-x" data-close>' + IC.x + '</button></div>'
+        + '<p class="bk-muted">This permanently deletes <b>' + esc(v.name) + '</b>: your booking page, ' + activeCourts().length + ' court(s), every booking, your sales history and staff access. Paid months are not refunded.</p>'
+        + '<p class="bk-muted">If you only want to pause, use <b>Take offline</b> instead.</p>'
+        + '<label class="bk-f"><span>Type <b>' + esc(v.slug) + '</b> to confirm</span><input id="delSlug" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'
+        + '<button class="bk-btn wide danger" id="delGo" disabled>Delete my booking system</button>');
+      $('delSlug').oninput = () => { $('delGo').disabled = $('delSlug').value.trim().toLowerCase() !== v.slug; };
+      $('delGo').onclick = async () => {
+        $('delGo').disabled = true;
+        const { error } = await sb.rpc('dk_venue_delete', { p_venue: V.id, p_confirm: $('delSlug').value });
+        if (error) { $('delGo').disabled = false; return toast(errMsg(error)); }
+        closeSheet(); if (rt) { try { sb.removeChannel(rt); } catch (e) {} rt = null; }
+        clearInterval(listen.i); V = null; courts = []; lastPend = -1;
+        $('vnStatus').classList.add('hidden'); $('vnView').classList.add('hidden'); $('vnTitle').textContent = 'Court Booking'; $('vnLogo').src = '/icons/dk-badge.webp';
+        document.documentElement.style.removeProperty('--brand');
+        if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+        history.replaceState(null, '', '/venue.html');
+        toast('Your booking system was deleted'); start();
+      };
+    };
     const draft = { logo: v.logo_url, photos: (v.photos || []).slice(), color: v.color || '#39ff14', qr: v.pay_qr_url, courts: activeCourts().map((c) => Object.assign({}, c)) };
     const paintPhotos = () => {
       $('pgPhotos').innerHTML = draft.photos.map((p, i) => '<div class="vn-ph"><img src="' + esc(p) + '" alt=""><button type="button" data-rm="' + i + '" aria-label="Remove photo">' + IC.x + '</button></div>').join('')
