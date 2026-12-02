@@ -461,7 +461,7 @@
       $('opNext').innerHTML = nxt.map((m, i) => '<div class="op-nx"><span>' + (i + 1) + '</span><b>' + esc(tName(m.a)) + '</b><em>vs</em><b>' + esc(tName(m.b)) + '</b><small class="op-nl">' + esc(m.label) + '</small></div>').join('') || '<p class="op-empty">' + pr.done + ' of ' + pr.total + ' matches played. The next round is called when this one finishes.</p>';
       $('lnCount').textContent = S.tour.teams.length + ' · ' + FMT[S.tour.format];
       const st = S.tour.format === 'rr' ? PBTour.standings(S.tour) : null;
-      $('opLine').innerHTML = S.tour.teams.map((t, i) => { const r = st && st.find((x) => x.id === t.id); return '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(t.name) + '<small class="op-tl">' + esc(tTeamLine(t.id)) + '</small></b>' + (r ? '<small>' + r.w + '–' + r.l + '</small>' : '') + '</li>'; }).join('');
+      $('opLine').innerHTML = S.tour.teams.map((t, i) => { const r = st && st.find((x) => x.id === t.id); return '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(t.name) + (tTeamLine(t.id) !== t.name ? '<small class="op-tl">' + esc(tTeamLine(t.id)) + '</small>' : '') + '</b>' + (r ? '<small>' + r.w + '–' + r.l + '</small>' : '') + '</li>'; }).join('');
       $('opRestWrap').classList.toggle('hidden', !S.rest.length);
       $('opRest').innerHTML = S.rest.map((e) => '<li><b>' + esc(e.name) + '</b>' + tag(e) + '</li>').join('');
       if (S.tour.format === 'rr') $('opStand').innerHTML = tStandHtml(); else $('opBracket').innerHTML = tBracketHtml();
@@ -489,7 +489,7 @@
     const rows = standings();
     const T = !!S.tour, ch = T ? PBTour.champion(S.tour) : null;
     $('doneChamp').classList.toggle('hidden', !ch);
-    if (ch) $('doneChamp').innerHTML = '<small>🏆 CHAMPION · ' + esc(FMT[S.tour.format]) + '</small><b>' + esc(tName(ch)) + '</b><span>' + esc(tTeamLine(ch)) + '</span>';
+    if (ch) $('doneChamp').innerHTML = '<small>🏆 CHAMPION · ' + esc(FMT[S.tour.format]) + '</small><b>' + esc(tName(ch)) + '</b>' + (tTeamLine(ch) !== tName(ch) ? '<span>' + esc(tTeamLine(ch)) + '</span>' : '');
     $('doneTitle').textContent = (S.name || 'Open play') + ' · final standings';
     $('doneSub').textContent = S.log.length + ' game' + (S.log.length === 1 ? '' : 's') + ' on ' + S.courts + ' court' + (S.courts > 1 ? 's' : '') + ' · ' + mmss((S.endedAt || Date.now()) - S.startedAt)
       + (S.log.some((m) => m.score) ? ' · scored games are in DUPR results' : '');
