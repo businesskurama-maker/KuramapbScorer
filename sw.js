@@ -1,7 +1,7 @@
 /* Kurama Pickleball Scorer service worker: app shell offline, CDN libs + fonts cached on first use. */
-const VERSION = 'aopb-v190';
+const VERSION = 'aopb-v191';
 const SHELL = [
-  './', './index.html', './openplay.html', './js/openplay.js', './css/openplay.css', './js/rank.js', './css/rank.css', './icons/courts/yepjo.webp', './icons/dupr.webp', './icons/dk-badge.webp', './display.html', './remote.html',
+  './', './index.html', './book.html', './venue.html', './js/book.js', './js/venue.js', './js/media.js', './css/book.css', './css/venue.css', './openplay.html', './js/openplay.js', './css/openplay.css', './js/rank.js', './css/rank.css', './icons/courts/yepjo.webp', './icons/dupr.webp', './icons/dk-badge.webp', './display.html', './remote.html',
   './admin.html', './live.html', './obs.html', './js/live.js', './js/strip.js', './js/tour.js', './css/live.css', './css/strip.css', './owner/', './owner/index.html', './css/app.css', './css/social.css', './js/social.js', './js/config.js', './js/auth.js', './js/admin.js', './js/common.js', './js/engine.js', './js/dupr.js', './dupr.html', './js/link.js', './js/display.js', './js/voice.js', './js/remote.js', './basketball.html', './bb-login.html', './bb-remote.html', './bb-obs.html', './bb-board.html', './js/bb-core.js', './js/bb-remote.js', './js/bb-obs.js', './js/bb-portal.js', './css/bb.css',
   './manifest.webmanifest', './owner/manifest.webmanifest', './icons/admin-192.png', './icons/admin-512.png', './privacy.html', './terms.html',
   './icons/kurama-mark.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './icons/instapay-qr.png', './icons/dinkykong-logo.png', './icons/dk-anim.webm', './icons/dk-anim.webp'
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (e) => {
       fetch(req).then((res) => {
         if (res.ok && res.status !== 206) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {}); }
         return res;
-      }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('./index.html')))
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match(url.pathname.startsWith('/book') ? './book.html' : './index.html')))
     );
     return;
   }
@@ -67,7 +67,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || '/owner/', self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    const c = cs.find((w) => w.url.includes('/owner'));
+    const path = new URL(url).pathname.replace(/index\.html$/, '');
+    const c = cs.find((w) => new URL(w.url).pathname.replace(/index\.html$/, '') === path) || cs.find((w) => w.url.includes(path.split('/')[1] || '/owner'));
     if (c) { c.focus(); return c.navigate ? c.navigate(url).catch(() => {}) : null; }
     return self.clients.openWindow(url);
   }));

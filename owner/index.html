@@ -158,8 +158,9 @@
   .alert-txt span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .alert-card .big-btn { padding: 8px 14px; font-size: 11px; min-height: 0; height: 36px; }
   .alert-card.on .alert-txt span { display: none; }
+  .ven-h { margin: 18px 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
   /* tabs */
-  .o-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--line); position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 15; }
+  .o-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--line); position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 15; }
   .o-tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
   .o-tabs button svg { width: 18px; height: 18px; flex: none; }
   .o-tabs button.on { background: var(--ball); color: #071006; }
@@ -201,7 +202,7 @@
     .owner-title img { width: 30px; height: 30px; }
     .install-owner span { display: none; }
     .o-who { max-width: 44vw; padding: 0 10px; }
-    .o-tabs { position: fixed; top: auto; left: 0; right: 0; bottom: 0; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; background: rgba(9,14,32,.97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .o-tabs { position: fixed; top: auto; left: 0; right: 0; bottom: 0; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; background: rgba(9,14,32,.97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
     .o-tabs button { flex-direction: column; gap: 3px; height: 54px; font-size: 9.5px; letter-spacing: .08em; border-radius: 12px; }
     .o-tabs button svg { width: 22px; height: 22px; }
     .o-tabs button.on { background: rgba(57,255,20,.12); color: var(--ball); }
@@ -262,7 +263,7 @@
   .bb-gen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
   .bb-gen .big-btn { min-height: 0; height: 44px; padding: 0 8px; }
   .bb-gen-m .big-btn { border-color: rgba(255,153,51,.55); color: #ffb366; }
-  @media (max-width: 720px) { .o-tabs button span { font-size: 8.5px; } }
+  @media (max-width: 720px) { .o-tabs button span { font-size: 8px; letter-spacing: .04em; } }
 </style>
 </head>
 <body>
@@ -323,6 +324,7 @@
       <button role="tab" data-view="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Activity</span></button>
       <button role="tab" data-view="trial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7V5h8v2M3 12h18"/></svg><span>LIVE codes</span></button>
       <button role="tab" data-view="bb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3.5 3.5 3.5 9.3 0 12.8M18.4 5.6c-3.5 3.5-3.5 9.3 0 12.8"/></svg><span>Basketball</span></button>
+    <button role="tab" data-view="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg><span>Venues</span><i class="tab-badge zero" id="tabVen">0</i></button>
     </nav>
 
     <section class="card o-view" data-view="don">
@@ -398,6 +400,20 @@
         <tbody id="bbCodes"></tbody>
       </table></div>
     </section>
+    <section class="card o-view hidden" data-view="ven">
+      <div class="v-head"><h2>Court Booking venues</h2><span class="live-tag">₱188 / court</span></div>
+      <details class="how"><summary>How venue billing works</summary><p class="note">Owners pay <b>₱188 per court per month</b> to the InstaPay QR and send the last 6 digits of the reference. Check the reference in your bank app, then <b>Approve</b> — their page is paid to the end of that month. 7-day free trial for new venues; 2-day grace period after expiry, then booking closes.</p></details>
+      <h3 class="ven-h">Payments to check</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Venue</th><th>Reference</th><th>Amount</th><th>For</th><th>Sent</th><th></th></tr></thead>
+        <tbody id="venPays"></tbody>
+      </table></div>
+      <h3 class="ven-h">All venues</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Venue</th><th>Owner</th><th>Courts</th><th>Status</th><th></th></tr></thead>
+        <tbody id="venList"></tbody>
+      </table></div>
+    </section>
   </div>
 </main>
 <script src="js/config.js"></script>
@@ -454,6 +470,37 @@
   $('bbShare').onclick = () => last && copy('Your DinkyKong Basketball LIVE OBS pass code (' + label(last.days) + '): ' + last.code + '\nOpen dinkykong.pro/basketball.html, sign in, tap “Enter pass code”. Works once, within 30 days.', $('bbShare'));
   document.addEventListener('click', (e) => { const t = e.target.closest('.o-tabs [data-view="bb"]'); if (t) setTimeout(load, 50); });
   setTimeout(load, 2500);
+})();
+</script>
+<script>
+/* Court Booking venues (admin) */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const day = (d) => d ? new Date(d).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+  const when = (d) => new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const label = (tb) => { const heads = [...tb.closest('table').querySelectorAll('thead th')].map((x) => x.textContent); tb.querySelectorAll('tr').forEach((tr) => [...tr.children].forEach((td, i) => td.setAttribute('data-label', heads[i] || ''))); };
+  async function load() {
+    if (!window.PBAuth || !PBAuth.client || !PBAuth.user) return;
+    const sb = PBAuth.client;
+    const [{ data: vs }, { data: ps }] = await Promise.all([sb.rpc('dk_admin_venues'), sb.from('dk_venue_payments').select('*').eq('status', 'pending').order('created_at')]);
+    const byId = {}; (vs || []).forEach((v) => { byId[v.id] = v; });
+    const n = (ps || []).length, tb = $('tabVen'); tb.textContent = n; tb.classList.toggle('zero', !n);
+    $('venPays').innerHTML = (ps || []).map((p) => { const v = byId[p.venue_id] || {}; return '<tr><td><b>' + esc(v.name || 'Venue') + '</b><br><small style="color:var(--ink-3)">@' + esc(v.handle || '') + '</small></td><td class="tcode">' + esc(p.reference) + '</td><td class="num">PHP ' + p.amount + '</td><td>' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + ' · ' + ({ month: 'this month', next: 'next month', topup: 'top-up' }[p.kind] || esc(p.kind)) + ' · until ' + day(p.period_end) + '</td><td>' + when(p.created_at) + '</td><td><button class="mini-btn" data-ok="' + p.id + '">Approve</button> <button class="mini-btn danger" data-no="' + p.id + '">Reject</button></td></tr>'; }).join('') || '<tr><td colspan="6" style="color:var(--ink-3)">No venue payments waiting.</td></tr>';
+    $('venList').innerHTML = (vs || []).map((v) => { const tr = new Date(v.trial_until) > new Date(); const st = v.paid_until && new Date(v.paid_until) > new Date() ? ['unused', 'Paid to ' + day(v.paid_until)] : tr ? ['unused', 'Trial to ' + day(v.trial_until)] : v.live ? ['done', 'Grace period'] : ['off', 'Paused']; return '<tr><td><b>' + esc(v.name) + '</b><br><small style="color:var(--ink-3)">/book/' + esc(v.slug) + '</small></td><td>' + esc(v.owner) + '<br><small style="color:var(--ink-3)">@' + esc(v.handle) + '</small></td><td>' + v.courts + ' on page · ' + v.courts_paid + ' paid</td><td><span class="tst ' + st[0] + '">' + esc(st[1]) + '</span></td><td><a class="mini-btn" href="/book/' + esc(v.slug) + '" target="_blank" rel="noopener">Open</a></td></tr>'; }).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">No venues yet.</td></tr>';
+    label($('venPays')); label($('venList'));
+  }
+  $('venPays').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ok],[data-no]'); if (!b) return;
+    const ok = !!b.dataset.ok, id = Number(b.dataset.ok || b.dataset.no);
+    if (!confirm(ok ? 'Approve this venue payment? Check the reference in your bank app first.' : 'Reject this venue payment?')) return;
+    b.disabled = true;
+    const { error } = await PBAuth.client.rpc('dk_venue_payment_review', { p_id: id, p_approve: ok });
+    if (error) alert('Could not update: ' + error.message);
+    load();
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest('.o-tabs [data-view="ven"]')) setTimeout(load, 50); });
+  setTimeout(load, 2500); setInterval(load, 60000);
 })();
 </script>
 <script>

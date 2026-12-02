@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Court Booking · DinkyKong</title>
+<meta name="description" content="Run your pickleball court bookings: your own booking page, QR payments, approvals, calendar and sales.">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/book.css">
+<link rel="stylesheet" href="/css/venue.css">
+</head>
+<body class="bk vn">
+<header class="bk-top">
+  <a class="bk-brand" href="/" title="DinkyKong home"><img id="vnLogo" src="/icons/dk-badge.webp" alt=""><span id="vnTitle">Court Booking</span></a>
+  <span class="vn-pill hidden" id="vnStatus"></span>
+  <span class="bk-sp"></span>
+  <a class="bk-chip ghost hidden" id="vnView" href="/book/" target="_blank" rel="noopener">View page</a>
+  <a class="bk-chip" href="/" id="vnHome">Home</a>
+</header>
+
+<div class="vn-shell">
+  <nav class="vn-nav hidden" id="vnNav" role="tablist" aria-label="Court Booking sections"></nav>
+  <main class="bk-main vn-main" id="vnMain">
+    <div class="bk-loading"><span></span>Loading…</div>
+  </main>
+</div>
+
+<footer class="bk-foot">
+  <a href="/" class="bk-powered"><img src="/icons/dk-badge.webp" alt="" width="28" height="28"><span>Powered by <b>DinkyKong.pro</b> by Chi Omega</span></a>
+</footer>
+
+<div class="bk-modal hidden" id="bkModal" role="dialog" aria-modal="true"><div class="bk-sheet" id="bkSheet"></div></div>
+<div class="bk-toast" id="bkToast" role="status" aria-live="polite"></div>
+
+<script src="/js/config.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/media.js"></script>
+<script src="/js/venue.js"></script>
+</body>
+</html>
