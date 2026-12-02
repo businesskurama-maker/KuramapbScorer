@@ -499,7 +499,7 @@
     const gated = !!gateState;
     $('rallyBtns').classList.toggle('hidden', over || gated);
     $('nextBtn').classList.toggle('hidden', !over || gated);
-    $('endBtns').classList.toggle('hidden', !st.matchOver || gated); $('endShare').classList.toggle('hidden', offlineLink || !AUTH);
+    $('endBtns').classList.toggle('hidden', !st.matchOver || gated); try { rkCheck(st); } catch (e) {} $('endShare').classList.toggle('hidden', offlineLink || !AUTH);
     renderQueueUI();
     if (st.matchOver) maybeSaveMatch();
     $('nextBtn').classList.toggle('match-over', !!st.matchOver);
@@ -1236,6 +1236,7 @@
     const s = tw.base, pl = s.players || [[], []];
     tw.teams = [0, 1].map((side) => { const t = side === 0 ? tw.left : 1 - tw.left; return { name: isDefTeam(s.names[t]) ? '' : s.names[t], p: [(pl[t] || [])[0] || '', (pl[t] || [])[1] || ''], color: s.colors[t] }; });
     tw.step = 0; twPaint(); $('teamWiz').classList.remove('hidden'); buzz(15);
+    $('twRankBtn').classList.toggle('hidden', !AUTH || !!rkm); $('twJoin').classList.add('hidden'); if (rkm && AUTH) rkOpen();
     setTimeout(() => { try { $('twName').focus(); $('twName').select(); } catch (e) {} }, 120);
   }
   function twRead() { const t = tw.teams[tw.step]; t.name = $('twName').value.trim().toUpperCase(); t.p = [$('twP1').value.trim(), $('twP2').value.trim()]; }
@@ -1259,7 +1260,67 @@
     });
     $('twBack').textContent = i ? '← Back' : 'Skip';
     $('twNext').textContent = i ? 'Start match' : 'Next: second team →';
+    if (rkm) rkPaint();
   }
+  /* ---------- ranked match: DinkyKong members scan to join, the result moves their ranking ---------- */
+  const RKM = 'aopb.rankMatch';
+  let rkm = store.get(RKM, null), rkPoll = 0;
+  if (rkm && Date.now() - (rkm.at || 0) > 14 * 3600e3) { rkm = null; store.del(RKM); }
+  const rkKey = (n) => String(n || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  async function rkOpen() {
+    if (!window.PBRank) return;
+    if (!AUTH || !PBAuth.user) { flash('Sign in first'); return; }
+    $('twJoin').classList.remove('hidden'); $('twRankBtn').classList.add('hidden');
+    if (!rkm) {
+      try { const r = await PBRank.create('match', (tw.base && tw.base.label) || 'Scoreboard match', tw.base && tw.base.mode === 'singles' ? 'S' : 'D', null); rkm = { id: r.id, code: r.code, at: Date.now(), map: {}, done: [] }; store.set(RKM, rkm); }
+      catch (e) { $('twJoin').classList.add('hidden'); $('twRankBtn').classList.remove('hidden'); flash(PBRank.msg(e)); return; }
+    }
+    $('twCode').textContent = rkm.code;
+    $('twQr').innerHTML = (await PBRank.qrSvg(PBRank.joinUrl(rkm.code), 4)) || '<span class="op-qr-off">Use the code</span>';
+    rkRefresh(); clearInterval(rkPoll); rkPoll = setInterval(() => { if ($('teamWiz').classList.contains('hidden')) { clearInterval(rkPoll); return; } rkRefresh(); }, 3000);
+  }
+  let rkPlayers = [];
+  async function rkRefresh() {
+    if (!rkm) return;
+    try { const st2 = await PBRank.state(rkm.id, null); rkPlayers = st2.players || []; }
+    catch (e) { if (e.code === 'NO_SESSION' || e.code === 'NOT_HOST') { rkm = null; store.del(RKM); $('twJoin').classList.add('hidden'); $('twRankBtn').classList.remove('hidden'); } return; }
+    rkPaint();
+  }
+  function rkPaint() {
+    if (!rkm) return;
+    const used = new Set([$('twP1').value, $('twP2').value].concat(...tw.teams.map((t) => t.p)).map(rkKey).filter(Boolean));
+    const rt = (p) => (tw.base && tw.base.mode === 'singles' ? p.rs : p.rd);
+    $('twMems').innerHTML = rkPlayers.length ? rkPlayers.map((p, i) => { const nm = rkKey(p.name || p.handle).slice(0, 16); return '<button type="button" class="rk-mem' + (used.has(nm) ? ' used' : '') + '" data-i="' + i + '">★ ' + esc(nm) + (rt(p) ? ' <small>' + rt(p) + '</small>' : '') + '</button>'; }).join('')
+      : '<small class="op-qr-t">Waiting for players…</small>';
+    $('twMems').querySelectorAll('.rk-mem').forEach((b) => b.onclick = () => {
+      const p = rkPlayers[+b.dataset.i]; if (!p) return; const nm = rkKey(p.name || p.handle).slice(0, 16);
+      rkm.map[nm] = p.id; store.set(RKM, rkm);
+      const singles = tw.base.mode === 'singles';
+      const slot = !$('twP1').value.trim() ? 'twP1' : (!singles && !$('twP2').value.trim() ? 'twP2' : null);
+      if (!slot) { flash('This team is full — clear a name first'); return; }
+      $(slot).value = nm; buzz(10); rkPaint();
+    });
+  }
+  $('twRankBtn').onclick = rkOpen;
+  // after the final point: record once per match (undoing the final takes it back)
+  function rkCheck(s) {
+    if (!rkm || !s || !s.id || !window.PBRank) return;
+    const done = rkm.done || (rkm.done = []);
+    if (s.matchOver && done.indexOf(s.id) < 0) {
+      const pl = s.settings.players || [[], []], single = s.settings.mode === 'singles';
+      const ids = (t) => (pl[t] || []).slice(0, single ? 1 : 2).map((n) => rkm.map[rkKey(n)]).filter(Boolean);
+      const a = ids(0), b = ids(1); if (!a.length && !b.length) return;
+      done.push(s.id); store.set(RKM, rkm);
+      const gw = (t) => (s.gameLog || []).filter((g) => g.winner === t).length;
+      PBRank.record(rkm.id, null, s.id, single ? 'S' : 'D', a, b, s.winner === 1 ? 1 : 0, gw(0), gw(1))
+        .then((r) => { if (r && r.delta_a != null) flash('★ Ranking updated'); })
+        .catch(() => { rkm.done = rkm.done.filter((x) => x !== s.id); store.set(RKM, rkm); });
+    } else if (!s.matchOver && done.indexOf(s.id) >= 0) {
+      rkm.done = done.filter((x) => x !== s.id); store.set(RKM, rkm);
+      PBRank.unrecord(rkm.id, null, s.id).catch(() => {});
+    }
+  }
+
   function twFinish() {
     const [L, R] = tw.teams, left = tw.left;
     const byTeam = left === 0 ? [L, R] : [R, L];

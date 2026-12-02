@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/openplay.css">
+<link rel="stylesheet" href="css/rank.css">
 </head>
 <body class="op-body">
 <main class="op" id="op" data-phase="setup">
@@ -41,6 +42,11 @@
     </div>
     <div class="op-card op-checkin">
       <div class="op-row"><h2 class="op-h">Check-in <small id="ciCount">0 players</small></h2><button class="op-link" type="button" id="ciClear">Clear list</button></div>
+      <div class="op-qr" id="qrBox">
+        <div class="op-qr-img" id="qrImg" aria-label="Check-in QR code"></div>
+        <div class="op-qr-t"><b id="qrTitle">Members: scan to check in</b><span>DinkyKong profile → <i>Scan QR</i>, or the phone camera</span><span class="op-qr-code">Code <code id="qrCode">······</code></span><small id="qrHost">Connecting…</small></div>
+      </div>
+      <p class="op-note sm">Guests without a DinkyKong profile: type their name below. They play normally but get no ranking record.</p>
       <form class="op-add" id="ciForm" autocomplete="off"><input id="ciName" maxlength="200" placeholder="Player name — or paste a list"><button type="submit" class="op-btn">Add</button></form>
       <ol class="op-plist" id="ciList"></ol>
       <button class="op-btn big" type="button" id="opStart" disabled>Start open play</button>
@@ -58,6 +64,7 @@
       </div>
       <div class="op-card">
         <div class="op-row"><h2 class="op-h">Waiting <small id="lnCount"></small></h2></div>
+        <div class="op-qr mini" id="qrBox2"><div class="op-qr-img" id="qrImg2"></div><div class="op-qr-t"><b>Late members scan to join</b><span class="op-qr-code">Code <code id="qrCode2">······</code></span><small id="qrHost2"></small></div></div>
         <form class="op-add" id="lateForm" autocomplete="off"><input id="lateName" maxlength="200" placeholder="Add a late player"><button type="submit" class="op-btn">Add</button></form>
         <ol class="op-plist" id="opLine"></ol>
         <div id="opRestWrap" class="hidden"><h3 class="op-sub">Sitting out</h3><ol class="op-plist rest" id="opRest"></ol></div>
@@ -95,7 +102,10 @@
 </div>
 <div class="op-toast" id="opToast" role="status" aria-live="polite"></div>
 
+<script src="js/config.js"></script>
 <script src="js/common.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/rank.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/dupr.js"></script>
 <script src="js/openplay.js"></script>

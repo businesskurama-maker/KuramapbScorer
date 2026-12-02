@@ -63,6 +63,7 @@
   /* ---------- feed ---------- */
   const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members!dk_posts_author_fkey(id,handle,name,avatar_url,dupr_doubles),likes:dk_likes(count),comments:dk_comments(count)';
   async function load(reset) {
+    if (filter === 'rank') { loadRank(); return; }
     if (loading) return; loading = true;
     if (reset) { posts = []; more = true; }
     let q = sb.from('dk_posts').select(SEL).order('pinned', { ascending: false }).order('created_at', { ascending: false }).range(posts.length, posts.length + PAGE - 1);
@@ -168,6 +169,40 @@
     z.innerHTML = '<img src="' + esc(src) + '" alt="">'; z.classList.remove('hidden');
   }
 
+  /* ---------- DinkyKong rankings ---------- */
+  let rankKind = 'D';
+  async function loadRank() {
+    const list = $('hfList');
+    list.innerHTML = '<div class="hf-empty">Loading rankings…</div>';
+    const { data, error } = await sb.from('dk_ratings').select('rating,wins,losses,games,member:dk_members(id,name,handle,avatar_url)').eq('kind', rankKind).gt('games', 0).order('rating', { ascending: false }).order('wins', { ascending: false }).limit(50);
+    if (filter !== 'rank') return;
+    const rows = (data || []).filter((r) => r.member);
+    list.innerHTML = '<div class="rk-board"><div class="rk-head"><b>DinkyKong ranking</b><div class="rk-seg" role="tablist"><button type="button" data-k="D" class="' + (rankKind === 'D' ? 'on' : '') + '">Doubles</button><button type="button" data-k="S" class="' + (rankKind === 'S' ? 'on' : '') + '">Singles</button></div></div>'
+      + (error ? '<div class="hf-empty">Rankings can’t load right now.</div>' : rows.length ? '<ol class="rk-list">' + rows.map((r, i) => '<li class="' + (me && r.member.id === me.id ? 'me' : '') + '"><span class="rk-n">' + (i + 1) + '</span>' + avatar(r.member, 'hf-av sm') + '<span class="rk-who"><b>' + esc(r.member.name) + '</b><small>@' + esc(r.member.handle) + '</small></span><span class="rk-wl">' + r.wins + '–' + r.losses + '</span><span class="rk-r">' + r.rating + '</span></li>').join('') + '</ol>'
+        : '<div class="hf-empty">No ranked ' + (rankKind === 'D' ? 'doubles' : 'singles') + ' games yet. Members check in to Open Play or a scoreboard match by QR, and every game they play counts.</div>')
+      + '<p class="rk-foot">Everyone starts at 1000. Beat a higher-rated side to gain more. Guests are not ranked. Separate from the official DUPR rating.</p></div>';
+    list.querySelectorAll('.rk-seg button').forEach((b) => b.onclick = () => { rankKind = b.dataset.k; loadRank(); });
+  }
+
+  /* ---------- QR scanner: join open play / a match, host open play, or connect to a scoreboard ---------- */
+  const PEND = 'dk.pendingCode';
+  function setPending(x) { try { if (x) localStorage.setItem(PEND, JSON.stringify(Object.assign({ at: Date.now() }, x))); else localStorage.removeItem(PEND); } catch (e) {} }
+  function getPending() { try { const x = JSON.parse(localStorage.getItem(PEND)); return x && Date.now() - x.at < 30 * 60000 ? x : null; } catch (e) { return null; } }
+  async function act(x) {
+    if (!x) { toast('That is not a DinkyKong QR'); return; }
+    if (x.url) { location.href = x.url; return; }
+    if (!member) { setPending(x); needMember(); toast(me ? 'Create your player profile, then you will be checked in' : 'Sign in, then you will be checked in'); return; }
+    setPending(null);
+    try {
+      if (x.host) { const r = await PBRank.claim(x.host); toast('You are hosting ' + (r && r.name ? r.name : 'this open play') + ' — games now count for ranking'); }
+      else { const r = await PBRank.join(x.join); toast('Checked in' + (r && r.name ? ': ' + r.name : '') + (r && r.host ? ' · host @' + r.host.handle : '') + ' ✓'); }
+    } catch (e) { toast(PBRank.msg(e)); }
+  }
+  function openScanner() {
+    if (!member) { needMember(); return; }
+    PBRank.scan((text) => act(PBRank.parse(text)), { title: 'Scan QR', hint: 'Open Play check-in, a match QR, the host QR or a scoreboard’s QR.' });
+  }
+
   /* ---------- filter tabs ---------- */
   home.querySelector('.hf-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-f]'); if (!b) return; filter = b.dataset.f;
@@ -222,6 +257,16 @@
       sb.from('dk_posts').select('id', { count: 'exact', head: true }).eq('author', me.id).in('kind', ['post', 'announcement']),
       sb.from('dk_posts').select('id', { count: 'exact', head: true }).eq('author', me.id).eq('kind', 'result')]);
     stats = { posts: posts || 0, results: results || 0 }; renderMe();
+    try {
+      const [{ data: rr }, dRank, sRank] = await Promise.all([sb.from('dk_ratings').select('kind,rating,wins,losses,games').eq('member_id', me.id), PBRank.rankOf(me.id, 'D'), PBRank.rankOf(me.id, 'S')]);
+      ratings = { D: null, S: null }; (rr || []).forEach((r) => { ratings[r.kind] = r; });
+      if (ratings.D) ratings.D.rank = dRank; if (ratings.S) ratings.S.rank = sRank;
+      renderMe();
+    } catch (e) {}
+  }
+  let ratings = null;
+  function rankCell(label, r, cls) {
+    return '<span>' + label + ' <i class="' + cls + '">' + (r && r.games ? r.rating : '—') + '</i><small>' + (r && r.games ? (r.rank ? '#' + r.rank + ' · ' : '') + r.wins + '–' + r.losses : 'unranked') + '</small></span>';
   }
   function renderMe() {
     const b = $('hmBody');
@@ -232,7 +277,7 @@
     $('hfJoin').textContent = me ? 'Create your profile to post, like and comment' : 'Sign in to post, like and comment';
     $('hfAnnWrap').classList.toggle('hidden', !admin);
     if (!me) {
-      b.innerHTML = '<div class="hm-card hm-join"><img src="icons/dinkykong-logo.png" alt=""><b>Join the DinkyKong community</b><p>Post matches and photos, like and comment, and show your official DUPR rating.</p><div id="hmGoogle" class="hm-google"></div><button type="button" class="hm-btn" id="hmSignIn">Continue with Google</button></div>';
+      b.innerHTML = '<div class="hm-card hm-join"><img src="icons/dinkykong-logo.png" alt=""><b>Join the DinkyKong community</b><p>Check in to open play by QR, earn your DinkyKong ranking, post matches and photos.</p><div id="hmGoogle" class="hm-google"></div><button type="button" class="hm-btn" id="hmSignIn">Continue with Google</button></div>';
       PBAuth.mountGoogleButton($('hmGoogle')).then((ok) => { if (ok) $('hmSignIn').classList.add('hidden'); });
       $('hmSignIn').onclick = () => PBAuth.signIn(location.pathname + '?home=me');
       return;
@@ -241,11 +286,13 @@
     const m = member;
     b.innerHTML = '<div class="hm-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Featured photo">' : '<span>Add a featured photo</span>') + '</div>' +
       '<div class="hm-in">' + avatar(m, 'hm-av') + '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</span>' +
-      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn ghost" id="hmEdit">Edit profile</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
+      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn" id="hmScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scan QR</button><button type="button" class="hm-btn ghost" id="hmEdit">Edit</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
+      '<div class="hm-card hm-dupr hm-rank" title="DinkyKong local ranking from games played with other members in Open Play and scoreboard matches"><b>DINKYKONG</b>' + rankCell('Doubles', ratings && ratings.D, 'g') + rankCell('Singles', ratings && ratings.S, 'c') + '</div>' +
       '<div class="hm-card hm-dupr" title="Your official DUPR rating will come straight from DUPR once DinkyKong is an approved DUPR partner. It can\u2019t be typed in."><b>DUPR</b>' +
       '<span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span>' +
       (m.dupr_id ? '' : '<em>Soon</em>') + '</div>';
     $('hmEdit').onclick = () => { editing = true; renderMe(); };
+    $('hmScan').onclick = openScanner;
     $('hmOut').onclick = async () => { if (confirm('Sign out of DinkyKong on this device?')) await PBAuth.signOut(); };
   }
   let editing = false, pendingAv = null, pendingCover = null;
@@ -282,6 +329,7 @@
           : await sb.from('dk_members').insert(Object.assign(row, { id: me.id })).select().single();
         if (r.error) throw r.error;
         member = r.data; editing = false; toast(member ? 'Profile saved' : 'Welcome!'); renderMe(); loadMe(); load(true);
+        if (getPending()) act(getPending());
       } catch (x) { toast(String(x.message) === 'handle' ? 'Username: 3–20 letters, numbers or _' : errMsg(x)); btn.disabled = false; btn.textContent = member ? 'Save' : 'Create profile'; }
     };
   }
@@ -289,9 +337,9 @@
   /* ---------- boot ---------- */
   async function whoAmI() {
     me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
-    member = null;
+    member = null; ratings = null;
     if (me) { const { data } = await sb.from('dk_members').select('*').eq('id', me.id).maybeSingle(); member = data || null; }
-    renderMe(); if (member) loadMe();
+    renderMe(); if (member) { loadMe(); if (getPending()) act(getPending()); }
   }
   (async () => {
     try { await PBAuth.init(); } catch (e) { $('hfList').innerHTML = '<div class="hf-empty">The community needs an internet connection.</div>'; return; }
@@ -302,6 +350,11 @@
     PBAuth.onChange(async () => { const now = PBAuth.user && PBAuth.user.id; admin = !!(PBAuth.profile && PBAuth.profile.is_admin); if (now !== was) { was = now; liked.clear(); await whoAmI(); loadCourts(); load(true); } else { renderMe(); } });
     const q = new URLSearchParams(location.search);
     if (q.get('home') === 'me') showTab('me');
+    const code = PBRank.parse(location.href);
+    if (code && (code.join || code.host)) {
+      try { const u = new URL(location.href); u.searchParams.delete('join'); u.searchParams.delete('host'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
+      showTab('me'); act(code);
+    }
     if (q.get('post')) { filter = 'all'; showTab('feed'); }
     // keep the feed fresh while the home is open
     setInterval(() => { if (!home.classList.contains('hidden') && !document.hidden && !loading && !$('hfText').value && !document.activeElement.closest('.hf-cform')) load(true); }, 90000);

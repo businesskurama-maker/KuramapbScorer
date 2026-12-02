@@ -677,6 +677,7 @@
   (function chooser() {
     const q = new URLSearchParams(location.search);
     const el = $('chooser'); let left = 30, t;
+    const fromQr = /[?&](join|host)=/.test(location.search);
     // DinkyKong animation: transparent WebM (Chrome, Android, TVs); animated WebP on Safari/iOS (no WebM alpha there)
     const startAnim = () => {
       const v = $('dkVideo'); if (!v || v.tagName !== 'VIDEO') return; const ua = navigator.userAgent;
@@ -707,7 +708,8 @@
     el.addEventListener('wheel', pause, { passive: true }); el.addEventListener('touchmove', pause, { passive: true });
     // timed: first launch counts down to Scoreboard; from the "Main menu" button it waits for a choice
     const open = (timed) => {
-      if (window.matchMedia && matchMedia('(max-width: 760px)').matches) timed = false;   // phones browse the home, they don't become a scoreboard
+      if (window.matchMedia && matchMedia('(max-width: 760px)').matches) timed = false;
+      if (fromQr) timed = false;   // opened from a check-in QR   // phones browse the home, they don't become a scoreboard
       clearInterval(t); el.classList.remove('hidden'); $('asDisplay').focus(); startAnim();
       if (!timed) { pause(); return; }
       left = 30; $('chooserCount').textContent = 'Starting as Scoreboard in ' + left + ' s';

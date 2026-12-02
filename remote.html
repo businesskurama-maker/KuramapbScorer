@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="icons/dinkykong-logo.png">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/rank.css">
 </head>
 <body>
 <div class="splash" data-once="1" id="splash" aria-hidden="true"><img src="icons/dinkykong-logo.png" alt="DinkyKong Pickleball Club"><div class="splash-bar"><i></i></div></div>
@@ -49,6 +50,11 @@
     <div class="tw-head">
       <svg class="tw-court" viewBox="0 0 120 70" aria-hidden="true"><rect x="2" y="12" width="116" height="56" rx="4" fill="#123a63" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><path d="M60 12v56" stroke="#fff" stroke-width="3"/><rect id="twHalfL" x="4" y="14" width="54" height="52" rx="3" fill="#FFE600" fill-opacity=".85"/><rect id="twHalfR" x="62" y="14" width="54" height="52" rx="3" fill="#FFE600" fill-opacity="0"/><rect x="40" y="0" width="40" height="8" rx="2" fill="#cfd6f5"/></svg>
       <div><h2 id="twTitle">FIRST TEAM</h2><p id="twSide">Left side of the court, facing the scoreboard</p></div>
+    </div>
+    <button type="button" class="mini-btn tw-rank" id="twRankBtn">★ Ranked match: players scan to join</button>
+    <div class="rk-join hidden" id="twJoin">
+      <div class="rk-join-top"><div class="op-qr-img" id="twQr"></div><div class="op-qr-t"><b>Players: scan with your DinkyKong profile</b><span class="op-qr-code">Code <code id="twCode">······</code></span><small>Tap a name to put that player on this team. Results count for their DinkyKong ranking. Guests can still be typed in.</small></div></div>
+      <div class="rk-mems" id="twMems"><small class="op-qr-t">Waiting for players…</small></div>
     </div>
     <div class="tw-saved" id="twSaved"></div>
     <label class="tw-f"><span>Team name</span><input class="text-in" id="twName" maxlength="18" placeholder="e.g. NET NINJAS" autocomplete="off" autocapitalize="characters"></label>
@@ -370,6 +376,7 @@
 <script src="js/auth.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/link.js"></script>
+<script src="js/rank.js"></script>
 <script src="js/remote.js"></script>
 </body>
 </html>

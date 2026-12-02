@@ -1,0 +1,44 @@
+/* DinkyKong ranking: QR check-in panels, camera scanner, rating cards */
+.op-qr { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border-radius: 16px; background: rgba(57,255,20,.06); border: 1px solid rgba(57,255,20,.3); }
+.op-qr.mini { grid-template-columns: 84px minmax(0, 1fr); padding: 10px; }
+.op-qr-img { aspect-ratio: 1; background: #fff; border-radius: 12px; display: grid; place-items: center; overflow: hidden; padding: 4px; }
+.op-qr-img svg { width: 100%; height: 100%; display: block; }
+.op-qr-img .op-qr-off { color: #0b1228; font: 700 11px var(--font-ui); text-align: center; line-height: 1.3; }
+.op-qr-wait { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #cfd6f5; border-top-color: #39ff14; animation: rkSpin 1s linear infinite; }
+@keyframes rkSpin { to { transform: rotate(360deg); } }
+.op-qr-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.op-qr-t b { font: 700 15px var(--font-ui); color: var(--ink, #f3f5fb); }
+.op-qr-t span { font-size: 13px; color: var(--ink-2, #aab3cc); }
+.op-qr-t i { font-style: normal; color: var(--ball, #39ff14); font-weight: 700; }
+.op-qr-code code { font: 400 24px/1 var(--font-score); letter-spacing: .14em; color: var(--ball, #39ff14); vertical-align: -2px; margin-left: 4px; }
+.op-qr-t small { font-size: 12px; color: var(--ink-2, #aab3cc); line-height: 1.4; }
+.op-qr-t small .op-link { padding: 0; font-size: 12px; }
+.op-qr.mini .op-qr-code code { font-size: 20px; }
+.op-note.sm { font-size: 12.5px; }
+.op-mb { font: 700 11px var(--font-ui); font-style: normal; color: #ffd400; white-space: nowrap; margin-left: 6px; }
+.op-gs { font: 700 10px var(--font-ui); font-style: normal; color: var(--ink-3, #6c7695); letter-spacing: .1em; text-transform: uppercase; margin-left: 6px; }
+.op-team span .op-mb { margin-left: auto; margin-right: 6px; font-size: 13px; align-self: center; }
+
+/* camera scanner */
+.rk-scan { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.78); display: grid; place-items: center; padding: 16px; }
+.rk-scan-box { width: min(420px, 100%); background: #0d1428; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; color: #f3f5fb; font-family: var(--font-ui); }
+.rk-scan-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rk-scan-top b { font-size: 16px; }
+.rk-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: #f3f5fb; font-size: 16px; cursor: pointer; }
+.rk-cam { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #000; }
+.rk-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rk-cam i { position: absolute; inset: 18%; border: 3px solid #39ff14; border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+.rk-scan-msg { margin: 0; font-size: 13px; color: #aab3cc; text-align: center; }
+.rk-code { display: flex; gap: 8px; }
+.rk-code input { flex: 1; min-width: 0; min-height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: #f3f5fb; font: 400 24px var(--font-score); letter-spacing: .2em; text-align: center; text-transform: uppercase; }
+.rk-code button { min-height: 46px; padding: 0 18px; border-radius: 999px; border: 0; background: #39ff14; color: #06120a; font: 700 13px var(--font-ui); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+
+/* match join (remote) */
+.rk-join { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(57,255,20,.06); border: 1px solid rgba(57,255,20,.3); }
+.rk-join-top { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: center; }
+.rk-mems { display: flex; flex-wrap: wrap; gap: 6px; }
+.rk-mem { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,212,0,.5); background: rgba(255,212,0,.08); color: #f3f5fb; font: 700 13px var(--font-ui); cursor: pointer; }
+.rk-mem small { color: #ffd400; font-weight: 700; }
+.rk-mem.used { opacity: .45; }
+.tw-rank { width: 100%; min-height: 42px; border: 1px solid rgba(255,212,0,.5) !important; color: #ffd400 !important; background: rgba(255,212,0,.06) !important; font-weight: 700; }
+.rk-join .op-qr-img { width: 110px; }

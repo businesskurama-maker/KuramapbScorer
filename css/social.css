@@ -237,3 +237,27 @@ img.hf-av[src*="dinkykong-logo"] { border-radius: 0; object-fit: contain; backgr
 .hm-dupr span i:not(.g):not(.c) { color: var(--ink-3); }
 .op-btns a.op-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .hm-dupr { flex-wrap: nowrap; gap: 10px; } .hm-dupr span { white-space: nowrap; }
+/* v175: ranking row, scan button, rankings tab */
+.hm-row .hm-btn { padding: 0 12px; min-height: 38px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.hm-row .hm-btn svg { width: 16px; height: 16px; }
+.hm-rank { border-color: rgba(255,212,0,.35); }
+.hm-rank b { color: #ffd400; }
+.hm-rank span { flex-direction: column; align-items: flex-start; gap: 2px; }
+.hm-rank span small { font: 700 10px var(--font-ui); color: var(--ink-3, #6c7695); letter-spacing: .08em; }
+.hm-dupr span { line-height: 1.1; }
+.rk-board { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: #0d1428; border: 1px solid rgba(255,212,0,.3); }
+.rk-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rk-head b { font: 400 26px/1 var(--font-score); letter-spacing: .06em; color: #ffd400; }
+.rk-seg { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.05); }
+.rk-seg button { border: 0; background: transparent; color: var(--ink-2, #aab3cc); font: 700 13px var(--font-ui); padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 36px; }
+.rk-seg button.on { background: #f3f5fb; color: #060a16; }
+.rk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rk-list li { display: grid; grid-template-columns: 28px 34px minmax(0, 1fr) auto 56px; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.03); }
+.rk-list li.me { background: rgba(57,255,20,.08); outline: 1px solid rgba(57,255,20,.35); }
+.rk-list li:nth-child(-n+3) .rk-n { color: #ffd400; }
+.rk-n { font: 400 22px/1 var(--font-score); color: var(--ink-3, #6c7695); text-align: center; }
+.rk-who { display: flex; flex-direction: column; min-width: 0; } .rk-who b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rk-who small { font-size: 12px; color: var(--ink-2, #aab3cc); text-transform: none; }
+.rk-wl { font: 700 12px var(--font-ui); color: var(--ink-2, #aab3cc); font-variant-numeric: tabular-nums; }
+.rk-r { font: 400 26px/1 var(--font-score); color: var(--ball); text-align: right; }
+.rk-foot { margin: 0; font-size: 12px; color: var(--ink-3, #6c7695); line-height: 1.45; }
+.hf-tabs { flex-wrap: wrap; }
