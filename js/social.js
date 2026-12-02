@@ -487,14 +487,15 @@
     mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>'
   };
   const RECLUB_RE = /^https:\/\/([a-z0-9-]+\.)*reclub\.co(\/[^\s<>"]*)?$/i;
-  function rateCell(label, val, sub, cls) { return '<div class="pf-rc"><small>' + label + '</small><b class="' + (val ? cls : 'na') + '">' + (val || '—') + '</b><i>' + esc(sub) + '</i></div>'; }
+  function rateCell(label, val, sub, cls) { return '<div class="pf-rc"><small>' + label + '</small>' + (val ? '<b class="' + cls + '">' + val + '</b>' : '<b class="na">–</b>') + '<i>' + esc(sub) + '</i></div>'; }
   function ratingsHtml(m, r) {
-    const dk = (x) => (x && x.games ? [x.rating, (x.rank ? '#' + x.rank + ' · ' : '') + x.wins + '–' + x.losses] : [null, 'unranked']);
-    const d = dk(r && r.D), s = dk(r && r.S);
+    const dk = (x) => (x && x.games ? [x.rating, (x.rank ? '#' + x.rank + ' · ' : '') + x.wins + 'W ' + x.losses + 'L'] : [null, 'Unranked']);
+    const d = dk(r && r.D), s = dk(r && r.S), du = !!m.dupr_id;
+    const head = (logo, name, sub, tag) => '<div class="pf-rh"><img class="pf-rlogo" src="' + logo + '" alt="" width="30" height="30"><div class="pf-rt"><b>' + name + (tag || '') + '</b><small>' + sub + '</small></div></div>';
     return '<section class="pf-card pf-rates" aria-label="Ratings">'
-      + '<div class="pf-rgrp"><div class="pf-rh"><b class="dk">DinkyKong</b></div><div class="pf-rrow">' + rateCell('Doubles', d[0], d[1], 'g') + rateCell('Singles', s[0], s[1], 'c') + '</div></div>'
-      + '<div class="pf-rgrp"><div class="pf-rh"><img class="pf-dupr" src="icons/dupr.webp" alt="DUPR" width="28" height="28">' + (m.dupr_id ? '<small>official</small>' : '<em>Soon</em>') + '</div><div class="pf-rrow">'
-      + rateCell('Doubles', m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : null, m.dupr_id ? 'via DUPR' : 'not connected', 'g') + rateCell('Singles', m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : null, m.dupr_id ? 'via DUPR' : 'not connected', 'c') + '</div></div></section>';
+      + '<div class="pf-rgrp">' + head('icons/dk-badge.webp', 'DinkyKong', 'Local ranking', '') + '<div class="pf-rrow">' + rateCell('Doubles', d[0], d[1], 'g') + rateCell('Singles', s[0], s[1], 'c') + '</div></div>'
+      + '<div class="pf-rgrp">' + head('icons/dupr.webp', 'DUPR', du ? 'Official rating' : 'Official rating', du ? '' : '<em>Soon</em>') + '<div class="pf-rrow">'
+      + rateCell('Doubles', m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : null, du ? 'Verified' : 'Not linked', 'g') + rateCell('Singles', m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : null, du ? 'Verified' : 'Not linked', 'c') + '</div></div></section>';
   }
   function featGrid(m, mine) {
     const f = (m.featured || []).slice(0, 4);
