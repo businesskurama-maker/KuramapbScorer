@@ -402,7 +402,7 @@
     </section>
     <section class="card o-view hidden" data-view="ven">
       <div class="v-head"><h2>Court Booking venues</h2><span class="live-tag">₱188 / court</span></div>
-      <details class="how"><summary>How venue billing works</summary><p class="note">Owners pay <b>₱188 per court per month</b> to the InstaPay QR and send the last 6 digits of the reference. Check the reference in your bank app, then <b>Approve</b> — their page is paid to the end of that month. 7-day free trial for new venues; 2-day grace period after expiry, then booking closes.</p></details>
+      <details class="how"><summary>How venue billing works</summary><p class="note">Only venues you mark <b>Feature on Home</b> appear in the courts strip on the Home screen (open venues only). Owners pay <b>₱188 per court per month</b> to the InstaPay QR and send the last 6 digits of the reference. Check the reference in your bank app, then <b>Approve</b> — their page is paid to the end of that month. 7-day free trial for new venues; 2-day grace period after expiry, then booking closes.</p></details>
       <h3 class="ven-h">Payments to check</h3>
       <div class="table-wrap"><table>
         <thead><tr><th>Venue</th><th>Reference</th><th>Amount</th><th>For</th><th>Sent</th><th></th></tr></thead>
@@ -410,7 +410,7 @@
       </table></div>
       <h3 class="ven-h">All venues</h3>
       <div class="table-wrap"><table>
-        <thead><tr><th>Venue</th><th>Owner</th><th>Courts</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Venue</th><th>Owner</th><th>Courts</th><th>Status</th><th>Home screen</th><th></th></tr></thead>
         <tbody id="venList"></tbody>
       </table></div>
     </section>
@@ -487,7 +487,7 @@
     const byId = {}; (vs || []).forEach((v) => { byId[v.id] = v; });
     const n = (ps || []).length, tb = $('tabVen'); tb.textContent = n; tb.classList.toggle('zero', !n);
     $('venPays').innerHTML = (ps || []).map((p) => { const v = byId[p.venue_id] || {}; return '<tr><td><b>' + esc(v.name || 'Venue') + '</b><br><small style="color:var(--ink-3)">@' + esc(v.handle || '') + '</small></td><td class="tcode">' + esc(p.reference) + '</td><td class="num">PHP ' + p.amount + '</td><td>' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + ' · ' + ({ month: 'this month', next: 'next month', topup: 'top-up' }[p.kind] || esc(p.kind)) + ' · until ' + day(p.period_end) + '</td><td>' + when(p.created_at) + '</td><td><button class="mini-btn" data-ok="' + p.id + '">Approve</button> <button class="mini-btn danger" data-no="' + p.id + '">Reject</button></td></tr>'; }).join('') || '<tr><td colspan="6" style="color:var(--ink-3)">No venue payments waiting.</td></tr>';
-    $('venList').innerHTML = (vs || []).map((v) => { const tr = new Date(v.trial_until) > new Date(); const st = v.paid_until && new Date(v.paid_until) > new Date() ? ['unused', 'Paid to ' + day(v.paid_until)] : tr ? ['unused', 'Trial to ' + day(v.trial_until)] : v.live ? ['done', 'Grace period'] : ['off', 'Paused']; return '<tr><td><b>' + esc(v.name) + '</b><br><small style="color:var(--ink-3)">/book/' + esc(v.slug) + '</small></td><td>' + esc(v.owner) + '<br><small style="color:var(--ink-3)">@' + esc(v.handle) + '</small></td><td>' + v.courts + ' on page · ' + v.courts_paid + ' paid</td><td><span class="tst ' + st[0] + '">' + esc(st[1]) + '</span></td><td><a class="mini-btn" href="/book/' + esc(v.slug) + '" target="_blank" rel="noopener">Open</a></td></tr>'; }).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">No venues yet.</td></tr>';
+    $('venList').innerHTML = (vs || []).map((v) => { const tr = new Date(v.trial_until) > new Date(); let st = v.paid_until && new Date(v.paid_until) > new Date() ? ['unused', 'Paid to ' + day(v.paid_until)] : tr ? ['unused', 'Trial to ' + day(v.trial_until)] : v.live ? ['done', 'Grace period'] : ['off', 'Paused']; if (v.published === false) st = ['off', 'Offline (owner)']; return '<tr><td><b>' + esc(v.name) + '</b><br><small style="color:var(--ink-3)">/book/' + esc(v.slug) + '</small></td><td>' + esc(v.owner) + '<br><small style="color:var(--ink-3)">@' + esc(v.handle) + '</small></td><td>' + v.courts + ' on page · ' + v.courts_paid + ' paid</td><td><span class="tst ' + st[0] + '">' + esc(st[1]) + '</span></td><td>' + (v.featured ? '<button class="mini-btn" data-feat="' + v.id + '" data-on="0">★ Featured · remove</button>' : '<button class="mini-btn" data-feat="' + v.id + '" data-on="1">Feature on Home</button>') + '</td><td><a class="mini-btn" href="/book/' + esc(v.slug) + '" target="_blank" rel="noopener">Open</a></td></tr>'; }).join('') || '<tr><td colspan="6" style="color:var(--ink-3)">No venues yet.</td></tr>';
     label($('venPays')); label($('venList'));
   }
   $('venPays').addEventListener('click', async (e) => {
@@ -496,6 +496,13 @@
     if (!confirm(ok ? 'Approve this venue payment? Check the reference in your bank app first.' : 'Reject this venue payment?')) return;
     b.disabled = true;
     const { error } = await PBAuth.client.rpc('dk_venue_payment_review', { p_id: id, p_approve: ok });
+    if (error) alert('Could not update: ' + error.message);
+    load();
+  });
+  $('venList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-feat]'); if (!b) return;
+    b.disabled = true;
+    const { error } = await PBAuth.client.rpc('dk_venue_feature', { p_venue: b.dataset.feat, p_on: b.dataset.on === '1' });
     if (error) alert('Could not update: ' + error.message);
     load();
   });

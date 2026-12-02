@@ -52,8 +52,8 @@
 
   /* ---------- court links ---------- */
   async function loadCourts() {
-    const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until,published').limit(40)]);
-    const live = (v) => v.published !== false && (new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now()));
+    const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until,published,featured').eq('featured', true).limit(40)]);
+    const live = (v) => v.featured && v.published !== false && (new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now()));
     const list = (vs || []).filter(live).map((v) => ({ name: v.name, town: (v.address || '').split(',').slice(-1)[0].trim(), url: location.origin + '/book/' + v.slug, color: v.color || '#39ff14', logo_url: v.logo_url, own: true }))
       .concat((data || []).filter((c) => c.active));
     const badge = (c) => c.logo_url ? '<span class="hf-cb logo"><img src="' + esc(c.logo_url) + '" alt="' + esc(c.name) + ' logo" loading="lazy"></span>'
@@ -61,6 +61,7 @@
     $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '"' + (c.own ? '' : ' target="_blank" rel="noopener"') + '>' + badge(c) + '<span class="hf-ct"><b>' + esc(c.name) + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
       + (admin ? '<button type="button" class="hf-court add" id="hfCourtAdd" title="Add a court link">＋<span>Add court</span></button>' : '');
     $('hfCourts').classList.toggle('hidden', !list.length && !admin);
+    $('hfCourts').classList.toggle('many', list.length > 3);   // more than 3 featured: they drift slowly to the left
     if (admin) $('hfCourtAdd').onclick = addCourt;
   }
   async function addCourt() {
@@ -765,7 +766,7 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('#hfSearch')) close(); });
   })();
 
-  /* ---------- phones: partner courts and buddies' schedules drift slowly to the left ---------- */
+  /* ---------- featured courts (more than 3, any screen) and, on phones, buddies' schedules drift slowly to the left ---------- */
   (function () {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const SPEED = 18;   // px per second
@@ -777,8 +778,9 @@
     let last = performance.now();
     function frame(now) {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      if (!document.hidden && !home.classList.contains('hidden') && matchMedia('(max-width: 760px)').matches) {
-        document.querySelectorAll('.hf-courts, .sc-strip').forEach((el) => {
+      if (!document.hidden && !home.classList.contains('hidden')) {
+        const phone = matchMedia('(max-width: 760px)').matches;
+        document.querySelectorAll(phone ? '.hf-courts, .sc-strip' : '.hf-courts.many').forEach((el) => {
           const max = el.scrollWidth - el.clientWidth; if (max < 8 || !el.offsetParent) return;
           const s = st.get(el) || { pos: el.scrollLeft, hold: now + 1500 }; st.set(el, s);
           if (now < s.hold) { s.pos = el.scrollLeft; return; }

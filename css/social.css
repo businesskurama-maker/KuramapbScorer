@@ -571,3 +571,9 @@ article.hf-post .hf-ph .hf-av { width: 40px; height: 40px; }
 .chooser-opt.bk-opt:hover, .chooser-opt.bk-opt:focus-visible { border-color: #22d3ee; background: rgba(34,211,238,.08); }
 .chooser.home .chooser-opts { gap: 7px; }
 .chooser.home .chooser-opt { padding: 9px 16px; }
+
+/* v193 featured courts: more than 3 show three at a time and drift left */
+.hf-courts.many .hf-court { flex: 0 0 calc((100% - 20px) / 3); min-width: 0; max-width: none; }
+@media (max-width: 760px) { .hf-courts.many .hf-court { flex-basis: 82%; } }
+.chooser-count:empty { display: none; }
+@media (min-width: 761px) { .hf-courts.many .hf-court > i { display: none; } .hf-courts.many .hf-court { padding: 10px; gap: 10px; } }

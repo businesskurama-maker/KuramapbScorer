@@ -733,7 +733,7 @@
     const stopAnim = () => { const v = $('dkVideo'); if (v && v.pause) { v.pause(); v.removeAttribute('src'); v.load(); } };
     const pickDisplay = () => { clearInterval(t); stopAnim(); try { sessionStorage.setItem('aopb.tabRole', 'display'); } catch (e) {} try { localStorage.setItem('aopb.role', 'display'); } catch (e) {} el.classList.add('hidden'); keepAwake(); };
     $('asDisplay').onclick = pickDisplay;
-    const pause = () => { clearInterval(t); $('chooserCount').textContent = 'Choose Court Booking, Scoreboard, Remote, Open Play, LIVE or Basketball'; };
+    const pause = () => { clearInterval(t); $('chooserCount').textContent = ''; };
     PBCommon.installButton($('installApp'), { onHelp: (h) => { pause(); const p = $('installHelp'); p.textContent = h; p.classList.remove('hidden'); } });
     $('installApp').addEventListener('click', pause);
     $('asLive').onclick = () => { clearInterval(t); stopAnim(); location.href = 'live.html'; };
@@ -752,11 +752,12 @@
     el.addEventListener('pointerdown', (e) => { if (!e.target.closest('.chooser-opt')) pause(); });
     el.addEventListener('wheel', pause, { passive: true }); el.addEventListener('touchmove', pause, { passive: true });
     // timed: first launch counts down to Scoreboard; from the "Main menu" button it waits for a choice
+    const AUTO_SCOREBOARD = false;   // Home waits for a choice — no countdown to Scoreboard
     const open = (timed) => {
       if (window.matchMedia && matchMedia('(max-width: 760px)').matches) timed = false;
       if (fromQr) timed = false;   // opened from a check-in QR   // phones browse the home, they don't become a scoreboard
       clearInterval(t); el.classList.remove('hidden'); $('asDisplay').focus(); startAnim();
-      if (!timed) { pause(); return; }
+      if (!timed || !AUTO_SCOREBOARD) { pause(); return; }
       left = 30; $('chooserCount').textContent = 'Starting as Scoreboard in ' + left + ' s';
       t = setInterval(() => { left--; $('chooserCount').textContent = 'Starting as Scoreboard in ' + left + ' s'; if (left <= 0) pickDisplay(); }, 1000);
     };
