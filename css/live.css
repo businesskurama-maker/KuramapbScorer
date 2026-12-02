@@ -468,3 +468,4 @@
 .tl-empty { grid-column: 1 / -1; padding: 22px; text-align: center; color: var(--ink-3); border: 1px dashed var(--line); border-radius: 16px; }
 .tl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 640px) { .tl-opts { grid-template-columns: 1fr; } }
+.dupr-chip { text-decoration: none; color: #00E5FF; border-color: rgba(0,229,255,.35); }

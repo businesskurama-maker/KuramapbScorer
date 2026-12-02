@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DinkyKong · DUPR results</title>
+<meta name="theme-color" content="#060a16">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #060a16; --card: #0d1428; --line: rgba(255,255,255,.1); --ink: #f3f5fb; --ink2: #aab3cc; --ink3: #6c7695; --g: #39ff14; --c: #00e5ff; --y: #ffd400; --r: #ff6b5a;
+    --ui: 'Josefin Sans', 'Futura', system-ui, sans-serif; --num: 'Bebas Neue', Impact, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); }
+  body { min-height: 100dvh; padding: max(16px, env(safe-area-inset-top)) 16px 120px; }
+  a { color: var(--c); }
+  .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  header { display: flex; align-items: center; gap: 14px; }
+  header img { height: 46px; }
+  header h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); letter-spacing: .02em; }
+  header h1 span { color: var(--g); }
+  header .back { margin-left: auto; }
+  .eyebrow { letter-spacing: .26em; text-transform: uppercase; font-size: 11px; color: var(--ink2); font-weight: 700; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .how div { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; color: var(--ink2); }
+  .how b.n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--g); color: #06120a; display: grid; place-items: center; font-size: 14px; }
+  .how div > span b { color: var(--ink); }
+  .api { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(0,229,255,.4); color: var(--ink2); font-size: 13px; }
+  .api i { font-style: normal; color: var(--c); font-weight: 700; letter-spacing: .08em; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label.f { display: flex; flex-direction: column; gap: 6px; }
+  input.t { width: 100%; background: #060a16; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font: 600 15px var(--ui); letter-spacing: .04em; }
+  input.t:focus { outline: 2px solid var(--c); outline-offset: 1px; }
+  .btn { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); border-radius: 12px; padding: 10px 16px; font: 700 13px var(--ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; justify-content: center; }
+  .btn.primary { background: var(--g); color: #06120a; border-color: transparent; }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .tabs { display: flex; gap: 6px; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 4px; width: fit-content; }
+  .tabs button { border: 0; background: transparent; color: var(--ink2); font: 700 13px var(--ui); letter-spacing: .1em; text-transform: uppercase; padding: 9px 16px; border-radius: 10px; cursor: pointer; }
+  .tabs button.on { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .bar .sp { flex: 1; }
+  .seg { display: flex; gap: 4px; }
+  .seg button { border: 1px solid var(--line); background: transparent; color: var(--ink2); border-radius: 999px; padding: 6px 12px; font: 700 12px var(--ui); letter-spacing: .06em; cursor: pointer; }
+  .seg button.on { color: #06120a; background: var(--c); border-color: transparent; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .m { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+  .m.up { opacity: .55; }
+  .m input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--g); }
+  .m-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink3); letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+  .tag { padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--ink2); }
+  .tag.open { color: var(--y); } .tag.tour { color: var(--c); } .tag.live { color: #b26bff; }
+  .m-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 6px; }
+  .m-side { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .m-side.b { align-items: flex-end; text-align: right; }
+  .pl { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-weight: 700; font-size: 15px; }
+  .pl.w { color: var(--g); }
+  .pl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pid { flex: none; font: 700 11px var(--ui); letter-spacing: .06em; padding: 2px 7px; border-radius: 6px; cursor: pointer; border: 0; }
+  .pid.ok { background: rgba(57,255,20,.14); color: var(--g); }
+  .pid.no { background: rgba(255,107,90,.16); color: #ff9c8f; }
+  .sc { font: 400 26px/1 var(--num); letter-spacing: .04em; color: var(--ink); white-space: nowrap; text-align: center; }
+  .sc small { display: block; font: 700 10px var(--ui); letter-spacing: .16em; color: var(--ink3); margin-top: 2px; }
+  .st { font-size: 12px; font-weight: 700; letter-spacing: .06em; margin-top: 8px; }
+  .st.ok { color: var(--g); } .st.bad { color: #ff9c8f; } .st.up { color: var(--ink3); }
+  .m-acts { display: flex; flex-direction: column; gap: 6px; }
+  .m-acts .btn { padding: 7px 10px; font-size: 11px; }
+  .edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .empty { padding: 30px; text-align: center; color: var(--ink3); border: 1px dashed var(--line); border-radius: 16px; line-height: 1.5; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .p { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .p b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p small { display: block; color: var(--ink3); font-size: 11px; letter-spacing: .06em; margin-top: 2px; }
+  .p input.t { padding: 8px 10px; font-size: 14px; text-transform: uppercase; }
+  .p input.bad { border-color: var(--r); }
+  .foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: rgba(6,10,22,.94); backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+  .foot .in { max-width: 980px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .foot .sum { flex: 1; min-width: 200px; font-size: 13px; color: var(--ink2); line-height: 1.4; }
+  .foot .sum b { color: var(--ink); }
+  .toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: var(--g); color: #06120a; font-weight: 700; letter-spacing: .1em; padding: 10px 18px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 9; }
+  .toast.on { opacity: 1; }
+  .hidden { display: none !important; }
+  @media (max-width: 720px) { .how, .row2 { grid-template-columns: 1fr; } .m { grid-template-columns: auto minmax(0, 1fr); } .m-acts { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icons/dinkykong-logo.png" alt="DinkyKong">
+    <div><div class="eyebrow">This computer</div><h1>DUPR <span>results</span></h1></div>
+    <a class="btn ghost back" href="index.html">Main menu</a>
+  </header>
+
+  <section class="card">
+    <div class="how">
+      <div><b class="n">1</b><span>Every finished match on this computer lands here: <b>scoreboard, open play, LIVE courts and tournaments.</b></span></div>
+      <div><b class="n">2</b><span>Add each player’s <b>DUPR ID</b> once (from their DUPR profile). It’s saved by name for every match.</span></div>
+      <div><b class="n">3</b><span><b>Download the CSV</b>, then in DUPR: Clubs → My Clubs → your club → Matches → Add Matches → <b>Import Matches via CSV</b>.</span></div>
+    </div>
+    <div class="api"><i>COMING</i> Sending results straight to DUPR (no CSV) after DUPR approves DinkyKong as a partner app.</div>
+  </section>
+
+  <section class="card row2">
+    <label class="f"><span class="eyebrow">Event name in DUPR</span><input class="t" id="evIn" maxlength="60" placeholder="Leave blank: “DinkyKong Open Play 2026-12-02”"></label>
+    <label class="f"><span class="eyebrow">Location</span><input class="t" id="locIn" maxlength="60" placeholder="e.g. Tacloban City Courts"></label>
+  </section>
+
+  <div class="bar">
+    <div class="tabs" id="tabs"><button data-t="m" class="on">Matches</button><button data-t="p">Players · DUPR IDs</button></div>
+    <span class="sp"></span>
+    <div class="seg" id="flt"><button data-f="new" class="on">Not uploaded</button><button data-f="up">Uploaded</button><button data-f="all">All</button></div>
+  </div>
+
+  <div class="list" id="mList"></div>
+  <div class="hidden" id="pView">
+    <p class="eyebrow" style="margin:0 0 10px">A DUPR ID is on each player’s DUPR profile (copy it from the app or dupr.com).</p>
+    <div class="players" id="pList"></div>
+  </div>
+</div>
+
+<div class="foot"><div class="in">
+  <div class="sum" id="sum"></div>
+  <button class="btn" id="markBtn" disabled>Mark uploaded</button>
+  <button class="btn primary" id="csvBtn" disabled>⬇ Download DUPR CSV</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/dupr.js"></script>
+<script>
+(function () {
+  const D = PBDupr, $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let tab = 'm', flt = 'new', picked = new Set(), editing = null, lastCsv = [];
+  const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); };
+  const SRC = { board: 'Scoreboard', open: 'Open play', live: 'LIVE court', tour: 'Tournament' };
+  const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  function list() {
+    const all = D.log();
+    return all.filter((m) => flt === 'all' || (flt === 'up' ? m.uploaded : !m.uploaded));
+  }
+  function plHtml(n, won) {
+    if (!n) return '<span class="pl"><span style="color:var(--ink3)">—</span></span>';
+    const id = D.idOf(n);
+    return '<span class="pl' + (won ? ' w' : '') + '"><span>' + esc(n) + '</span><button class="pid ' + (D.validId(id) ? 'ok' : 'no') + '" data-id="' + esc(n) + '">' + (D.validId(id) ? esc(id) : '+ DUPR ID') + '</button></span>';
+  }
+  function renderMatches() {
+    const ms = list();
+    // default: every ready, not-uploaded match is picked
+    ms.forEach((m) => { if (!m.uploaded && D.check(m).ok && !picked.has('x:' + m.key)) picked.add(m.key); });
+    $('mList').innerHTML = ms.length ? ms.map((m) => {
+      const ck = D.check(m), need = m.type === 'S' ? 1 : 2, w = m.winner;
+      const side = (t) => '<div class="m-side' + (t ? ' b' : '') + '">' + Array.from({ length: need }, (_, i) => plHtml((m.players[t] || [])[i], w === t)).join('') + '</div>';
+      const g = m.games.map((x) => x[0] + '–' + x[1]).join(' · ');
+      const ed = editing === m.key ? '<div class="edit">' + [0, 1].map((t) => Array.from({ length: need }, (_, i) => '<input class="t" data-ed="' + t + ',' + i + '" maxlength="40" placeholder="Team ' + 'AB'[t] + ' · player ' + (i + 1) + '" value="' + esc((m.players[t] || [])[i] || '') + '">').join('')).join('') + '</div>' : '';
+      return '<div class="m' + (m.uploaded ? ' up' : '') + '">' +
+        '<input type="checkbox" data-ck="' + esc(m.key) + '"' + (ck.ok ? '' : ' disabled') + (picked.has(m.key) && ck.ok ? ' checked' : '') + ' aria-label="Include in CSV">' +
+        '<div><div class="m-top"><span class="tag ' + m.source + '">' + (SRC[m.source] || 'Match') + (m.court ? ' ' + m.court : '') + '</span><span>' + when(m.at) + '</span><span>' + (m.type === 'S' ? 'Singles' : 'Doubles') + ' · ' + (m.scoring === 'RALLY' ? 'Rally' : 'Side-out') + '</span>' + (m.event ? '<span>' + esc(m.event) + '</span>' : '') + '</div>' +
+        '<div class="m-vs">' + side(0) + '<div class="sc">' + esc(g) + '<small>' + esc(m.teams[0] || '') + ' vs ' + esc(m.teams[1] || '') + '</small></div>' + side(1) + '</div>' + ed +
+        '<div class="st ' + (m.uploaded ? 'up' : ck.ok ? 'ok' : 'bad') + '">' + (m.uploaded ? '✓ Uploaded ' + when(m.uploaded) : ck.ok ? '✓ Ready for DUPR' : '⚠ ' + esc(ck.msg)) + '</div></div>' +
+        '<div class="m-acts"><button class="btn" data-edit="' + esc(m.key) + '">' + (editing === m.key ? 'Save names' : 'Edit names') + '</button>' + (m.uploaded ? '<button class="btn" data-unup="' + esc(m.key) + '">Not uploaded</button>' : '') + '<button class="btn ghost" data-del="' + esc(m.key) + '">Delete</button></div></div>';
+    }).join('') : '<div class="empty">' + (flt === 'new' ? 'No new matches yet. Finish a match on the scoreboard, in open play or on a LIVE court and it shows up here.' : 'Nothing here.') + '</div>';
+    renderFoot();
+  }
+  function renderPlayers() {
+    const seen = new Map();
+    D.log().forEach((m) => m.players.forEach((t) => t.forEach((n) => { if (n) { const k = D.key(n); const x = seen.get(k) || { name: n, c: 0 }; x.c++; seen.set(k, x); } })));
+    Object.values(D.ids()).forEach((r) => { const k = D.key(r.name); if (!seen.has(k)) seen.set(k, { name: r.name, c: 0 }); });
+    const rows = [...seen.values()].sort((a, b) => (D.validId(D.idOf(a.name)) - D.validId(D.idOf(b.name))) || a.name.localeCompare(b.name));
+    $('pList').innerHTML = rows.length ? rows.map((r) => '<div class="p"><div><b>' + esc(r.name) + '</b><small>' + r.c + ' match' + (r.c === 1 ? '' : 'es') + '</small></div><input class="t" data-pid="' + esc(r.name) + '" value="' + esc(D.idOf(r.name)) + '" placeholder="DUPR ID" maxlength="12" autocapitalize="characters" spellcheck="false"></div>').join('')
+      : '<div class="empty">Players appear here after their first match.</div>';
+  }
+  function chosen() { return D.log().filter((m) => !m.uploaded && picked.has(m.key) && D.check(m).ok); }
+  function renderFoot() {
+    const all = D.log().filter((m) => !m.uploaded), ok = all.filter((m) => D.check(m).ok), ch = chosen();
+    const miss = all.length - ok.length;
+    $('sum').innerHTML = '<b>' + ch.length + '</b> match' + (ch.length === 1 ? '' : 'es') + ' picked for the CSV' + (miss ? ' · <span style="color:#ff9c8f">' + miss + ' need DUPR IDs or names</span>' : '');
+    $('csvBtn').disabled = !ch.length; $('markBtn').disabled = !lastCsv.length;
+  }
+  function render() { $('mList').classList.toggle('hidden', tab !== 'm'); $('flt').classList.toggle('hidden', tab !== 'm'); $('pView').classList.toggle('hidden', tab !== 'p'); if (tab === 'm') renderMatches(); else { renderPlayers(); renderFoot(); } }
+
+  $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; $('tabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); render(); };
+  $('flt').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; flt = b.dataset.f; $('flt').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); render(); };
+  $('mList').addEventListener('change', (e) => { const k = e.target.dataset.ck; if (k == null) return; if (e.target.checked) { picked.add(k); picked.delete('x:' + k); } else { picked.delete(k); picked.add('x:' + k); } renderFoot(); });
+  $('mList').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.id != null) {
+      const n = b.dataset.id, cur = D.idOf(n);
+      const v = prompt('DUPR ID for ' + n + ' (from their DUPR profile):', cur || '');
+      if (v == null) return;
+      if (v.trim() && !D.validId(v)) { toast('THAT DOES NOT LOOK LIKE A DUPR ID'); return; }
+      D.setId(n, v); toast(v.trim() ? 'DUPR ID SAVED · ' + n.toUpperCase() : 'DUPR ID REMOVED'); render(); return;
+    }
+    if (b.dataset.edit) {
+      const k = b.dataset.edit;
+      if (editing === k) {
+        const m = D.log().find((x) => x.key === k); const p = [[...(m.players[0] || [])], [...(m.players[1] || [])]];
+        document.querySelectorAll('[data-ed]').forEach((i) => { const [t, j] = i.dataset.ed.split(',').map(Number); p[t][j] = i.value.trim(); });
+        D.update(k, { players: p, edited: true }); editing = null; toast('NAMES SAVED');
+      } else editing = k;
+      render(); return;
+    }
+    if (b.dataset.unup) { D.update(b.dataset.unup, { uploaded: 0 }); render(); return; }
+    if (b.dataset.del) { if (confirm('Delete this match from the DUPR list?')) { D.remove(b.dataset.del); render(); } }
+  });
+  $('pList').addEventListener('change', (e) => {
+    const n = e.target.dataset.pid; if (n == null) return;
+    const v = e.target.value.trim();
+    if (v && !D.validId(v)) { e.target.classList.add('bad'); toast('THAT DOES NOT LOOK LIKE A DUPR ID'); return; }
+    e.target.classList.remove('bad'); D.setId(n, v); e.target.value = D.idOf(n); toast(v ? 'SAVED · ' + n.toUpperCase() : 'REMOVED'); renderFoot();
+  });
+  const c = D.cfg(); $('evIn').value = c.event || ''; $('locIn').value = c.location || '';
+  $('evIn').oninput = () => D.setCfg({ event: $('evIn').value.trim() });
+  $('locIn').oninput = () => D.setCfg({ location: $('locIn').value.trim() });
+  $('evIn').placeholder = 'Leave blank: “DinkyKong Open Play ' + D.ymd(Date.now()) + '” (by match type)';
+
+  $('csvBtn').onclick = () => {
+    const ms = chosen(); if (!ms.length) return;
+    const blob = new Blob([D.csv(ms)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dinkykong-dupr-' + D.ymd(Date.now()) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    lastCsv = ms.map((m) => m.key); renderFoot();
+    toast(ms.length + ' MATCH' + (ms.length === 1 ? '' : 'ES') + ' IN THE CSV');
+  };
+  $('markBtn').onclick = () => {
+    if (!lastCsv.length) return;
+    if (!confirm('Mark the ' + lastCsv.length + ' downloaded match' + (lastCsv.length === 1 ? '' : 'es') + ' as uploaded to DUPR? Do this after DUPR accepted the file.')) return;
+    D.markUploaded(lastCsv); lastCsv = []; render(); toast('MARKED AS UPLOADED');
+  };
+  addEventListener('storage', (e) => { if (e.key && e.key.indexOf('aopb.dupr') === 0) render(); });   // a match finished on another tab
+  render();
+})();
+</script>
+</body>
+</html>

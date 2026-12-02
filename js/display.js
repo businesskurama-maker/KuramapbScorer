@@ -23,6 +23,7 @@
   let everPaired = false;
 
   function save() { store.set('aopb.state', state); }
+  let duprOver = null;
 
   /* ---------- Rendering ---------- */
   function sideTeam(side) { return state.swapped ? 1 - side : side; } // side 0 = left
@@ -92,6 +93,11 @@
       end.classList.remove('hidden');
     } else end.classList.add('hidden');
 
+    // DUPR results log (this computer): every finished match, ready for the DUPR CSV
+    if (window.PBDupr) {
+      if (state.matchOver) { PBDupr.record(state, { source: state.queue && state.queue.on ? 'open' : 'board' }); duprOver = state.id; }
+      else if (duprOver === state.id) { PBDupr.unrecord(state.id); duprOver = null; }   // final was undone
+    }
     renderQueue();
     // open play: the end overlay tells who is next
     const q = state.queue;

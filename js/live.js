@@ -151,6 +151,10 @@
     el.querySelector('.lvc-code').textContent = c.code;
     const fin = el.querySelector('.lvc-final');
     fin.classList.toggle('hidden', !st.matchOver);
+    if (window.PBDupr) {   // DUPR results log
+      if (st.matchOver) { PBDupr.record(st, { source: c.tm ? 'tour' : 'live', court: c.i + 1, event: c.tm && tour ? tour.name : (s.label || '') }); c.duprOver = st.id; }
+      else if (c.duprOver === st.id) { PBDupr.unrecord(st.id); c.duprOver = null; }
+    }
     if (st.matchOver) {
       el.querySelector('.lvc-winner').textContent = s.names[st.winner]; el.querySelector('.lvc-winner').style.color = s.colors[st.winner];
       el.querySelector('.lvc-games').textContent = st.gameLog.map((g) => g.a + '–' + g.b).join('  ·  ') + (tm ? '   ·   NEXT MATCH LOADS SOON' : '');
