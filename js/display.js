@@ -716,7 +716,7 @@
       t = setInterval(() => { left--; $('chooserCount').textContent = 'Starting as Scoreboard in ' + left + ' s'; if (left <= 0) pickDisplay(); }, 1000);
     };
     $('pairMenu').onclick = () => {
-      if (link && link.remotes > 0 && !window.confirm('Go back to the main menu? The connected remote stays linked if you choose Scoreboard again.')) return;
+      if (link && link.remotes > 0 && !window.confirm('Go back to Home? The connected remote stays linked if you choose Scoreboard again.')) return;
       open(false);
     };
     $('menuChip').onclick = () => $('pairMenu').click();

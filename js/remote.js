@@ -941,7 +941,7 @@
     location.href = './?menu=1';
   }
   $('joinMenu').onclick = toMenu;
-  $('toMenu').onclick = () => { if (st && !confirm('Go to the main menu? This phone will stop controlling the scoreboard.')) return; toMenu(); };
+  $('toMenu').onclick = () => { if (st && !confirm('Go to Home? This phone will stop controlling the scoreboard.')) return; toMenu(); };
   $('unpair').onclick = () => {
     if (!confirm('Exit this scoreboard? It will restart and show a new QR code for the next players.')) return;
     leaveScreen(true, 'You left the scoreboard. It is restarting for the next players.');
