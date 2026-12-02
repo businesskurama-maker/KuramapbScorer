@@ -241,12 +241,10 @@
     const m = member;
     b.innerHTML = '<div class="hm-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Featured photo">' : '<span>Add a featured photo</span>') + '</div>' +
       '<div class="hm-in">' + avatar(m, 'hm-av') + '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</span>' +
-      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + '<div class="hm-row"><button type="button" class="hm-btn ghost" id="hmEdit">Edit profile</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
-      '<div class="hm-card hm-dupr"><div class="hm-dh"><b>OFFICIAL DUPR RATING</b><small>VIA DUPR</small></div>' +
-      '<div class="hm-dr"><div><small>DOUBLES</small>' + (m.dupr_doubles ? '<span class="g">' + Number(m.dupr_doubles).toFixed(3) + '</span>' : '<span class="na">NOT CONNECTED</span>') + '</div><div><small>SINGLES</small>' + (m.dupr_singles ? '<span class="c">' + Number(m.dupr_singles).toFixed(3) + '</span>' : '<span class="na">NOT CONNECTED</span>') + '</div></div>' +
-      (m.dupr_id ? '<small class="hm-note">DUPR ID ' + esc(m.dupr_id) + ' · updated ' + (m.dupr_synced_at ? ago(m.dupr_synced_at) : '') + '</small>'
-        : '<button type="button" class="hm-btn soon" disabled>Connect DUPR · coming soon</button><small class="hm-note">Your rating comes straight from DUPR once DinkyKong is an approved DUPR partner. It can’t be typed in.</small>') + '</div>' +
-      '<div class="hm-card hm-stats"><div><b>' + (stats ? stats.posts : '–') + '</b><small>POSTS</small></div><div><b>' + (stats ? stats.results : '–') + '</b><small>RESULTS SHARED</small></div></div>';
+      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + (stats ? '<span class="hm-mini">' + stats.posts + ' post' + (stats.posts === 1 ? '' : 's') + ' · ' + stats.results + ' result' + (stats.results === 1 ? '' : 's') + ' shared</span>' : '') + '<div class="hm-row"><button type="button" class="hm-btn ghost" id="hmEdit">Edit profile</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
+      '<div class="hm-card hm-dupr" title="Your official DUPR rating will come straight from DUPR once DinkyKong is an approved DUPR partner. It can\u2019t be typed in."><b>DUPR</b>' +
+      '<span>Doubles <i class="g">' + (m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : '—') + '</i></span><span>Singles <i class="c">' + (m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : '—') + '</i></span>' +
+      (m.dupr_id ? '' : '<em>Soon</em>') + '</div>';
     $('hmEdit').onclick = () => { editing = true; renderMe(); };
     $('hmOut').onclick = async () => { if (confirm('Sign out of DinkyKong on this device?')) await PBAuth.signOut(); };
   }

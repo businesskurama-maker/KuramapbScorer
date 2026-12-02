@@ -216,3 +216,24 @@ img.hf-av[src*="dinkykong-logo"] { border-radius: 0; object-fit: contain; backgr
 #pfHandle { text-transform: lowercase; }
 .hm-f small { white-space: normal; }
 .hm-handle, .hf-handle { text-transform: none; }
+/* v174: compact, no visible scrolling; DUPR export lives in LIVE / Open Play until DUPR approves the API */
+.home-meta .dupr-link, #lobbyStats, #chooserCount { display: none !important; }
+.home-meta { margin-top: 0; }
+.home-feed, .home-me, .home-play { scrollbar-width: none; }
+.home-feed::-webkit-scrollbar, .home-me::-webkit-scrollbar, .home-play::-webkit-scrollbar { display: none; }
+.home-me { gap: 10px; }
+.hm-cover { height: 104px; }
+.hm-av { width: 68px; height: 68px; margin-top: -34px; font-size: 22px; }
+.hm-in { padding: 0 16px 14px; gap: 4px; }
+.hm-bio { margin: 2px 0 0; }
+.hm-mini { font-size: 12px; color: var(--ink-2, #aab3cc); font-weight: 600; }
+.hm-row { margin-top: 6px; }
+.hm-dupr { padding: 12px 16px; display: flex; flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hm-dupr b { font: 700 12px var(--font-ui); letter-spacing: .18em; color: #f3f5fb; }
+.hm-dupr span { font: 700 12px var(--font-ui); color: var(--ink-2, #aab3cc); letter-spacing: .06em; display: inline-flex; align-items: baseline; gap: 6px; }
+.hm-dupr span i { font: 400 22px/1 var(--font-score); font-style: normal; color: var(--ink-3, #6c7695); }
+.hm-dupr span i.g { color: var(--ball); } .hm-dupr span i.c { color: #00E5FF; }
+.hm-dupr em { margin-left: auto; font: 700 10px var(--font-ui); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--ball); border: 1px solid rgba(57,255,20,.4); border-radius: 999px; padding: 4px 8px; }
+.hm-dupr span i:not(.g):not(.c) { color: var(--ink-3); }
+.op-btns a.op-btn { display: inline-flex; align-items: center; text-decoration: none; }
+.hm-dupr { flex-wrap: nowrap; gap: 10px; } .hm-dupr span { white-space: nowrap; }
