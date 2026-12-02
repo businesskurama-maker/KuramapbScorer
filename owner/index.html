@@ -348,26 +348,140 @@
   .bb-gen .big-btn { min-height: 0; height: 44px; padding: 0 8px; }
   .bb-gen-m .big-btn { border-color: rgba(255,153,51,.55); color: #ffb366; }
   @media (max-width: 720px) { .o-tabs button span { font-size: 8px; letter-spacing: .04em; } }
+
+  /* ===== v3 professional look (all tabs) ===== */
+  body { background: radial-gradient(1000px 500px at 50% -20%, rgba(57,255,20,.06), transparent 60%), #060a16; }
+  .admin { max-width: 1120px; font-family: 'Josefin Sans', system-ui, sans-serif; }
+  /* header */
+  .o-head { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; }
+  .admin h1.owner-title { font-size: 25px; letter-spacing: .05em; }
+  .owner-title img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 0 0 1px var(--line); }
+  .o-name small { font-size: 9.5px; letter-spacing: .26em; margin-top: 3px; }
+  .hdr-actions { gap: 8px; }
+  .icon-btn { height: 40px; min-width: 40px; border-radius: 12px; background: rgba(255,255,255,.03); }
+  .icon-btn.install-owner { padding: 0 14px; gap: 8px; letter-spacing: .04em; text-transform: none; font-size: 13px; background: rgba(57,255,20,.08); }
+  #hdrInstall { white-space: nowrap; width: auto; flex: none; } #hdrInstall svg { display: block; width: 17px; height: 17px; flex: none; }
+  .admin:has(#installBar:not(.hidden)) #hdrInstall { display: none; }   /* one install prompt at a time */
+  .o-who { height: 40px; max-width: 300px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 5px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); text-transform: none; }
+  .o-av { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(57,255,20,.12); color: var(--ball); }
+  .o-av svg { width: 17px; height: 17px; }
+  .o-who-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .o-who-t small { font-size: 9.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .o-who .dot { flex: none; }
+  /* status row: install + alerts side by side */
+  .o-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; flex: none; }
+  .o-status:not(:has(> :not(.hidden))) { display: none; }
+  .install-bar, .alert-card { margin: 0; min-height: 58px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line) !important; background: var(--navy-800) !important; display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: center; }
+  .alert-card { grid-template-columns: auto 1fr auto; }
+  .install-bar img, .alert-ic { width: 36px; height: 36px; border-radius: 10px; }
+  .alert-ic { background: rgba(255,181,71,.12) !important; } .alert-card.on .alert-ic { background: rgba(57,255,20,.12) !important; }
+  .install-bar b, .alert-txt b { font-size: 14px; letter-spacing: .01em; }
+  .install-bar span, .alert-txt span { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block !important; }
+  .alert-card.on .alert-txt span { display: none !important; }
+  .install-bar > div, .alert-txt { min-width: 0; }
+  .install-bar .big-btn, .alert-card .big-btn { height: 36px; min-height: 0; padding: 0 14px; font-size: 11.5px; letter-spacing: .08em; border-radius: 10px; }
+  .alert-card.on .big-btn { background: transparent; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  .install-bar .close-x { width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-3); font-size: 18px; cursor: pointer; }
+  .install-bar .close-x:hover { background: rgba(255,255,255,.06); color: var(--ink); }
+  /* tabs: clean segmented bar */
+  .o-tabs { padding: 5px; gap: 4px; border-radius: 14px; background: var(--navy-800); }
+  .o-tabs button { height: 40px; font-size: 12px; letter-spacing: .08em; border-radius: 10px; color: var(--ink-2); }
+  .o-tabs button svg { width: 17px; height: 17px; opacity: .85; }
+  .o-tabs button:hover { color: var(--ink); background: rgba(255,255,255,.04); }
+  .o-tabs button.on { background: rgba(57,255,20,.12); color: var(--ball); box-shadow: inset 0 0 0 1px rgba(57,255,20,.35); }
+  .o-tabs button.on svg { opacity: 1; }
+  /* tab frames */
+  .card.o-view { padding: 0 20px 18px; border-radius: 18px; background: var(--navy-800); }
+  .o-view .v-head { margin: 0 -20px 16px; padding: 18px 20px 14px; align-items: center; background: var(--navy-800); }
+  .v-t { min-width: 0; }
+  .v-head h2 { font-family: 'Josefin Sans', system-ui, sans-serif !important; font-size: 20px !important; font-weight: 700 !important; letter-spacing: .01em !important; text-transform: none; line-height: 1.2; }
+  .v-t p { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); line-height: 1.4; }
+  .v-head .live-tag { flex: none; font-size: 10px; padding: 4px 8px 3px; border-radius: 6px; letter-spacing: .14em; }
+  .pill { min-width: 30px; text-align: center; font-size: 13px; padding: 5px 11px 4px; }
+  .mini-btn { display: inline-flex; align-items: center; gap: 6px; }
+  .mini-btn svg { width: 14px; height: 14px; }
+  .hours-note { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.025); border: 1px solid var(--line); font-size: 12.5px; }
+  details.how { border-radius: 10px; background: transparent; border-style: dashed; }
+  details.how > summary { font-size: 12.5px; letter-spacing: .02em; }
+  .add-time { border-style: solid !important; background: rgba(255,255,255,.02) !important; }
+  .o-search { height: 44px; border-radius: 12px; padding-left: 40px !important; background: #0b1124 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236f7894' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 13px 50% !important; }
+  .text-in { border-radius: 12px; letter-spacing: .01em; font-size: 15px; }
+  /* tables */
+  .table-wrap { border: 1px solid var(--line); border-radius: 14px; overflow: auto; background: rgba(0,0,0,.12); }
+  table { font-size: 13.5px; }
+  thead th { position: sticky; top: 0; z-index: 1; background: #0e1530; padding: 11px 14px; font-size: 10.5px; letter-spacing: .14em; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 14px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(255,255,255,.025); }
+  tbody td[colspan] { padding: 26px 14px; text-align: center; color: var(--ink-3); }
+  th:last-child, td:last-child { text-align: right; }
+  td:last-child > .quick, td:last-child > .act { justify-content: flex-end; }
+  .u img { width: 34px; height: 34px; }
+  .u b, .u strong { font-size: 14px; }
+  .tst { font-size: 11.5px; letter-spacing: .04em; padding: 3px 9px 2px; border-radius: 99px; background: rgba(255,255,255,.05); display: inline-block; }
+  .tst.unused { background: rgba(255,181,71,.12); } .tst.active { background: rgba(57,255,20,.12); } .tst.off { background: rgba(255,59,92,.1); }
+  .tst.done { background: transparent; padding-left: 0; }
+  .quick button { height: 30px; padding: 0 12px; border-radius: 9px; font-size: 12px; background: rgba(255,255,255,.03); }
+  .pager { padding-top: 4px; }
+  /* code generators */
+  .o-gen { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+  .o-gen-h b { display: block; font-size: 14px; } .o-gen-h span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
+  .o-gen .trial-gen { margin: 0; }
+  .bb-gen, .bb-gen-m { grid-template-columns: repeat(6, 1fr); margin: 0; gap: 8px; }
+  .bb-gen .big-btn { height: auto; min-height: 0; padding: 12px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; border-radius: 12px; background: #0b1124; color: var(--ink); border: 1px solid var(--line); box-shadow: none; text-transform: none; letter-spacing: .02em; transition: border-color .15s, background .15s; }
+  .bb-gen .big-btn b { font-size: 15px; font-weight: 700; }
+  .bb-gen .big-btn small { font-size: 11px; color: var(--ink-3); font-weight: 600; letter-spacing: .02em; }
+  .bb-gen .big-btn:hover { border-color: rgba(57,255,20,.6); background: rgba(57,255,20,.06); }
+  .bb-gen .big-btn:hover b { color: var(--ball); }
+  .bb-clean { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255,59,92,.35); font-size: 12.5px; color: var(--ink-2); }
+  .bb-clean.hidden { display: none; }
+  .trial-new { border-radius: 14px; }
+  @media (max-width: 900px) { .bb-gen { grid-template-columns: repeat(3, 1fr); } }
+  .owner-title { flex: 1 1 auto; min-width: 0; } .o-name { min-width: 0; overflow: hidden; white-space: nowrap; }
+  td[colspan]::before { display: none !important; }
+  @media (max-width: 720px) {
+    .admin h1.owner-title { font-size: 19px; gap: 8px; } .owner-title img { width: 32px; height: 32px; } .o-name small { font-size: 8px; letter-spacing: .2em; }
+    #hdrInstall { padding: 0 !important; width: 40px; } #hdrInstall span { display: none; }
+    .o-who { padding: 0 5px; gap: 0; } .o-who-t, .o-who .dot { display: none; }
+    .hours-note { font-size: 12px; padding: 8px 10px; line-height: 1.4; }
+    details.how > summary .sum-sub { display: none; }
+    .o-who-t small { display: none; }
+    .o-who { padding-right: 10px; }
+    .o-status { grid-template-columns: 1fr; gap: 8px; }
+    .install-bar, .alert-card { min-height: 0; padding: 8px 10px; }
+    .install-bar span, .alert-txt span { display: none !important; }
+    .o-tabs { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); box-shadow: none; }
+    .o-tabs button { height: 54px; }
+    .o-tabs button.on { box-shadow: none; }
+    .card.o-view { padding: 0 12px 12px; }
+    .o-view .v-head { margin: 0 -12px 12px; padding: 14px 12px 12px; }
+    .v-head h2 { font-size: 18px !important; }
+    .v-t p { font-size: 12px; }
+    .table-wrap { border: 0; background: transparent; border-radius: 0; overflow: visible; }
+    thead th { position: static; }
+    tbody td[colspan] { padding: 18px 4px; }
+    th:last-child, td:last-child { text-align: left; }
+    tbody tr:hover td { background: transparent; }
+    td { padding: 0 !important; }
+    tr { background: #0b1124 !important; }
+    .bb-gen { grid-template-columns: repeat(3, 1fr); }
+    .bb-gen .big-btn small { display: none; }
+    .o-gen { padding: 12px; }
+  }
 </style>
 </head>
 <body>
 <main class="admin">
   <header class="o-head">
-    <h1 class="owner-title"><img src="icons/admin-192.png" alt=""><span class="o-name">DinkyKong<small>Owner</small></span><span class="bell-badge hidden" id="bellBadge">0</span></h1>
+    <h1 class="owner-title"><img src="icons/admin-192.png" alt=""><span class="o-name">DinkyKong<small>Owner console</small></span><span class="bell-badge hidden" id="bellBadge">0</span></h1>
     <div class="hdr-actions">
-      <button class="icon-btn install-owner hidden" id="hdrInstall" title="Install Owner app" aria-label="Install Owner app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install</span></button>
-      <div class="r-status o-who" id="who" style="cursor:default" title=""><span class="dot"></span><span id="whoTxt">Loading…</span></div>
+      <button class="icon-btn install-owner hidden" id="hdrInstall" title="Install Owner app" aria-label="Install Owner app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install app</span></button>
+      <div class="r-status o-who" id="who" style="cursor:default" title=""><span class="o-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.4-6 8-6s6.8 2 8 6"/></svg></span><span class="o-who-t"><small>Signed in as admin</small><span id="whoTxt">Loading…</span></span><span class="dot"></span></div>
       <button class="icon-btn" id="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg></button>
     </div>
   </header>
   <div class="live-toast hidden" id="liveToast"></div>
 
-  <div class="install-bar hidden" id="installBar">
-    <img src="icons/admin-192.png" alt="">
-    <div><b>Install the Owner app</b><span id="installHint">Get donation alerts at a glance and open the owner page in one tap.</span></div>
-    <button class="big-btn" id="installBtn">Install</button>
-    <button class="close-x" id="installX" aria-label="Dismiss">×</button>
-  </div>
 
   <section class="center hidden" id="bootErr">
     <h1 style="font-family:var(--font-score);font-weight:400;font-size:34px;margin:0">Couldn’t connect</h1>
@@ -396,10 +510,18 @@
   </section>
 
   <div id="panel" class="o-panel hidden">
-    <div class="alert-card" id="alertCard">
+    <div class="o-status">
+  <div class="install-bar hidden" id="installBar">
+      <img src="icons/admin-192.png" alt="">
+      <div><b>Install the Owner app</b><span id="installHint">Get donation alerts at a glance and open the owner page in one tap.</span></div>
+      <button class="big-btn" id="installBtn">Install</button>
+      <button class="close-x" id="installX" aria-label="Dismiss">×</button>
+    </div>
+      <div class="alert-card" id="alertCard">
       <div class="alert-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
       <div class="alert-txt"><b id="alertTitle">Donation alerts are off on this device</b><span id="alertBody">Turn them on to get a notification and a badge on the app icon the moment a player donates — even when this app is closed.</span></div>
       <button class="big-btn" id="alertBtn">Turn on alerts</button>
+    </div>
     </div>
 
     <nav class="o-tabs" role="tablist">
@@ -412,7 +534,7 @@
     </nav>
 
     <section class="card o-view" data-view="don">
-      <div class="v-head"><h2>Donations to confirm</h2><span class="pill" id="pendCount">0</span></div>
+      <div class="v-head"><div class="v-t"><h2>Donations to confirm</h2><p>Match the amount and the last 6 digits of the reference in your bank app, then approve.</p></div><span class="pill" id="pendCount">0</span></div>
       <div class="hours-note" id="hoursNote"><span class="dot"></span><span>Players are told donations are confirmed <b>8:00 AM – 10:00 PM</b> (PH time) daily.</span></div>
       <details class="how"><summary>How to confirm</summary><p class="note">Within confirmation hours players are told approval takes 5 minutes to 2 hours. Open your InstaPay / bank / e-wallet history and match the <b>amount</b> and the <b>last 6 digits</b> of the reference before approving.</p></details>
       <div class="table-wrap"><table>
@@ -426,7 +548,7 @@
     </section>
 
     <section class="card o-view hidden" data-view="users">
-      <div class="v-head"><h2>Users</h2><button class="mini-btn" id="reload">Refresh</button></div>
+      <div class="v-head"><div class="v-t"><h2>Users</h2><p>Time bank, passes and linked phones for every signed-in player.</p></div><button class="mini-btn" id="reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</button></div>
       <input class="text-in o-search" id="search" placeholder="Search name or email">
       <details class="how add-time"><summary>＋ Add time manually</summary>
         <div class="topup">
@@ -446,7 +568,7 @@
     </section>
 
     <section class="card o-view hidden" data-view="act">
-      <div class="v-head"><h2>Recent activity</h2></div>
+      <div class="v-head"><div class="v-t"><h2>Recent activity</h2><p>Every change to a time bank — donations, quick adds and manual top-ups.</p></div></div>
       <div class="table-wrap"><table>
         <thead><tr><th>When</th><th>User</th><th>Change</th><th>Reason</th></tr></thead>
         <tbody id="ledger"></tbody>
@@ -455,9 +577,9 @@
     </section>
 
     <section class="card o-view hidden" data-view="trial">
-      <div class="v-head"><h2>LIVE trial codes</h2><span class="live-tag">LIVE</span></div>
+      <div class="v-head"><div class="v-t"><h2>LIVE trial codes</h2><p>One-time codes that unlock LIVE (multi-court + OBS) for 1 hour.</p></div><span class="live-tag">LIVE</span></div>
       <details class="how"><summary>How trial codes work</summary><p class="note">Give an organizer a code to try LIVE (multi-court + OBS) for free. They type it on the LIVE screen — no sign-in or payment. Each code works <b>once</b>, unlocks LIVE for <b>1 hour</b> from the moment it’s entered, and must be used within 7 days.</p></details>
-      <div class="trial-gen"><input class="text-in" id="trialNote" maxlength="40" placeholder="Who is it for? (optional)" style="text-transform:none"><button class="big-btn" id="trialGo">Generate 1-hour code</button></div>
+      <div class="o-gen"><div class="o-gen-h"><b>Create a code</b><span>Works once, within 7 days, for 1 hour from the moment it’s entered.</span></div><div class="trial-gen"><input class="text-in" id="trialNote" maxlength="40" placeholder="Who is it for? (optional)" style="text-transform:none"><button class="big-btn" id="trialGo">Generate 1-hour code</button></div></div>
       <div class="trial-new hidden" id="trialNew">
         <div><span class="eyebrow">New code · 1 hour of LIVE</span><b id="trialCode"></b><small id="trialFor"></small></div>
         <div class="trial-btns"><button class="btn primary" id="trialCopy">Copy code</button><button class="btn" id="trialShare">Copy message</button></div>
@@ -469,11 +591,11 @@
     </section>
 
     <section class="card o-view hidden" data-view="bb">
-      <div class="v-head"><h2>Basketball pass codes</h2><span class="live-tag" style="background:#ff7a00">🏀</span></div>
+      <div class="v-head"><div class="v-t"><h2>Basketball pass codes</h2><p>One-time codes that extend a player’s Basketball LIVE OBS pass.</p></div><span class="live-tag" style="background:#ff7a00">BASKETBALL</span></div>
       <details class="how"><summary>How pass codes work</summary><p class="note">New users get a <b>1-day free</b> Basketball LIVE OBS pass. After that, give a code to extend someone’s pass. They tap <b>Enter pass code</b> on the Basketball page while signed in. Each code works <b>once</b> and must be used within 30 days.</p></details>
-      <input class="text-in" id="bbNote" maxlength="40" placeholder="Who is it for? (optional)" style="text-transform:none;margin-bottom:8px">
-      <div class="bb-gen"><button class="big-btn" data-days="1">1 day</button><button class="big-btn" data-days="3">3 days</button><button class="big-btn" data-days="7">1 week</button></div>
-      <div class="bb-gen bb-gen-m"><button class="big-btn" data-days="30">1 month</button><button class="big-btn" data-days="90">3 months</button><button class="big-btn" data-days="150">5 months</button></div>
+      <div class="o-gen"><div class="o-gen-h"><b>Create a code</b><span>Pick how long the pass lasts — the code appears below, ready to copy.</span></div>
+      <input class="text-in" id="bbNote" maxlength="40" placeholder="Who is it for? (optional)" style="text-transform:none">
+      <div class="bb-gen"><button class="big-btn" data-days="1"><b>1 day</b><small>Short session</small></button><button class="big-btn" data-days="3"><b>3 days</b><small>Weekend event</small></button><button class="big-btn" data-days="7"><b>1 week</b><small>Tournament week</small></button><button class="big-btn" data-days="30"><b>1 month</b><small>30 days</small></button><button class="big-btn" data-days="90"><b>3 months</b><small>90 days</small></button><button class="big-btn" data-days="150"><b>5 months</b><small>150 days</small></button></div></div>
       <div class="trial-new hidden" id="bbNew">
         <div><span class="eyebrow" id="bbNewLbl">New code</span><b id="bbCode"></b><small id="bbFor"></small></div>
         <div class="trial-btns"><button class="btn primary" id="bbCopy">Copy code</button><button class="btn" id="bbShare">Copy message</button></div>
