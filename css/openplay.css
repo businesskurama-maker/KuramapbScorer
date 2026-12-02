@@ -123,3 +123,4 @@ body.tv .op-courts[data-n="1"], body.tv .op-courts[data-n="2"] { grid-template-c
 #sName { text-transform: none; }
 .op-court { min-height: 220px; }
 .op-courts[data-n="1"] .op-team span, .op-courts[data-n="2"] .op-team span { font-size: clamp(24px, 2.4vw, 40px); }
+a.op-chip { text-decoration: none; }
