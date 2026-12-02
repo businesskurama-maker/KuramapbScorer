@@ -499,7 +499,7 @@
     const gated = !!gateState;
     $('rallyBtns').classList.toggle('hidden', over || gated);
     $('nextBtn').classList.toggle('hidden', !over || gated);
-    $('endBtns').classList.toggle('hidden', !st.matchOver || gated); try { rkCheck(st); } catch (e) {} $('endShare').classList.toggle('hidden', offlineLink || !AUTH);
+    $('endBtns').classList.toggle('hidden', !st.matchOver || gated); try { rkCheck(st); paintRkBar(); } catch (e) {} $('endShare').classList.toggle('hidden', offlineLink || !AUTH);
     renderQueueUI();
     if (st.matchOver) maybeSaveMatch();
     $('nextBtn').classList.toggle('match-over', !!st.matchOver);
@@ -1319,14 +1319,20 @@
   function rkWatch() { clearInterval(rkPoll); if (!rkm) return; rkRefresh(); rkPoll = setInterval(() => { if (document.hidden) return; rkRefresh(); }, 3000); }
   function paintRkBar() {
     const bar = $('rkBar'); if (!bar) return;
-    bar.classList.toggle('hidden', !rkm);
-    if (!rkm) return;
+    if (!rkm) {   // not ranked: a clear way in
+      const can = AUTH && !!window.PBRank && mode === 'solo' && !!st;
+      bar.classList.toggle('hidden', !can); bar.classList.add('off');
+      if (can && bar.dataset.v !== 'start') { bar.innerHTML = '<button type="button" class="rk-start" data-rk="start"><b>★ Ranked game</b><span>New match · players scan their spot on the scoreboard · counts for DinkyKong ranking</span></button>'; bar.dataset.v = 'start'; }
+      return;
+    }
+    bar.classList.remove('hidden', 'off'); bar.dataset.v = '';
     const joined = rkSlots().filter((n) => rkm.slots[n]).length;
     bar.innerHTML = '<div class="rk-bar-top"><b>★ RANKED GAME</b><span>' + joined + '/' + rkSlots().length + ' joined · code ' + esc(rkm.code) + '</span><button type="button" class="mini-btn" data-rk="off">Turn off</button></div>'
       + '<div class="rk-bar-slots">' + rkSlots().map((n) => { const p = rkm.slots[n]; return '<span class="' + (p ? 'on' : '') + '"><i>P' + n + '</i>' + (p ? esc(p.name) + ' <button type="button" data-rk="clear" data-n="' + n + '" aria-label="Free spot P' + n + '">✕</button>' : 'scan the QR') + '</span>'; }).join('') + '</div>';
   }
   document.addEventListener('click', async (e) => {
-    const b = e.target.closest('#rkBar [data-rk]'); if (!b || !rkm) return;
+    const b = e.target.closest('#rkBar [data-rk]'); if (!b || (!rkm && b.dataset.rk !== 'start')) return;
+    if (b.dataset.rk === 'start') { if (st && !st.matchOver && (st.score[0] + st.score[1] + st.games[0] + st.games[1]) > 0 && !confirm('Start a new ranked match? The current score resets.')) return; openTeamWiz('new'); rkWant = true; rkPaintToggle(); return; }
     if (b.dataset.rk === 'off') { if (confirm('Turn off ranked recording for this match?')) rkStop(); return; }
     if (b.dataset.rk === 'clear') { const n = +b.dataset.n, p = rkm.slots[n]; if (!p || !confirm('Free spot P' + n + ' (' + p.name + ')?')) return; try { await PBRank.unslot(rkm.id, null, n); } catch (x) {} rkRefresh(); }
   });

@@ -84,3 +84,7 @@ label.tw-rank small { color: #aab3cc; font-size: 12.5px; line-height: 1.4; }
 .rk-consent .rk-c-spot b { font: 400 30px/1 var(--font-score); color: #ffd400; }
 .rk-consent ul { margin: 0; padding-left: 18px; color: #aab3cc; font-size: 13px; line-height: 1.55; }
 .rk-consent .hm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rk-bar.off { padding: 0; border: 0; background: none; }
+.rk-start { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 16px; border: 1px dashed rgba(255,212,0,.6); background: rgba(255,212,0,.06); color: #f3f5fb; cursor: pointer; text-align: left; font-family: var(--font-ui); }
+.rk-start b { color: #ffd400; font-size: 15px; letter-spacing: .06em; }
+.rk-start span { color: #aab3cc; font-size: 12px; line-height: 1.35; }
