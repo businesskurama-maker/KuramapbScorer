@@ -33,12 +33,15 @@
     <div class="op-card">
       <h1 class="op-h">New session</h1>
       <label class="op-f"><span>Session name</span><input id="sName" maxlength="40" placeholder="e.g. Saturday Open Play · YEPJO"></label>
+      <div class="op-f"><span>Type</span><div class="op-seg op-type" id="sType"><button type="button" data-v="queue"><b>Open play</b><small>Paddle queue · rotation</small></button><button type="button" data-v="tour"><b>Tournament</b><small>Bracket or round robin</small></button></div></div>
+      <div class="op-f hidden" id="sFmtRow"><span>Tournament format</span><div class="op-seg" id="sFmt"><button type="button" data-v="se">Single elimination</button><button type="button" data-v="de">Double elimination</button><button type="button" data-v="rr">Round robin</button></div></div>
+      <div class="op-f hidden" id="sPairRow"><span>Doubles teams</span><div class="op-seg" id="sPair"><button type="button" data-v="balanced" title="Strongest with weakest by DinkyKong rating">Balanced</button><button type="button" data-v="random">Random</button><button type="button" data-v="order">Check-in order</button></div></div>
       <div class="op-f"><span>Courts</span><div class="op-seg" id="sCourts"></div></div>
-      <div class="op-f"><span>Format</span><div class="op-seg" id="sMode"><button type="button" data-v="doubles">Doubles</button><button type="button" data-v="singles">Singles</button></div></div>
+      <div class="op-f"><span>Doubles or singles</span><div class="op-seg" id="sMode"><button type="button" data-v="doubles">Doubles</button><button type="button" data-v="singles">Singles</button></div></div>
       <div class="op-f" id="sMixRow"><span>Partners</span><div class="op-seg" id="sMix"><button type="button" data-v="auto" title="Mix partners from 9 players">Auto</button><button type="button" data-v="mix">Mix every game</button><button type="button" data-v="pairs">Keep winning pairs</button></div></div>
-      <div class="op-f"><span>Session length</span><div class="op-seg" id="sMin"><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1.5 h</button><button type="button" data-v="120">2 h</button><button type="button" data-v="180">3 h</button><button type="button" data-v="0">No limit</button></div></div>
+      <div class="op-f" id="sMinRow"><span>Session length</span><div class="op-seg" id="sMin"><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1.5 h</button><button type="button" data-v="120">2 h</button><button type="button" data-v="180">3 h</button><button type="button" data-v="0">No limit</button></div></div>
       <div class="op-f"><span>Games</span><div class="op-seg" id="sTo"><button type="button" data-v="11">To 11</button><button type="button" data-v="15">To 15</button><button type="button" data-v="21">To 21</button></div></div>
-      <p class="op-note">Winners play winners, losers play losers. Everyone plays once before anyone plays twice, and new arrivals go first.</p>
+      <p class="op-note" id="sNote">Winners play winners, losers play losers. Everyone plays once before anyone plays twice, and new arrivals go first.</p>
     </div>
     <div class="op-card op-checkin">
       <div class="op-row"><h2 class="op-h">Check-in <small id="ciCount">0 players</small></h2><button class="op-link" type="button" id="ciClear">Clear list</button></div>
@@ -59,19 +62,20 @@
     <div class="op-courts" id="opCourts"></div>
     <aside class="op-side">
       <div class="op-card">
-        <div class="op-row"><h2 class="op-h">Up next</h2></div>
+        <div class="op-row"><h2 class="op-h" id="hNext">Up next</h2></div>
         <div id="opNext" class="op-next"></div>
       </div>
       <div class="op-card">
-        <div class="op-row"><h2 class="op-h">Waiting <small id="lnCount"></small></h2></div>
+        <div class="op-row"><h2 class="op-h"><span id="hWait">Waiting</span> <small id="lnCount"></small></h2></div>
         <div class="op-qr mini" id="qrBox2"><div class="op-qr-img" id="qrImg2"></div><div class="op-qr-t"><b>Late members scan to join</b><span class="op-qr-code">Code <code id="qrCode2">······</code></span><small id="qrHost2"></small></div></div>
         <form class="op-add" id="lateForm" autocomplete="off"><input id="lateName" maxlength="200" placeholder="Add a late player"><button type="submit" class="op-btn">Add</button></form>
         <ol class="op-plist" id="opLine"></ol>
         <div id="opRestWrap" class="hidden"><h3 class="op-sub">Sitting out</h3><ol class="op-plist rest" id="opRest"></ol></div>
       </div>
       <div class="op-card">
-        <div class="op-row"><h2 class="op-h">Standings</h2></div>
+        <div class="op-row"><h2 class="op-h" id="hStand">Standings</h2></div>
         <table class="op-table" id="opStand"></table>
+        <div class="op-bracket hidden" id="opBracket"></div>
       </div>
     </aside>
   </section>
@@ -80,6 +84,7 @@
   <section class="op-done" id="opDone" aria-label="Final standings">
     <div class="op-card">
       <h1 class="op-h" id="doneTitle">Final standings</h1>
+      <div class="op-champ hidden" id="doneChamp"></div>
       <p class="op-note" id="doneSub"></p>
       <table class="op-table big" id="doneStand"></table>
       <div class="op-btns"><button class="op-btn" type="button" id="doneCopy">Copy results</button><button class="op-btn ghost" type="button" id="doneNew">New session</button><a class="op-btn ghost" href="dupr.html" target="_blank" rel="noopener" title="Scored games, ready for DUPR (CSV)">DUPR export</a></div>
@@ -107,6 +112,7 @@
 <script src="js/auth.js"></script>
 <script src="js/rank.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/tour.js"></script>
 <script src="js/dupr.js"></script>
 <script src="js/openplay.js"></script>
 </body>

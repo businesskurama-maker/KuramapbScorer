@@ -10,7 +10,7 @@
 
   const fresh = (keep) => Object.assign({
     v: 1, sid: 'op' + Date.now().toString(36), name: '', courts: 2, mode: 'doubles', mix: 'auto', minutes: 120, to: 11,
-    phase: 'setup', line: [], rest: [], slots: [], seq: 0, tc: 0, games: 0, startedAt: 0, endsAt: 0, endedAt: 0, log: [], on: null, gone: []
+    phase: 'setup', line: [], rest: [], slots: [], seq: 0, tc: 0, games: 0, startedAt: 0, endsAt: 0, endedAt: 0, log: [], on: null, gone: [], type: 'queue', tfmt: 'se', tpair: 'balanced', tour: null, tteams: null
   }, keep || {});
   let S = load() || fresh();
   const undo = [];
@@ -69,16 +69,18 @@
 
   // call the next game onto court k (front of the line = the next balanced game)
   function callTo(k) {
+    if (isTour()) return tCall(k);
     if (over() || S.line.length < need()) { S.slots[k] = null; return false; }
     const group = S.line.splice(0, need());
     S.slots[k] = { group, at: Date.now(), no: ++S.games };
     reorder();
     return true;
   }
-  function fillCourts() { for (let k = 0; k < S.courts; k++) if (!S.slots[k]) callTo(k); }
+  function fillCourts() { if (isTour()) { tFill(); return; } for (let k = 0; k < S.courts; k++) if (!S.slots[k]) callTo(k); }
 
   // a game on court k ended: everyone goes back to the stack (winners first), then the next game is called there
   function finish(k, winner, sa, sb) {
+    if (isTour()) { tFinish(k, winner, sa, sb); return; }
     const slot = S.slots[k]; if (!slot) return;
     const st = fake(slot.group, winner), back = OP.back(st);
     if (winner === 0 || winner === 1) {
@@ -96,6 +98,7 @@
     setTimeout(syncRanks, 50);
   }
   function voidGame(k) {   // no result: players go back to the front without a game counted
+    if (isTour()) { tVoid(k); return; }
     const slot = S.slots[k]; if (!slot) return;
     S.line = slot.group.map((e) => Object.assign({}, e)).concat(S.line); S.games = Math.max(0, S.games - 1);
     S.slots[k] = null; reorder();
@@ -116,6 +119,80 @@
     return OP.standings({ line: all, court: [] });
   }
 
+  /* ---------- Tournament mode: single / double elimination or round robin on the open play courts ----------
+     Doubles teams are made from the checked-in players (balanced by DinkyKong rating, random, or check-in order).
+     Matches are called onto free courts automatically (a round waits until every match before it is finished).
+     Results of members still count for their DinkyKong ranking. */
+  const isTour = () => S.type === 'tour' && !!S.tour;
+  const findEntry = (id) => S.line.find((e) => e.id === id) || S.rest.find((e) => e.id === id);
+  const groupOf = (s) => (s && s.eids ? s.eids.map(findEntry).filter(Boolean) : (s ? s.group : []));
+  const firstName = (n) => String(n || '').split(' ')[0];
+  const FMT = { se: 'Single elimination', de: 'Double elimination', rr: 'Round robin' };
+  function tPlan() {   // the teams the bracket would use right now
+    const players = S.line.slice();
+    if (S.mode === 'singles') return { teams: players.map((e) => [e]), out: [] };
+    let order = players.slice();
+    if (S.tpair === 'random') { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
+    const out = order.length % 2 ? [order.pop()] : [];
+    const teams = [];
+    if (S.tpair === 'balanced') {
+      order.sort((a, b) => (b.rt || 1000) - (a.rt || 1000));
+      for (let i = 0, j = order.length - 1; i < j; i++, j--) teams.push([order[i], order[j]]);
+    } else for (let i = 0; i + 1 < order.length; i += 2) teams.push([order[i], order[i + 1]]);
+    return { teams, out };
+  }
+  function tStart() {
+    const plan = tPlan();
+    if (plan.teams.length < 2) { toast('At least 2 ' + (S.mode === 'singles' ? 'players' : 'teams') + ' for a tournament'); return false; }
+    const named = plan.teams.map((g) => ({ name: g.map((e) => firstName(e.name)).join(' & ').slice(0, 18), players: g.map((e) => e.name) }));
+    S.tour = PBTour.create({ name: S.name || 'Open play tournament', format: S.tfmt || 'se', draw: S.tpair === 'random' ? 'random' : 'seeded', teams: named, rules: { target: S.to, mode: S.mode } });
+    S.tteams = {}; S.tour.teams.forEach((t, i) => { S.tteams[t.id] = plan.teams[i].map((e) => e.id); });
+    if (plan.out.length) { S.rest = S.rest.concat(plan.out); toast(plan.out[0].name + ' sits out — odd number of players'); }
+    return true;
+  }
+  function tCall(k) {
+    if (!isTour() || S.slots[k]) return false;
+    const m = PBTour.nextFor(S.tour); if (!m) return false;
+    m.status = 'live'; m.court = k + 1;
+    S.slots[k] = { mid: m.id, eids: (S.tteams[m.a] || []).concat(S.tteams[m.b] || []), group: [], at: Date.now(), no: ++S.games, label: m.label };
+    return true;
+  }
+  function tFill() { for (let k = 0; k < S.courts; k++) if (!S.slots[k]) tCall(k); }
+  function tFinish(k, winner, sa, sb) {
+    const slot = S.slots[k]; if (!slot) return;
+    const [A, B] = sides(groupOf(slot));
+    const m = { no: slot.no, court: k + 1, label: slot.label, a: names(A), b: names(B), winner, at: Date.now(), dur: Date.now() - slot.at, ma: A.map((e) => e.mid).filter(Boolean), mb: B.map((e) => e.mid).filter(Boolean) };
+    if (sa !== '' && sb !== '' && !isNaN(sa) && !isNaN(sb)) m.score = [+sa, +sb];
+    S.log.unshift(m); if (m.score) duprRecord(m);
+    A.concat(B).forEach((e) => { e.gp = (e.gp || 0) + 1; });
+    (winner === 0 ? A : B).forEach((e) => { e.w = (e.w || 0) + 1; }); (winner === 0 ? B : A).forEach((e) => { e.l = (e.l || 0) + 1; });
+    PBTour.record(S.tour, slot.mid, [m.score ? { a: m.score[0], b: m.score[1] } : { a: winner === 0 ? 1 : 0, b: winner === 1 ? 1 : 0 }]);
+    S.slots[k] = null;
+    if (PBTour.champion(S.tour) || PBTour.done(S.tour)) { endSession(); return; }
+    tFill();
+    setTimeout(syncRanks, 50);
+  }
+  function tVoid(k) {
+    const slot = S.slots[k]; if (!slot) return;
+    const m = S.tour.matches.find((x) => x.id === slot.mid); if (m) { m.status = 'ready'; m.court = null; }
+    S.slots[k] = null; S.games = Math.max(0, S.games - 1);
+  }
+  const tName = (id) => PBTour.teamName(S.tour, id);
+  function tTeamLine(id) { const g = (S.tteams[id] || []).map(findEntry).filter(Boolean); return g.map((e) => e.name).join(' & '); }
+  function tBracketHtml() {
+    const t = S.tour, groups = {};
+    t.matches.forEach((m) => { if (m.result && m.result.bye) return; const key = m.stage === 'rr' ? 'Round ' + m.round : m.label.replace(/ \d+$/, ''); (groups[key] = groups[key] || []).push(m); });
+    return Object.keys(groups).map((g) => '<div class="op-bk"><h3 class="op-sub">' + esc(g) + '</h3>' + groups[g].map((m) => {
+      const w = m.result ? m.result.winner : null, sc = m.result && m.result.games && m.result.games[0] && (m.result.pa + m.result.pb > 1) ? m.result.pa + '–' + m.result.pb : '';
+      const side = (id, me) => '<span class="' + (w === me ? 'win' : w ? 'lose' : '') + '">' + esc(id == null ? 'TBD' : tName(id)) + '</span>';
+      return '<div class="op-bm ' + m.status + '">' + side(m.a, 'a') + '<i>' + (m.status === 'live' ? 'CT ' + m.court : sc || 'vs') + '</i>' + side(m.b, 'b') + '</div>';
+    }).join('') + '</div>').join('');
+  }
+  function tStandHtml() {
+    const rows = PBTour.standings(S.tour);
+    return '<thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>PD</th></tr></thead><tbody>' + rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + r.w + '</td><td>' + r.l + '</td><td>' + (r.pd > 0 ? '+' : '') + r.pd + '</td></tr>').join('') + '</tbody>';
+  }
+
   /* ---------- setup ---------- */
   $('sCourts').innerHTML = Array.from({ length: MAXC }, (_, i) => '<button type="button" data-v="' + (i + 1) + '">' + (i + 1) + '</button>').join('');
   function seg(id, key, num) {
@@ -123,15 +200,15 @@
       const b = e.target.closest('button'); if (!b) return;
       const v = num ? +b.dataset.v : b.dataset.v;
       if (S.phase === 'run' && key === 'courts') { step(() => setCourts(v)); return; }
-      if (S.phase === 'run' && key === 'mode') return;
+      if (S.phase === 'run' && ['mode', 'type', 'tfmt', 'tpair'].indexOf(key) >= 0) return;
       if (key === 'mode') renameSoon();
       step(() => { S[key] = v; if (S.phase === 'run' && key === 'minutes') S.endsAt = v ? S.startedAt + v * 60000 : 0; if (S.phase === 'run' && key === 'mix') reorder(); });
     });
   }
-  seg('sCourts', 'courts', true); seg('sMode', 'mode'); seg('sMix', 'mix'); seg('sMin', 'minutes', true); seg('sTo', 'to', true);
+  seg('sCourts', 'courts', true); seg('sType', 'type'); seg('sFmt', 'tfmt'); seg('sPair', 'tpair'); seg('sMode', 'mode'); seg('sMix', 'mix'); seg('sMin', 'minutes', true); seg('sTo', 'to', true);
   function setCourts(n) {
     n = Math.max(1, Math.min(MAXC, n));
-    for (let k = n; k < S.slots.length; k++) if (S.slots[k]) { S.line = S.slots[k].group.concat(S.line); }
+    for (let k = n; k < S.slots.length; k++) if (S.slots[k]) { if (isTour()) tVoid(k); else S.line = S.slots[k].group.concat(S.line); }
     S.slots.length = Math.min(S.slots.length, n); S.courts = n;
     while (S.slots.length < n) S.slots.push(null);
     reorder(); fillCourts();
@@ -145,6 +222,13 @@
   $('ciClear').onclick = () => { if (S.line.length && confirm('Remove all ' + S.line.length + ' checked-in players?')) step(() => { S.line.forEach(forget); S.line = []; }); };
   $('opStart').onclick = () => step(() => {
     S.line.forEach((e) => { delete e.w; delete e.l; delete e.gp; delete e.mate; delete e.just; });
+    if (S.type === 'tour') {
+      S.tour = null; if (!tStart()) return;
+      S.phase = 'run'; S.startedAt = Date.now(); S.endsAt = 0;
+      S.slots = Array.from({ length: S.courts }, () => null); S.games = 0; S.log = [];
+      tFill(); return;
+    }
+    S.tour = null;
     S.phase = 'run'; S.startedAt = Date.now(); S.endsAt = S.minutes ? S.startedAt + S.minutes * 60000 : 0;
     S.slots = Array.from({ length: S.courts }, () => null); S.games = 0; S.log = [];
     reorder(); fillCourts();
@@ -179,7 +263,7 @@
   let resK = -1;
   function openResult(k, w) {
     const slot = S.slots[k]; if (!slot) return; resK = k;
-    const [A, B] = sides(slot.group);
+    const [A, B] = sides(groupOf(slot));
     $('resTitle').textContent = 'Court ' + (k + 1) + ' · game ' + slot.no;
     $('resA').textContent = sideName(A); $('resB').textContent = sideName(B);
     $('resSa').value = ''; $('resSb').value = '';
@@ -233,12 +317,13 @@
   $('doneNew').onclick = () => {
     const players = standings().map((p) => p.name);
     const keep = confirm('Start a new session with the same ' + players.length + ' players checked in?');
-    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to }); if (keep) { addNames(players.join('\n')); } });
+    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair }); if (keep) { addNames(players.join('\n')); } });
     qrFor = ''; ensureOnline();
   };
   $('doneCopy').onclick = () => {
     const rows = standings();
-    const t = (S.name || 'DinkyKong Open Play') + ' — final standings\n' + rows.map((p, i) => (i + 1) + '. ' + p.name + '  ' + p.w + 'W-' + p.l + 'L').join('\n') + '\n\n' + S.log.length + ' games · dinkykong.pro';
+    const ch = S.tour ? PBTour.champion(S.tour) : null;
+    const t = (S.name || 'DinkyKong Open Play') + (ch ? ' — champion: ' + tName(ch) + ' (' + tTeamLine(ch) + ')' : '') + ' — final standings\n' + rows.map((p, i) => (i + 1) + '. ' + p.name + '  ' + p.w + 'W-' + p.l + 'L').join('\n') + '\n\n' + S.log.length + ' games · dinkykong.pro';
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Results copied'), () => prompt('Copy the results:', t));
   };
 
@@ -322,7 +407,13 @@
   function render() {
     $('op').dataset.phase = S.phase;
     segOn('sCourts', S.courts); segOn('sMode', S.mode); segOn('sMix', S.mix); segOn('sMin', S.minutes); segOn('sTo', S.to);
-    $('sMixRow').classList.toggle('hidden', S.mode === 'singles');
+    const T = S.type === 'tour';
+    segOn('sType', S.type || 'queue'); segOn('sFmt', S.tfmt || 'se'); segOn('sPair', S.tpair || 'balanced');
+    $('sMixRow').classList.toggle('hidden', S.mode === 'singles' || T);
+    $('sMinRow').classList.toggle('hidden', T); $('sFmtRow').classList.toggle('hidden', !T); $('sPairRow').classList.toggle('hidden', !T || S.mode === 'singles');
+    $('sNote').textContent = T ? ({ se: 'Lose once and you are out. Byes are given automatically when the number of teams is not 4, 8, 16…', de: 'Teams are out after two losses: a winners and a losers bracket, then the grand final (with a reset if the losers-bracket team wins).', rr: 'Every team plays every other team once. Standings by wins, then point difference.' })[S.tfmt || 'se'] + ' Free courts get the next match automatically.'
+      : 'Winners play winners, losers play losers. Everyone plays once before anyone plays twice, and new arrivals go first.';
+    $('opStart').textContent = T ? 'Start tournament' : 'Start open play';
     if (document.activeElement !== $('sName')) $('sName').value = S.name;
     $('opUndo').disabled = !undo.length;
     $('opEnd').classList.toggle('hidden', S.phase !== 'run');
@@ -335,25 +426,47 @@
     $('ciCount').textContent = n + (n === 1 ? ' player' : ' players');
     $('ciList').innerHTML = S.line.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + tag(e, true) + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Add the players who are here. You can paste a whole list.</li>';
     $('opStart').disabled = n < nd;
+    if (S.type === 'tour') { const pl = tPlan(), nt = pl.teams.length; $('opStart').disabled = nt < 2; $('ciNeed').textContent = nt < 2 ? 'At least ' + (S.mode === 'singles' ? 2 : 4) + ' players for a tournament.' : nt + ' ' + (S.mode === 'singles' ? 'players' : 'teams') + ' · ' + FMT[S.tfmt || 'se'] + (pl.out.length ? ' · 1 player sits out (odd number)' : ''); return; }
     const courtsUsed = Math.min(S.courts, Math.floor(n / nd));
     $('ciNeed').textContent = n < nd ? 'At least ' + nd + ' players to start.' : courtsUsed + ' of ' + S.courts + ' court' + (S.courts > 1 ? 's' : '') + ' will be filled · ' + Math.max(0, n - courtsUsed * nd) + ' waiting';
   }
   function courtHtml(k) {
     const s = S.slots[k];
+    if (!s && isTour()) {
+      const nx = PBTour.nextFor(S.tour);
+      return '<article class="op-court free"><header><b>COURT ' + (k + 1) + '</b><span>Free</span></header><div class="op-free">' + (nx ? '<button type="button" class="op-btn" data-act="call" data-k="' + k + '">Call ' + esc(nx.label.toLowerCase()) + '</button>' : '<p>' + (S.tour.matches.some((m) => m.status === 'live') ? 'Waiting for the round to finish' : 'No more matches') + '</p>') + '</div></article>';
+    }
     if (!s) {
       const can = !over() && S.line.length >= need();
       return '<article class="op-court free"><header><b>COURT ' + (k + 1) + '</b><span>' + (over() ? 'Session time is up' : 'Free') + '</span></header>'
         + '<div class="op-free">' + (can ? '<button type="button" class="op-btn" data-act="call" data-k="' + k + '">Call next game</button>' : '<p>' + (over() ? 'No new games after the time limit.' : 'Waiting for ' + need() + ' players') + '</p>') + '</div></article>';
     }
-    const [A, B] = sides(s.group);
+    const [A, B] = sides(groupOf(s));
     const team = (side, w) => '<button type="button" class="op-team t' + w + '" data-act="result" data-k="' + k + '" data-w="' + w + '">' + side.map((e) => '<span' + (e.name.length > 9 ? ' class="lg"' : '') + '>' + esc(e.name) + (e.mid ? '<em class="op-mb" title="Ranked member">★</em>' : '') + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>') + '</span>').join('') + '<i>' + (w ? 'B' : 'A') + ' won</i></button>';
-    return '<article class="op-court"><header><b>COURT ' + (k + 1) + '</b><span>Game ' + s.no + ' · to ' + S.to + ' · <time data-since="' + s.at + '">' + mmss(Date.now() - s.at) + '</time></span></header>'
+    return '<article class="op-court"><header><b>COURT ' + (k + 1) + '</b><span>' + (s.label ? esc(s.label) + ' · ' : 'Game ' + s.no + ' · ') + 'to ' + S.to + ' · <time data-since="' + s.at + '">' + mmss(Date.now() - s.at) + '</time></span></header>'
       + '<div class="op-match">' + team(A, 0) + '<em>VS</em>' + team(B, 1) + '</div>'
       + '<button type="button" class="op-link" data-act="result" data-k="' + k + '">Enter result</button></article>';
   }
   function renderRun() {
     $('opCourts').dataset.n = S.courts;
     $('opCourts').innerHTML = S.slots.map((_, k) => courtHtml(k)).join('');
+    const T = isTour();
+    $('hNext').textContent = T ? 'Next matches' : 'Up next'; $('hWait').textContent = T ? (S.mode === 'singles' ? 'Players' : 'Teams') : 'Waiting';
+    $('hStand').textContent = T ? (S.tour.format === 'rr' ? 'Standings' : 'Bracket') : 'Standings';
+    $('qrBox2').classList.toggle('hidden', T); $('lateForm').classList.toggle('hidden', T);
+    $('opBracket').classList.toggle('hidden', !T || S.tour.format === 'rr'); $('opStand').classList.toggle('hidden', T && S.tour.format !== 'rr');
+    if (T) {
+      const pr = PBTour.progress(S.tour);
+      const nxt = S.tour.matches.filter((m) => m.status === 'ready').slice(0, 4);
+      $('opNext').innerHTML = nxt.map((m, i) => '<div class="op-nx"><span>' + (i + 1) + '</span><b>' + esc(tName(m.a)) + '</b><em>vs</em><b>' + esc(tName(m.b)) + '</b><small class="op-nl">' + esc(m.label) + '</small></div>').join('') || '<p class="op-empty">' + pr.done + ' of ' + pr.total + ' matches played. The next round is called when this one finishes.</p>';
+      $('lnCount').textContent = S.tour.teams.length + ' · ' + FMT[S.tour.format];
+      const st = S.tour.format === 'rr' ? PBTour.standings(S.tour) : null;
+      $('opLine').innerHTML = S.tour.teams.map((t, i) => { const r = st && st.find((x) => x.id === t.id); return '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(t.name) + '<small class="op-tl">' + esc(tTeamLine(t.id)) + '</small></b>' + (r ? '<small>' + r.w + '–' + r.l + '</small>' : '') + '</li>'; }).join('');
+      $('opRestWrap').classList.toggle('hidden', !S.rest.length);
+      $('opRest').innerHTML = S.rest.map((e) => '<li><b>' + esc(e.name) + '</b>' + tag(e) + '</li>').join('');
+      if (S.tour.format === 'rr') $('opStand').innerHTML = tStandHtml(); else $('opBracket').innerHTML = tBracketHtml();
+      return;
+    }
     // up next: the next blocks of the projected line
     const nd = need(), blocks = [];
     for (let i = 0; i + nd <= S.line.length && blocks.length < 3; i += nd) blocks.push(S.line.slice(i, i + nd));
@@ -374,10 +487,13 @@
   }
   function renderDone() {
     const rows = standings();
+    const T = !!S.tour, ch = T ? PBTour.champion(S.tour) : null;
+    $('doneChamp').classList.toggle('hidden', !ch);
+    if (ch) $('doneChamp').innerHTML = '<small>🏆 CHAMPION · ' + esc(FMT[S.tour.format]) + '</small><b>' + esc(tName(ch)) + '</b><span>' + esc(tTeamLine(ch)) + '</span>';
     $('doneTitle').textContent = (S.name || 'Open play') + ' · final standings';
     $('doneSub').textContent = S.log.length + ' game' + (S.log.length === 1 ? '' : 's') + ' on ' + S.courts + ' court' + (S.courts > 1 ? 's' : '') + ' · ' + mmss((S.endedAt || Date.now()) - S.startedAt)
       + (S.log.some((m) => m.score) ? ' · scored games are in DUPR results' : '');
-    $('doneStand').innerHTML = standTable(rows);
+    $('doneStand').innerHTML = T && S.tour.format === 'rr' ? tStandHtml() : standTable(rows);
   }
   function tick() {
     document.querySelectorAll('time[data-since]').forEach((t) => { t.textContent = mmss(Date.now() - +t.dataset.since); });
