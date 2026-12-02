@@ -1,0 +1,309 @@
+/* DinkyKong home: Community feed (public), member posts with photos, owner announcements, shared match results,
+ * likes and comments, court links, and the member's profile with the official DUPR rating slot. */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const home = $('chooser'); if (!home || !$('hfList') || !window.PBAuth || !PBAuth.enabled) return;
+  const PAGE = 15, BUCKET = 'dk-social';
+  let sb = null, me = null, member = null, admin = false, filter = 'all', posts = [], liked = new Set(), more = true, loading = false, photo = null, openComments = new Set();
+
+  /* ---------- helpers ---------- */
+  const ago = (t) => { const s = Math.max(1, (Date.now() - new Date(t)) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 604800 ? Math.floor(s / 86400) + 'd' : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+  const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  const COLORS = ['#39ff14', '#00e5ff', '#ffd400', '#ff9f43', '#b26bff', '#ff5ad1', '#7bed9f'];
+  const colorOf = (id) => { let h = 0; String(id || '').split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) | 0; }); return COLORS[Math.abs(h) % COLORS.length]; };
+  const avatar = (m, cls) => m && m.avatar_url ? '<img class="' + (cls || 'hf-av') + '" src="' + esc(m.avatar_url) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+    : '<span class="' + (cls || 'hf-av') + '" style="background:' + colorOf(m && m.id) + '">' + esc(initials(m && m.name)) + '</span>';
+  const dupr = (m) => m && m.dupr_doubles ? '<span class="hf-dupr" title="Official DUPR doubles rating">DUPR ' + Number(m.dupr_doubles).toFixed(3) + '</span>' : '';
+  const toast = (t) => { let e = $('hfToast'); if (!e) { e = document.createElement('div'); e.id = 'hfToast'; e.className = 'hf-toast'; home.appendChild(e); } e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); };
+  const linkify = (s) => esc(s).replace(/\bhttps:\/\/[^\s<]+/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener nofollow ugc">' + u.replace(/^https:\/\//, '') + '</a>');
+  const errMsg = (e) => { const m = String((e && e.message) || e || ''); return m.includes('RATE_LIMIT') ? 'Slow down a little — try again later' : m.includes('duplicate key') && m.includes('handle') ? 'That username is taken' : 'Something went wrong — try again'; };
+
+  // photos: shrink to WebP before upload (max 1600 px, under ~400 KB)
+  function shrink(file, max, q) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        const tryQ = (qq) => cv.toBlob((b) => { if (!b) return rej(new Error('image')); if (b.size > 450000 && qq > 0.5) return tryQ(qq - 0.12); res(b); }, 'image/webp', qq);
+        tryQ(q || 0.84);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+      img.src = url;
+    });
+  }
+  async function upload(blob, kind) {
+    const path = me.id + '/' + kind + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.webp';
+    const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/webp', upsert: false });
+    if (error) throw error;
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  /* ---------- court links ---------- */
+  async function loadCourts() {
+    const { data } = await sb.from('dk_courts').select('id,name,town,url,badge,color,active').order('sort').order('id');
+    const list = (data || []).filter((c) => c.active);
+    $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '" target="_blank" rel="noopener"><span class="hf-cb" style="background:' + esc(c.color) + '">' + esc(c.badge || initials(c.name)) + '</span><span class="hf-ct"><b>' + esc(c.name) + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
+      + (admin ? '<button type="button" class="hf-court add" id="hfCourtAdd">+ Add court link</button>' : '');
+    $('hfCourts').classList.toggle('hidden', !list.length && !admin);
+    if (admin) $('hfCourtAdd').onclick = addCourt;
+  }
+  async function addCourt() {
+    const name = prompt('Court name (shown on the home screen):'); if (!name) return;
+    const url = prompt('Booking link (https://…):', 'https://'); if (!url || !/^https:\/\/\S+\.\S+/.test(url)) { toast('The link must start with https://'); return; }
+    const town = prompt('Town (optional):', '') || '';
+    const { error } = await sb.from('dk_courts').insert({ name: name.trim().slice(0, 40), url: url.trim(), town: town.trim().slice(0, 40), badge: initials(name).slice(0, 2), color: '#5b2a9c', sort: 10 });
+    if (error) { toast(errMsg(error)); return; } toast('Court link added'); loadCourts();
+  }
+
+  /* ---------- feed ---------- */
+  const SEL = 'id,kind,body,photo_url,result,pinned,created_at,author:dk_members(id,handle,name,avatar_url,dupr_doubles),likes:dk_likes(count),comments:dk_comments(count)';
+  async function load(reset) {
+    if (loading) return; loading = true;
+    if (reset) { posts = []; more = true; }
+    let q = sb.from('dk_posts').select(SEL).order('pinned', { ascending: false }).order('created_at', { ascending: false }).range(posts.length, posts.length + PAGE - 1);
+    if (filter === 'members') q = q.in('kind', ['post', 'result']);
+    if (filter === 'ann') q = q.eq('kind', 'announcement');
+    const { data, error } = await q;
+    loading = false;
+    if (error) { if (reset) $('hfList').innerHTML = '<div class="hf-empty">The community can’t load right now. Check the internet connection.</div>'; return; }
+    posts = posts.concat(data || []); more = (data || []).length === PAGE;
+    if (me && data && data.length) {
+      const { data: l } = await sb.from('dk_likes').select('post_id').eq('user_id', me.id).in('post_id', data.map((p) => p.id));
+      (l || []).forEach((x) => liked.add(x.post_id));
+    }
+    render();
+  }
+  function resultHtml(r) {
+    const w = r.winner === 1 ? 1 : 0, l = 1 - w, side = (t) => (r.players && r.players[t] || []).filter(Boolean).join(' & ') || (r.teams && r.teams[t]) || '';
+    const games = (r.games || []).map((g) => (w === 0 ? g[0] + '–' + g[1] : g[1] + '–' + g[0])).join(' · ');
+    return '<div class="hf-res"><div class="hf-rl"><small>MATCH RESULT' + (r.where ? ' · ' + esc(r.where) : '') + '</small><b>' + esc(side(w)) + ' <span>def.</span> ' + esc(side(l)) + '</b>' +
+      (r.teams && (r.players && r.players[w] && r.players[w].filter(Boolean).length) ? '<small class="hf-rt">' + esc(r.teams[w]) + ' vs ' + esc(r.teams[l]) + '</small>' : '') + '</div><div class="hf-rs">' + esc(games) + '</div></div>';
+  }
+  function postHtml(p) {
+    const a = p.author || {}, ann = p.kind === 'announcement', nL = (p.likes && p.likes[0] && p.likes[0].count) || 0, nC = (p.comments && p.comments[0] && p.comments[0].count) || 0, isL = liked.has(p.id);
+    const mine = me && a.id === me.id;
+    const head = ann ? '<img class="hf-av" src="icons/dinkykong-logo.png" alt=""><div class="hf-who"><b>DinkyKong</b><span class="hf-badge">ANNOUNCEMENT</span>' + (p.pinned ? '<span class="hf-meta">Pinned</span>' : '') + '<span class="hf-meta">· ' + ago(p.created_at) + '</span></div>'
+      : avatar(a) + '<div class="hf-who"><b>' + esc(a.name || 'Member') + '</b>' + dupr(a) + '<span class="hf-meta">@' + esc(a.handle || '') + ' · ' + ago(p.created_at) + '</span></div>';
+    const menu = (mine || admin) || me ? '<div class="hf-more"><button type="button" class="hf-dots" data-menu="' + p.id + '" aria-label="More">⋯</button><div class="hf-menu hidden" id="hfm' + p.id + '">' +
+      (mine || admin ? '<button type="button" data-del="' + p.id + '">Delete</button>' : '') +
+      (admin && ann ? '<button type="button" data-pin="' + p.id + '" data-v="' + (p.pinned ? 0 : 1) + '">' + (p.pinned ? 'Unpin' : 'Pin to top') + '</button>' : '') +
+      (!mine ? '<button type="button" data-rep="' + p.id + '">Report</button>' : '') + '</div></div>' : '';
+    return '<article class="hf-post' + (ann ? ' ann' : '') + (p.kind === 'result' ? ' res' : '') + '" data-id="' + p.id + '">' +
+      '<div class="hf-ph">' + head + menu + '</div>' +
+      (p.body ? '<p class="hf-body">' + linkify(p.body) + '</p>' : '') +
+      (p.result ? resultHtml(p.result) : '') +
+      (p.photo_url ? '<button type="button" class="hf-img" data-zoom="' + esc(p.photo_url) + '"><img src="' + esc(p.photo_url) + '" alt="Photo posted by ' + esc(ann ? 'DinkyKong' : a.name) + '" loading="lazy"></button>' : '') +
+      '<div class="hf-acts"><button type="button" class="' + (isL ? 'on' : '') + '" data-like="' + p.id + '" aria-pressed="' + isL + '">♥ ' + (nL ? nL : 'Like') + '</button><button type="button" data-com="' + p.id + '">Comment' + (nC ? ' · ' + nC : '') + '</button><button type="button" data-share="' + p.id + '">Share</button></div>' +
+      (openComments.has(p.id) ? '<div class="hf-coms" id="hfc' + p.id + '"><div class="hf-empty sm">Loading comments…</div></div>' : '') +
+      '</article>';
+  }
+  function render() {
+    $('hfList').innerHTML = posts.length ? posts.map(postHtml).join('') + (more ? '<button type="button" class="hf-moreload" id="hfMore">Load more</button>' : '<div class="hf-end">You’re all caught up</div>')
+      : '<div class="hf-empty">' + (filter === 'ann' ? 'No announcements yet.' : 'No posts yet. Be the first to share a match or an open play invite!') + '</div>';
+    if ($('hfMore')) $('hfMore').onclick = () => load(false);
+    openComments.forEach((id) => loadComments(id));
+  }
+
+  /* ---------- comments ---------- */
+  async function loadComments(id) {
+    const box = $('hfc' + id); if (!box) return;
+    const { data } = await sb.from('dk_comments').select('id,body,created_at,author:dk_members(id,handle,name,avatar_url)').eq('post_id', id).order('created_at').limit(50);
+    box.innerHTML = (data || []).map((c) => '<div class="hf-com">' + avatar(c.author, 'hf-av sm') + '<div><b>' + esc(c.author && c.author.name) + '</b> <span class="hf-meta">' + ago(c.created_at) + '</span>' +
+      (me && ((c.author && c.author.id === me.id) || admin) ? ' <button type="button" class="hf-cdel" data-cdel="' + c.id + '" data-p="' + id + '">Delete</button>' : '') + '<p>' + linkify(c.body) + '</p></div></div>').join('') +
+      (member ? '<form class="hf-cform" data-cf="' + id + '"><input type="text" maxlength="500" placeholder="Write a comment…" aria-label="Write a comment"><button type="submit">Send</button></form>'
+        : '<button type="button" class="hf-join sm" data-join="1">' + (me ? 'Create your profile to comment' : 'Sign in to comment') + '</button>');
+  }
+
+  /* ---------- actions (one listener for the whole feed) ---------- */
+  $('hfList').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) { document.querySelectorAll('.hf-menu').forEach((m) => m.classList.add('hidden')); return; }
+    const d = b.dataset;
+    if (d.menu) { const m = $('hfm' + d.menu); const was = m.classList.contains('hidden'); document.querySelectorAll('.hf-menu').forEach((x) => x.classList.add('hidden')); m.classList.toggle('hidden', !was); return; }
+    if (d.join) { needMember(); return; }
+    if (d.zoom) { zoom(d.zoom); return; }
+    if (d.like) {
+      if (!member) { needMember(); return; }
+      const id = Number(d.like), p = posts.find((x) => x.id === id), was = liked.has(id);
+      const c = p.likes && p.likes[0] ? p.likes[0] : (p.likes = [{ count: 0 }])[0];
+      if (was) { liked.delete(id); c.count = Math.max(0, c.count - 1); } else { liked.add(id); c.count++; }
+      render();
+      const { error } = was ? await sb.from('dk_likes').delete().eq('post_id', id).eq('user_id', me.id) : await sb.from('dk_likes').insert({ post_id: id });
+      if (error && !/duplicate/.test(error.message)) { toast(errMsg(error)); load(true); }
+      return;
+    }
+    if (d.com) { const id = Number(d.com); if (openComments.has(id)) openComments.delete(id); else openComments.add(id); render(); return; }
+    if (d.share) {
+      const url = location.origin + '/?post=' + d.share;
+      try { if (navigator.share) await navigator.share({ title: 'DinkyKong', url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (x) {}
+      return;
+    }
+    if (d.del) { if (!confirm('Delete this post?')) return; const { error } = await sb.rpc('dk_delete_post', { p_id: Number(d.del) }); if (error) toast(errMsg(error)); else { posts = posts.filter((p) => p.id !== Number(d.del)); render(); toast('Post deleted'); loadMe(); } return; }
+    if (d.pin) { const { error } = await sb.rpc('dk_pin_post', { p_id: Number(d.pin), p_pin: d.v === '1' }); if (error) toast(errMsg(error)); else load(true); return; }
+    if (d.rep) {
+      if (!me) { needMember(); return; }
+      const why = prompt('Why are you reporting this post? (optional)'); if (why === null) return;
+      const { error } = await sb.from('dk_reports').insert({ post_id: Number(d.rep), reason: why.slice(0, 200) });
+      toast(error ? errMsg(error) : 'Thanks — the DinkyKong owner will review it'); document.querySelectorAll('.hf-menu').forEach((m) => m.classList.add('hidden')); return;
+    }
+    if (d.cdel) { if (!confirm('Delete this comment?')) return; const { error } = await sb.rpc('dk_delete_comment', { p_id: Number(d.cdel) }); if (error) toast(errMsg(error)); else { const p = posts.find((x) => x.id === Number(d.p)); if (p && p.comments && p.comments[0]) p.comments[0].count--; render(); } }
+  });
+  $('hfList').addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-cf]'); if (!f) return; e.preventDefault();
+    const inp = f.querySelector('input'), body = inp.value.trim(); if (!body) return;
+    inp.disabled = true;
+    const id = Number(f.dataset.cf);
+    const { error } = await sb.from('dk_comments').insert({ post_id: id, author: me.id, body });
+    inp.disabled = false;
+    if (error) { toast(errMsg(error)); return; }
+    const p = posts.find((x) => x.id === id); if (p) { p.comments = p.comments && p.comments[0] ? p.comments : [{ count: 0 }]; p.comments[0].count++; }
+    render();
+  });
+  function zoom(src) {
+    let z = $('hfZoom'); if (!z) { z = document.createElement('button'); z.type = 'button'; z.id = 'hfZoom'; z.className = 'hf-zoom'; z.setAttribute('aria-label', 'Close photo'); home.appendChild(z); z.onclick = () => z.classList.add('hidden'); }
+    z.innerHTML = '<img src="' + esc(src) + '" alt="">'; z.classList.remove('hidden');
+  }
+
+  /* ---------- filter tabs ---------- */
+  home.querySelector('.hf-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-f]'); if (!b) return; filter = b.dataset.f;
+    home.querySelectorAll('.hf-tabs button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+    load(true);
+  });
+
+  /* ---------- composer ---------- */
+  const ta = $('hfText');
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+  $('hfFile').onchange = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Pick a photo'); return; }
+    try { photo = await shrink(f, 1600); $('hfPrevImg').src = URL.createObjectURL(photo); $('hfPrev').classList.remove('hidden'); } catch (x) { toast('Could not read that photo'); }
+  };
+  $('hfPrevX').onclick = () => { photo = null; $('hfPrev').classList.add('hidden'); };
+  $('hfAnn').onchange = () => $('hfPinWrap').classList.toggle('hidden', !$('hfAnn').checked);
+  $('hfCompose').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!member) { needMember(); return; }
+    const body = ta.value.trim(); if (!body && !photo) { ta.focus(); return; }
+    const btn = $('hfPost'); btn.disabled = true; btn.textContent = 'Posting…';
+    try {
+      const photo_url = photo ? await upload(photo, 'post') : null;
+      const ann = admin && $('hfAnn').checked;
+      const { error } = await sb.from('dk_posts').insert({ author: me.id, kind: ann ? 'announcement' : 'post', body, photo_url, pinned: ann && $('hfPin').checked });
+      if (error) throw error;
+      ta.value = ''; ta.style.height = ''; photo = null; $('hfPrev').classList.add('hidden'); $('hfAnn').checked = false; $('hfPin').checked = false; $('hfPinWrap').classList.add('hidden');
+      toast(ann ? 'Announcement posted' : 'Posted'); load(true); loadMe();
+    } catch (x) { toast(errMsg(x)); }
+    btn.disabled = false; btn.textContent = 'Post';
+  });
+  $('hfJoin').onclick = needMember;
+
+  /* ---------- profile (You) ---------- */
+  function showTab(t) {
+    home.dataset.tab = t;
+    $('homeTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  }
+  $('homeTabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b) showTab(b.dataset.t); });
+  $('homeMeChip').onclick = () => showTab('me');
+  function needMember() {
+    showTab('me');
+    const el = $('homeMe'); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900);
+    if (!me) toast('Sign in with Google to join the community');
+    else if (!member) { const n = $('pfName'); if (n) n.focus(); }
+  }
+  let stats = null;
+  async function loadMe() {
+    if (!member) return;
+    const [{ count: posts }, { count: results }] = await Promise.all([
+      sb.from('dk_posts').select('id', { count: 'exact', head: true }).eq('author', me.id).in('kind', ['post', 'announcement']),
+      sb.from('dk_posts').select('id', { count: 'exact', head: true }).eq('author', me.id).eq('kind', 'result')]);
+    stats = { posts: posts || 0, results: results || 0 }; renderMe();
+  }
+  function renderMe() {
+    const b = $('hmBody');
+    $('homeMeChip').innerHTML = member ? avatar(member, 'hf-av sm') + '<span>' + esc(member.name.split(' ')[0]) + '</span>' : me ? '<span>Create profile</span>' : '<span>Sign in</span>';
+    $('hfMyAv').innerHTML = member ? avatar(member) : '';
+    $('hfCompose').classList.toggle('guest', !member);
+    $('hfJoin').classList.toggle('hidden', !!member);
+    $('hfJoin').textContent = me ? 'Create your profile to post, like and comment' : 'Sign in to post, like and comment';
+    $('hfAnnWrap').classList.toggle('hidden', !admin);
+    if (!me) {
+      b.innerHTML = '<div class="hm-card hm-join"><img src="icons/dinkykong-logo.png" alt=""><b>Join the DinkyKong community</b><p>Post matches and photos, like and comment, and show your official DUPR rating.</p><div id="hmGoogle" class="hm-google"></div><button type="button" class="hm-btn" id="hmSignIn">Continue with Google</button></div>';
+      PBAuth.mountGoogleButton($('hmGoogle')).then((ok) => { if (ok) $('hmSignIn').classList.add('hidden'); });
+      $('hmSignIn').onclick = () => PBAuth.signIn(location.pathname + '?home=me');
+      return;
+    }
+    if (!member || editing) { b.innerHTML = formHtml(); bindForm(); return; }
+    const m = member;
+    b.innerHTML = '<div class="hm-card"><div class="hm-cover">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" alt="Featured photo">' : '<span>Add a featured photo</span>') + '</div>' +
+      '<div class="hm-in">' + avatar(m, 'hm-av') + '<b class="hm-name">' + esc(m.name) + '</b><span class="hm-handle">@' + esc(m.handle) + (m.home_court ? ' · ' + esc(m.home_court) : '') + '</span>' +
+      (m.bio ? '<p class="hm-bio">' + esc(m.bio) + '</p>' : '') + '<div class="hm-row"><button type="button" class="hm-btn ghost" id="hmEdit">Edit profile</button><button type="button" class="hm-btn ghost" id="hmOut">Sign out</button></div></div></div>' +
+      '<div class="hm-card hm-dupr"><div class="hm-dh"><b>OFFICIAL DUPR RATING</b><small>VIA DUPR</small></div>' +
+      '<div class="hm-dr"><div><small>DOUBLES</small>' + (m.dupr_doubles ? '<span class="g">' + Number(m.dupr_doubles).toFixed(3) + '</span>' : '<span class="na">NOT CONNECTED</span>') + '</div><div><small>SINGLES</small>' + (m.dupr_singles ? '<span class="c">' + Number(m.dupr_singles).toFixed(3) + '</span>' : '<span class="na">NOT CONNECTED</span>') + '</div></div>' +
+      (m.dupr_id ? '<small class="hm-note">DUPR ID ' + esc(m.dupr_id) + ' · updated ' + (m.dupr_synced_at ? ago(m.dupr_synced_at) : '') + '</small>'
+        : '<button type="button" class="hm-btn soon" disabled>Connect DUPR · coming soon</button><small class="hm-note">Your rating comes straight from DUPR once DinkyKong is an approved DUPR partner. It can’t be typed in.</small>') + '</div>' +
+      '<div class="hm-card hm-stats"><div><b>' + (stats ? stats.posts : '–') + '</b><small>POSTS</small></div><div><b>' + (stats ? stats.results : '–') + '</b><small>RESULTS SHARED</small></div></div>';
+    $('hmEdit').onclick = () => { editing = true; renderMe(); };
+    $('hmOut').onclick = async () => { if (confirm('Sign out of DinkyKong on this device?')) await PBAuth.signOut(); };
+  }
+  let editing = false, pendingAv = null, pendingCover = null;
+  function formHtml() {
+    const m = member || {}, u = (PBAuth.profile || {}), nm = m.name || u.full_name || '';
+    const handle = m.handle || String(nm || (me.email || '').split('@')[0]).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20);
+    return '<form class="hm-card hm-form" id="pfForm"><b>' + (member ? 'Edit profile' : 'Create your player profile') + '</b>' +
+      '<label class="hm-pic cover"><span>Featured photo</span><img id="pfCoverPrev" ' + (m.cover_url ? 'src="' + esc(m.cover_url) + '"' : 'class="hidden"') + ' alt=""><input type="file" id="pfCover" accept="image/*" hidden><i>Change</i></label>' +
+      '<label class="hm-pic av"><span>Profile photo</span><img id="pfAvPrev" src="' + esc(m.avatar_url || u.avatar_url || 'icons/icon-192.png') + '" alt="" referrerpolicy="no-referrer"><input type="file" id="pfAv" accept="image/*" hidden><i>Change</i></label>' +
+      '<label class="hm-f"><span>Name</span><input id="pfName" maxlength="40" required value="' + esc(nm) + '"></label>' +
+      '<label class="hm-f"><span>Username</span><input id="pfHandle" maxlength="20" required pattern="[a-z0-9_]{3,20}" value="' + esc(handle) + '" autocapitalize="none" spellcheck="false"><small>3–20 letters, numbers or _</small></label>' +
+      '<label class="hm-f"><span>Home court</span><input id="pfCourt" maxlength="40" value="' + esc(m.home_court || '') + '" placeholder="e.g. YEPJO Courts"></label>' +
+      '<label class="hm-f"><span>Short bio</span><textarea id="pfBio" maxlength="160" rows="2" placeholder="Playing style, level, looking for partners…">' + esc(m.bio || '') + '</textarea></label>' +
+      '<div class="hm-row"><button type="submit" class="hm-btn" id="pfSave">' + (member ? 'Save' : 'Create profile') + '</button>' + (member ? '<button type="button" class="hm-btn ghost" id="pfCancel">Cancel</button>' : '<button type="button" class="hm-btn ghost" id="hmOut2">Sign out</button>') + '</div>' +
+      '<small class="hm-note">Your profile, posts and photos are public on dinkykong.pro.</small></form>';
+  }
+  function bindForm() {
+    pendingAv = null; pendingCover = null;
+    $('pfHandle').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); });
+    $('pfAv').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { pendingAv = await shrink(f, 400, 0.86); $('pfAvPrev').src = URL.createObjectURL(pendingAv); } catch (x) { toast('Could not read that photo'); } };
+    $('pfCover').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { pendingCover = await shrink(f, 1400); const i = $('pfCoverPrev'); i.src = URL.createObjectURL(pendingCover); i.classList.remove('hidden'); } catch (x) { toast('Could not read that photo'); } };
+    if ($('pfCancel')) $('pfCancel').onclick = () => { editing = false; renderMe(); };
+    if ($('hmOut2')) $('hmOut2').onclick = () => PBAuth.signOut();
+    $('pfForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $('pfSave'); btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        const row = { name: $('pfName').value.trim(), handle: $('pfHandle').value.trim(), home_court: $('pfCourt').value.trim(), bio: $('pfBio').value.trim() };
+        if (!/^[a-z0-9_]{3,20}$/.test(row.handle)) throw new Error('handle');
+        if (pendingAv) row.avatar_url = await upload(pendingAv, 'avatar');
+        else if (!member && PBAuth.profile && PBAuth.profile.avatar_url) row.avatar_url = PBAuth.profile.avatar_url;
+        if (pendingCover) row.cover_url = await upload(pendingCover, 'cover');
+        const r = member ? await sb.from('dk_members').update(Object.assign(row, { updated_at: new Date().toISOString() })).eq('id', me.id).select().single()
+          : await sb.from('dk_members').insert(Object.assign(row, { id: me.id })).select().single();
+        if (r.error) throw r.error;
+        member = r.data; editing = false; toast(member ? 'Profile saved' : 'Welcome!'); renderMe(); loadMe(); load(true);
+      } catch (x) { toast(String(x.message) === 'handle' ? 'Username: 3–20 letters, numbers or _' : errMsg(x)); btn.disabled = false; btn.textContent = member ? 'Save' : 'Create profile'; }
+    };
+  }
+
+  /* ---------- boot ---------- */
+  async function whoAmI() {
+    me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
+    member = null;
+    if (me) { const { data } = await sb.from('dk_members').select('*').eq('id', me.id).maybeSingle(); member = data || null; }
+    renderMe(); if (member) loadMe();
+  }
+  (async () => {
+    try { await PBAuth.init(); } catch (e) { $('hfList').innerHTML = '<div class="hf-empty">The community needs an internet connection.</div>'; return; }
+    sb = PBAuth.client; if (!sb) return;
+    await whoAmI();
+    loadCourts(); load(true);
+    let was = me && me.id;
+    PBAuth.onChange(async () => { const now = PBAuth.user && PBAuth.user.id; admin = !!(PBAuth.profile && PBAuth.profile.is_admin); if (now !== was) { was = now; liked.clear(); await whoAmI(); loadCourts(); load(true); } else { renderMe(); } });
+    const q = new URLSearchParams(location.search);
+    if (q.get('home') === 'me') showTab('me');
+    if (q.get('post')) { filter = 'all'; showTab('feed'); }
+    // keep the feed fresh while the home is open
+    setInterval(() => { if (!home.classList.contains('hidden') && !document.hidden && !loading && !$('hfText').value && !document.activeElement.closest('.hf-cform')) load(true); }, 90000);
+  })();
+})();

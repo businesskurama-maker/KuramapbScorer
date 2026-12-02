@@ -499,7 +499,7 @@
     const gated = !!gateState;
     $('rallyBtns').classList.toggle('hidden', over || gated);
     $('nextBtn').classList.toggle('hidden', !over || gated);
-    $('endBtns').classList.toggle('hidden', !st.matchOver || gated);
+    $('endBtns').classList.toggle('hidden', !st.matchOver || gated); $('endShare').classList.toggle('hidden', offlineLink || !AUTH);
     renderQueueUI();
     if (st.matchOver) maybeSaveMatch();
     $('nextBtn').classList.toggle('match-over', !!st.matchOver);
@@ -547,6 +547,28 @@
   $('nextBtn').onclick = () => { if (!st) return; if (st.matchOver) openSheet(); else send({ a: 'next' }); };
   // After the winner is announced: rematch with the same teams, or leave
   $('endNew').onclick = () => { if (st) openTeamWiz('new'); };
+  /* Share the final to the DinkyKong Community feed (only when the player chooses to) */
+  const sharedMatches = new Set();
+  $('endShare').onclick = async () => {
+    if (!st || !st.matchOver) return;
+    if (offlineLink || !navigator.onLine) { flash('Sharing needs internet'); return; }
+    if (sharedMatches.has(st.id)) { flash('Already shared'); return; }
+    try { await PBAuth.init(); } catch (e) { flash('Sharing needs internet'); return; }
+    const sb = PBAuth.client;
+    if (!sb || !PBAuth.user) { if (confirm('Sign in to share results to the DinkyKong Community?')) PBAuth.signIn(location.href); return; }
+    const { data: me } = await sb.from('dk_members').select('id').eq('id', PBAuth.user.id).maybeSingle();
+    if (!me) { if (confirm('Create your player profile on dinkykong.pro first (takes a minute). Open it now?')) window.open('/?home=me', '_blank'); return; }
+    const s = st.settings, single = s.mode === 'singles';
+    const players = [0, 1].map((t) => ((s.players && s.players[t]) || []).slice(0, single ? 1 : 2).map((n) => String(n || '').trim()).filter(Boolean));
+    const result = { teams: s.names.slice(0, 2), players, games: st.gameLog.slice(0, 5).map((g) => [g.a, g.b]), winner: st.winner, where: mode === 'act' ? 'LIVE court' : (s.label || '') };
+    const cap = prompt('Add a caption (optional):', '');
+    if (cap === null) return;
+    $('endShare').disabled = true;
+    const { error } = await sb.from('dk_posts').insert({ author: PBAuth.user.id, kind: 'result', body: cap.trim().slice(0, 1000), result });
+    $('endShare').disabled = false;
+    if (error) { flash(/RATE_LIMIT/.test(error.message) ? 'Too many posts — try later' : 'Could not share'); return; }
+    sharedMatches.add(st.id); buzz([30, 40, 30]); flash('Shared to Community ✓');
+  };
   $('endExit').onclick = () => {
     if (!confirm('Exit? ' + (mode === 'live' ? 'This phone leaves the court.' : 'The scoreboard restarts and shows a new QR code for the next players.'))) return;
     leaveScreen(true, mode === 'live' ? 'You left the court.' : 'Thanks for playing! The scoreboard is ready for the next players.');

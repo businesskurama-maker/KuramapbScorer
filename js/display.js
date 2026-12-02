@@ -695,13 +695,18 @@
     $('asBasket').onclick = () => { clearInterval(t); stopAnim(); location.href = 'basketball.html'; };
     $('asRemote').onclick = () => { clearInterval(t); try { localStorage.setItem('aopb.role', 'remote'); } catch (e) {} location.href = 'remote.html?scan=1'; };
     el.addEventListener('keydown', (e) => {   // TV remote arrows move between the three choices
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { pause(); e.stopPropagation(); return; }   // typing in the community / profile
       const opts = [$('asDisplay'), $('asRemote'), $('asLive'), $('asBasket')]; const i = Math.max(0, opts.indexOf(document.activeElement));
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') opts[Math.min(3, i + 1)].focus();
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') opts[Math.max(0, i - 1)].focus();
       e.stopPropagation();
     });
+    // reading the feed or the profile stops the countdown to Scoreboard
+    el.addEventListener('pointerdown', (e) => { if (!e.target.closest('.chooser-opt')) pause(); });
+    el.addEventListener('wheel', pause, { passive: true }); el.addEventListener('touchmove', pause, { passive: true });
     // timed: first launch counts down to Scoreboard; from the "Main menu" button it waits for a choice
     const open = (timed) => {
+      if (window.matchMedia && matchMedia('(max-width: 760px)').matches) timed = false;   // phones browse the home, they don't become a scoreboard
       clearInterval(t); el.classList.remove('hidden'); $('asDisplay').focus(); startAnim();
       if (!timed) { pause(); return; }
       left = 30; $('chooserCount').textContent = 'Starting as Scoreboard in ' + left + ' s';

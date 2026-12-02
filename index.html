@@ -29,15 +29,24 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="icons/dinkykong-logo.png">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/social.css">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true"><img src="icons/dinkykong-logo.png" alt="DinkyKong Pickleball Club"><div class="splash-bar"><i></i></div></div>
-<div class="chooser hidden" id="chooser" role="dialog" aria-label="Use this device as">
+<div class="chooser home hidden" id="chooser" role="dialog" aria-label="DinkyKong home" data-tab="play">
+ <header class="home-top">
+  <img src="icons/dinkykong-logo.png" alt="DinkyKong Pickleball Club">
+  <b class="home-word">DINKY<span>KONG</span></b>
+  <span class="home-sp"></span>
+  <button class="home-me-chip" id="homeMeChip" type="button" aria-label="Your profile"></button>
+ </header>
+ <div class="home-cols">
+ <section class="home-col home-play" id="homePlay" aria-label="Play">
   <div class="dk-anim" id="dkAnim" aria-hidden="true">
     <span class="dk-glow"></span>
     <video class="dk-video" id="dkVideo" muted loop playsinline preload="auto" poster="icons/dinkykong-logo.png"></video>
   </div>
-  <h1>Use this device as</h1>
+  <h1 class="home-h">Play</h1>
   <div class="chooser-opts">
     <button class="chooser-opt primary" id="asDisplay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><b>Scoreboard</b><span>TV · tablet · laptop</span></button>
     <button class="chooser-opt" id="asRemote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><b>Remote</b><span>Phone · scan the scoreboard</span></button>
@@ -49,6 +58,35 @@
   <p class="chooser-count" id="chooserCount">Starting as Scoreboard in 30 s</p>
   <button class="install-pill hidden" id="installApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install app on this phone, TV or laptop</button>
   <p class="install-help hidden" id="installHelp"></p>
+ </section>
+ <section class="home-col home-feed" id="homeFeed" aria-label="Community">
+  <div class="hf-head"><h2 class="home-h">Community</h2><div class="hf-tabs" role="tablist" aria-label="Feed filter"><button type="button" role="tab" data-f="all" class="on" aria-selected="true">All</button><button type="button" role="tab" data-f="members" aria-selected="false">Members</button><button type="button" role="tab" data-f="ann" aria-selected="false">Announcements</button></div></div>
+  <div class="hf-courts" id="hfCourts"></div>
+  <form class="hf-compose" id="hfCompose" autocomplete="off">
+   <div class="hf-av" id="hfMyAv" aria-hidden="true"></div>
+   <div class="hf-cbody">
+    <label class="sr" for="hfText">Share an update</label>
+    <textarea id="hfText" rows="1" maxlength="1000" placeholder="Share a match, a photo or an open play invite…"></textarea>
+    <div class="hf-prev hidden" id="hfPrev"><img id="hfPrevImg" alt="Photo to post"><button type="button" id="hfPrevX" aria-label="Remove photo">✕</button></div>
+    <div class="hf-crow">
+     <label class="hf-photo" title="Add a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 7"/></svg><span class="sr">Add photo</span><input type="file" id="hfFile" accept="image/*" hidden></label>
+     <label class="hf-ann hidden" id="hfAnnWrap"><input type="checkbox" id="hfAnn"> Announcement</label>
+     <label class="hf-ann hidden" id="hfPinWrap"><input type="checkbox" id="hfPin"> Pin</label>
+     <span class="hf-sp"></span>
+     <button type="submit" class="hf-post" id="hfPost">Post</button>
+    </div>
+   </div>
+   <button type="button" class="hf-join hidden" id="hfJoin">Sign in to post, like and comment</button>
+  </form>
+  <div class="hf-list" id="hfList" aria-live="polite"><div class="hf-empty">Loading the community…</div></div>
+ </section>
+ <section class="home-col home-me" id="homeMe" aria-label="Your profile"><h2 class="home-h">You</h2><div id="hmBody"></div></section>
+ </div>
+ <nav class="home-tabs" id="homeTabs" aria-label="Home sections">
+  <button type="button" data-t="play" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Play</button>
+  <button type="button" data-t="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Community</button>
+  <button type="button" data-t="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</button>
+ </nav>
 </div>
 <main class="display" id="display">
   <header class="d-top">
@@ -192,5 +230,6 @@
 <script src="js/link.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/display.js"></script>
+<script src="js/social.js"></script>
 </body>
 </html>
