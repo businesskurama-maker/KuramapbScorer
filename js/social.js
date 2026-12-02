@@ -57,7 +57,7 @@
     const badge = (c) => c.logo_url ? '<span class="hf-cb logo"><img src="' + esc(c.logo_url) + '" alt="' + esc(c.name) + ' logo" loading="lazy"></span>'
       : '<span class="hf-cb" style="background:' + esc(c.color) + '">' + esc(c.badge || initials(c.name)) + '</span>';
     $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '" target="_blank" rel="noopener">' + badge(c) + '<span class="hf-ct"><b>' + esc(c.name) + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
-      + (admin ? '<button type="button" class="hf-court add" id="hfCourtAdd">+ Add court link</button>' : '');
+      + (admin ? '<button type="button" class="hf-court add" id="hfCourtAdd" title="Add a court link">＋<span>Add court</span></button>' : '');
     $('hfCourts').classList.toggle('hidden', !list.length && !admin);
     if (admin) $('hfCourtAdd').onclick = addCourt;
   }
@@ -332,7 +332,8 @@
   function renderMe() {
     const b = $('hmBody');
     $('homeMeChip').innerHTML = member ? avatar(member, 'hf-av sm') + '<span>' + esc(member.name.split(' ')[0]) + '</span>' + (ppl && ppl.requests ? '<i class="hm-dot" title="Buddy requests">' + ppl.requests + '</i>' : '') : me ? '<span>Create profile</span>' : '<span>Sign in</span>';
-    $('hfMyAv').innerHTML = member ? avatar(member) : '';
+    $('hfMyAv').innerHTML = member ? avatar(member, 'hf-av') : '';
+    $('hfMyAv').classList.toggle('on', !!member);
     $('hfCompose').classList.toggle('guest', !member);
     $('hfJoin').classList.toggle('hidden', !!member);
     $('hfJoin').textContent = me ? 'Create your profile to post, like and comment' : 'Sign in to post, like and comment';
