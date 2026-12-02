@@ -564,3 +564,4 @@ article.hf-post .hf-ph .hf-av { width: 40px; height: 40px; }
 .hf-sr small { font-size: 12px; color: var(--ink-2, #aab3cc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hf-sr.none { cursor: default; color: var(--ink-2, #aab3cc); font-size: 13px; }
 #hfFind { text-transform: none !important; letter-spacing: 0; }
+@media (max-width: 760px) { .hf-courts, .sc-strip { scroll-behavior: auto; scroll-snap-type: none; } }

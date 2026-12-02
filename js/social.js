@@ -763,6 +763,34 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('#hfSearch')) close(); });
   })();
 
+  /* ---------- phones: partner courts and buddies' schedules drift slowly to the left ---------- */
+  (function () {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const SPEED = 18;   // px per second
+    const st = new WeakMap();
+    const touch = (el) => { const s = st.get(el) || {}; s.hold = performance.now() + 4000; st.set(el, s); };
+    ['pointerdown', 'touchstart', 'wheel', 'mouseenter', 'focusin'].forEach((ev) => home.addEventListener(ev, (e) => {
+      const el = e.target.closest && e.target.closest('.hf-courts, .sc-strip'); if (el) touch(el);
+    }, { passive: true, capture: true }));
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (!document.hidden && !home.classList.contains('hidden') && matchMedia('(max-width: 760px)').matches) {
+        document.querySelectorAll('.hf-courts, .sc-strip').forEach((el) => {
+          const max = el.scrollWidth - el.clientWidth; if (max < 8 || !el.offsetParent) return;
+          const s = st.get(el) || { pos: el.scrollLeft, hold: now + 1500 }; st.set(el, s);
+          if (now < s.hold) { s.pos = el.scrollLeft; return; }
+          if (s.back) { if (el.scrollLeft <= 1) { s.back = false; s.pos = 0; s.hold = now + 1800; } return; }
+          s.pos = Math.max(s.pos, el.scrollLeft) + SPEED * dt;
+          if (s.pos >= max) { el.scrollLeft = max; s.hold = now + 2200; s.back = true; setTimeout(() => el.scrollTo({ left: 0, behavior: 'smooth' }), 2000); return; }
+          el.scrollLeft = s.pos;
+        });
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+
   /* ---------- boot ---------- */
   async function whoAmI() {
     me = PBAuth.user || null; admin = !!(PBAuth.profile && PBAuth.profile.is_admin);
