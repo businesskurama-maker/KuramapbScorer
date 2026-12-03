@@ -113,7 +113,7 @@
     claim: (code) => rpc('dk_op_claim', { p_code: code }),
     state: (id, sec) => rpc('dk_op_state', { p_id: id, p_secret: sec || null }),
     remove: (id, sec, member) => rpc('dk_op_remove', { p_id: id, p_secret: sec || null, p_member: member }),
-    record: (id, sec, ext, kind, a, b, winner, sa, sb) => rpc('dk_op_record', { p_id: id, p_secret: sec || null, p_ext: String(ext), p_kind: kind === 'S' ? 'S' : 'D', p_a: a || [], p_b: b || [], p_winner: winner, p_sa: sa == null || sa === '' ? null : +sa, p_sb: sb == null || sb === '' ? null : +sb }),
+    record: (id, sec, ext, kind, a, b, winner, sa, sb, games, scoring) => rpc('dk_op_record', { p_id: id, p_secret: sec || null, p_ext: String(ext), p_kind: kind === 'S' ? 'S' : 'D', p_a: a || [], p_b: b || [], p_winner: winner, p_sa: sa == null || sa === '' ? null : +sa, p_sb: sb == null || sb === '' ? null : +sb, p_games: Array.isArray(games) && games.length ? games : null, p_scoring: scoring || null }),
     unrecord: (id, sec, ext) => rpc('dk_op_unrecord', { p_id: id, p_secret: sec || null, p_ext: String(ext) }),
     end: (id, sec) => rpc('dk_op_end', { p_id: id, p_secret: sec || null }),
     rankOf: (member, kind) => rpc('dk_rank_of', { p_member: member, p_kind: kind })

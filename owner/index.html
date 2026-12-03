@@ -160,6 +160,24 @@
   .alert-card.on .alert-txt span { display: none; }
   .ven-h { margin: 18px 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
 
+
+  /* DUPR (admin) */
+  .du-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .du-step { display: flex; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+  .du-step i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink-3); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; color: #07110a; }
+  .du-step.ok i { background: var(--ball); border-color: var(--ball); }
+  .du-step b { display: block; font-size: 13.5px; } .du-step span { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--ink-3); }
+  .du-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .du-ctrl .vx-seg { margin-left: 0; }
+  .du-loc { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
+  .du-loc .text-in { height: 34px; width: 180px; font-size: 13px; }
+  .du-list { display: flex; flex-direction: column; }
+  .du-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .du-row:first-child { border-top: 0; }
+  .du-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .du-m b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .du-m b i { font-style: normal; color: var(--ink-3); font-weight: 600; }
+  .du-m span { font-size: 12.5px; color: var(--ink-2); } .du-m small { font-size: 12px; color: var(--ink-3); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  @media (max-width: 720px) { .du-steps { grid-template-columns: 1fr; } .du-loc { width: 100%; } .du-loc .text-in { flex: 1; width: auto; } .du-row { flex-wrap: wrap; } }
   /* Court Booking venues (admin) */
   .vx { display: flex; flex-direction: column; gap: 14px; font-family: 'Josefin Sans', system-ui, sans-serif; }
   .vx.hidden { display: none; }
@@ -244,7 +262,7 @@
   }
   @media (max-width: 560px) { .vx-card { padding: 14px; } .vx-kpi b { font-size: 28px; } }
   /* tabs */
-  .o-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--line); position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 15; }
+  .o-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--line); position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 15; }
   .o-tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
   .o-tabs button svg { width: 18px; height: 18px; flex: none; }
   .o-tabs button.on { background: var(--ball); color: #071006; }
@@ -287,6 +305,7 @@
     .install-owner span { display: none; }
     .o-who { max-width: 44vw; padding: 0 10px; }
     .o-tabs { position: fixed; top: auto; left: 0; right: 0; bottom: 0; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; background: rgba(9,14,32,.97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .o-tabs { grid-template-columns: repeat(7, 1fr); }
     .o-tabs button { flex-direction: column; gap: 3px; height: 54px; font-size: 9.5px; letter-spacing: .08em; border-radius: 12px; }
     .o-tabs button svg { width: 22px; height: 22px; }
     .o-tabs button.on { background: rgba(57,255,20,.12); color: var(--ball); }
@@ -531,6 +550,7 @@
       <button role="tab" data-view="trial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7V5h8v2M3 12h18"/></svg><span>LIVE codes</span></button>
       <button role="tab" data-view="bb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3.5 3.5 3.5 9.3 0 12.8M18.4 5.6c-3.5 3.5-3.5 9.3 0 12.8"/></svg><span>Basketball</span></button>
     <button role="tab" data-view="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg><span>Venues</span><i class="tab-badge zero" id="tabVen">0</i></button>
+    <button role="tab" data-view="dupr"><img src="icons/dupr.webp" alt="" width="17" height="17" style="border-radius:4px"><span>DUPR</span><i class="tab-badge zero" id="tabDupr">0</i></button>
     </nav>
 
     <section class="card o-view" data-view="don">
@@ -626,6 +646,29 @@
       </div>
       <p class="vx-foot">Owners choose a package — 1 month, 3 months (3% off), 6 months (6% off) or 1 year (10% off) at ₱188 per court per month. <b>PayPal</b> payments are confirmed with PayPal and applied automatically. <b>InstaPay</b> payments wait here: check the last 6 digits of the reference in your bank app before approving. New venues get a 7-day trial; after expiry there is a 2-day grace period, then online booking closes. Only venues you mark <b>Featured</b> (and that are open) appear on the Home screen.</p>
     </section>
+    <section class="o-view hidden vx" data-view="dupr">
+      <div class="vx-head">
+        <div><h2>DUPR</h2><p>Official DUPR connection for members, and ranked games sent to DUPR automatically</p></div>
+        <span class="vx-pill" id="duEnvPill">—</span>
+      </div>
+      <div class="vx-kpis" id="duKpis"></div>
+      <div class="vx-card">
+        <div class="vx-card-h"><h3>Readiness</h3></div>
+        <div class="du-steps" id="duSteps"></div>
+        <div class="du-ctrl">
+          <label class="vx-switch" title="Turn DUPR on for members"><input type="checkbox" id="duOn"><span></span><em>DUPR is on</em></label>
+          <div class="vx-seg" id="duEnv"><button data-env="uat">Test (UAT)</button><button data-env="prod">Live</button></div>
+          <label class="du-loc">Location sent with matches <input id="duLoc" maxlength="80" class="text-in" data-nocaps style="text-transform:none"></label>
+          <button class="vx-btn ghost" id="duHook">Register rating webhook</button>
+          <button class="vx-btn" id="duFlush">Send ready matches now</button>
+        </div>
+      </div>
+      <div class="vx-card">
+        <div class="vx-card-h"><h3>Ranked games for DUPR</h3></div>
+        <div id="duList" class="du-list"></div>
+      </div>
+      <p class="vx-foot">A ranked game goes to DUPR only when every player (2 or 4) is a DinkyKong member who connected DUPR through DUPR’s own login — DUPR does not allow typed-in IDs. Games wait 30 minutes so a scorer can still undo them; undone games already on DUPR are deleted there too. Guest players, missing scores or tied games are skipped.</p>
+    </section>
   </div>
 </main>
 <script src="js/config.js"></script>
@@ -682,6 +725,54 @@
   $('bbShare').onclick = () => last && copy('Your DinkyKong Basketball LIVE OBS pass code (' + label(last.days) + '): ' + last.code + '\nOpen dinkykong.pro/basketball.html, sign in, tap “Enter pass code”. Works once, within 30 days.', $('bbShare'));
   document.addEventListener('click', (e) => { const t = e.target.closest('.o-tabs [data-view="bb"]'); if (t) setTimeout(load, 50); });
   setTimeout(load, 2500);
+})();
+</script>
+<script>
+/* DUPR (admin) */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const when = (d) => d ? new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  const ST = { queued: ['trial', 'Waiting'], sent: ['ok', 'On DUPR'], failed: ['off', 'Failed'], skipped: ['', 'Not sent'], cancelled: ['', 'Undone'], delete: ['warn', 'Deleting'], deleted: ['', 'Deleted on DUPR'] };
+  let cfg = null, info = null;
+  const kpi = (k, v, sub, tone) => '<div class="vx-kpi ' + (tone || '') + '"><small>' + k + '</small><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
+  const step = (ok, t, sub) => '<div class="du-step ' + (ok ? 'ok' : '') + '"><i>' + (ok ? '✓' : '') + '</i><div><b>' + t + '</b><span>' + sub + '</span></div></div>';
+  async function load() {
+    if (!window.PBAuth || !PBAuth.client || !PBAuth.user) return;
+    const sb = PBAuth.client;
+    const [a, c] = await Promise.all([sb.rpc('dk_dupr_admin'), sb.functions.invoke('dupr', { body: { action: 'config' } }).catch(() => ({ data: null }))]);
+    if (a.error) return;
+    info = a.data; cfg = c.data || {};
+    const st = info.settings || {}, n = info.counts || {};
+    $('duEnvPill').textContent = (st.env === 'prod' ? 'Live' : 'Test (UAT)') + ' · ' + (st.enabled ? 'On' : 'Off');
+    $('duEnvPill').className = 'vx-pill ' + (st.enabled ? 'ok' : '');
+    const fails = n.failed || 0, tb = $('tabDupr'); tb.textContent = fails; tb.classList.toggle('zero', !fails);
+    $('duKpis').innerHTML = kpi('Members connected', info.linked || 0, 'through DUPR login', 'ok') + kpi('Sent to DUPR', (n.sent || 0), (n.deleted || 0) + ' deleted after undo')
+      + kpi('Waiting', (n.queued || 0), 'sent every 10 minutes', 'trial') + kpi('Failed', fails, (n.skipped || 0) + ' not eligible', fails ? 'warn' : '');
+    $('duSteps').innerHTML = step(true, 'Ranked games prepared', 'Every ranked game is checked and queued for DUPR (players, game scores, rally or side-out).')
+      + step(!!cfg.keys, 'DUPR keys saved', cfg.keys ? 'DUPR_CLIENT_KEY and DUPR_CLIENT_SECRET are set.' : 'When DUPR approves DinkyKong, save DUPR_CLIENT_KEY and DUPR_CLIENT_SECRET in Supabase → Edge Functions → Secrets.')
+      + step(!!st.webhook_registered_at, 'Rating webhook registered', st.webhook_registered_at ? 'Since ' + when(st.webhook_registered_at) + ' — ratings update by themselves.' : 'Press “Register rating webhook” once the keys are saved.')
+      + step(!!st.enabled, 'Turned on for members', st.enabled ? 'Members see “Connect your DUPR account” on their profile.' : 'Switch on when testing is done. Members then see the Connect DUPR button.');
+    $('duOn').checked = !!st.enabled; $('duOn').disabled = !cfg.keys;
+    $('duEnv').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.env === st.env));
+    if (document.activeElement !== $('duLoc')) $('duLoc').value = st.location || '';
+    $('duHook').disabled = !cfg.keys; $('duFlush').disabled = !cfg.keys || !st.enabled;
+    const rows = info.recent || [];
+    $('duList').innerHTML = rows.length ? rows.map((r) => { const s = ST[r.status] || ['', r.status]; const g = (r.games || []).map((x) => x[0] + '–' + x[1]).join(', ');
+      return '<div class="du-row"><div class="du-m"><b>' + esc(r.team_a || 'Team A') + ' <i>vs</i> ' + esc(r.team_b || 'Team B') + '</b><span>' + (r.kind === 'S' ? 'Singles' : 'Doubles') + (g ? ' · ' + esc(g) : '') + ' · ' + when(r.created_at) + (r.match_code ? ' · DUPR ' + esc(r.match_code) : '') + '</span>' + (r.reason ? '<small>' + esc(r.reason) + '</small>' : '') + '</div>'
+        + '<span class="vx-pill ' + s[0] + '">' + s[1] + '</span>' + (r.status === 'failed' ? '<button class="vx-btn sm ghost" data-retry="' + r.id + '">Retry</button>' : '') + '</div>'; }).join('')
+      : '<div class="vx-empty sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><b>No ranked games yet</b><span>Ranked scoreboard and open-play games will appear here with their DUPR status.</span></div>';
+  }
+  const set = async (p) => { const st = info.settings || {}; const { error } = await PBAuth.client.rpc('dk_dupr_admin_set', { p_enabled: p.enabled == null ? st.enabled : p.enabled, p_env: p.env || st.env, p_location: p.location || st.location }); if (error) alert('Could not save: ' + error.message); load(); };
+  $('duOn').onchange = (e) => { if (e.target.checked && !confirm('Turn DUPR on?\n\nMembers will see “Connect your DUPR account”, and ranked games with all players connected will be sent to DUPR (' + ((info.settings || {}).env === 'prod' ? 'LIVE' : 'test / UAT') + ').')) { e.target.checked = false; return; } set({ enabled: e.target.checked }); };
+  $('duEnv').addEventListener('click', (e) => { const b = e.target.closest('[data-env]'); if (!b) return; if (b.dataset.env === 'prod' && !confirm('Switch to LIVE DUPR? Use this only with your production keys from DUPR.')) return; set({ env: b.dataset.env }); });
+  $('duLoc').onchange = () => set({ location: $('duLoc').value.trim() });
+  const call = async (action, btn, okMsg) => { btn.disabled = true; try { const { data, error } = await PBAuth.client.functions.invoke('dupr', { body: { action } }); if (error || !data || !data.ok) throw new Error((data && data.error) || 'failed'); alert(okMsg(data)); } catch (x) { alert('DUPR: ' + x.message); } btn.disabled = false; load(); };
+  $('duHook').onclick = () => call('register-webhook', $('duHook'), (d) => 'Webhook registered. ' + d.subscribed + ' connected member(s) subscribed to rating updates.');
+  $('duFlush').onclick = () => call('flush', $('duFlush'), (d) => d.off ? 'DUPR is off.' : 'Sent ' + d.sent + ', failed ' + d.failed + ', deleted ' + d.deleted + '.');
+  $('duList').addEventListener('click', async (e) => { const b = e.target.closest('[data-retry]'); if (!b) return; b.disabled = true; await PBAuth.client.rpc('dk_dupr_admin_retry', { p_id: Number(b.dataset.retry) }); load(); });
+  document.addEventListener('click', (e) => { if (e.target.closest('.o-tabs [data-view="dupr"]')) setTimeout(load, 50); });
+  setTimeout(load, 3000); setInterval(load, 120000);
 })();
 </script>
 <script>

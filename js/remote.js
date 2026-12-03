@@ -1343,7 +1343,7 @@
     if (b.dataset.rk === 'start') { if (st && !st.matchOver && (st.score[0] + st.score[1] + st.games[0] + st.games[1]) > 0 && !confirm('Start a new ranked match? The current score resets.')) return; openTeamWiz('new'); rkWant = true; rkPaintToggle(); return; }
     if (b.dataset.rk === 'me') {   // the scorer plays too: join a spot from this phone, with the same consent as a scan
       const n = +b.dataset.n;
-      if (!confirm('Join this ranked game as P' + n + '?\n\nThe result will be recorded to your DinkyKong ranking (' + (rkm.mode === 'S' ? 'singles' : 'doubles') + '), and your name and rating are shown on the scoreboard. Wins raise your rating, losses lower it.\n\nTap OK to agree and join.')) return;
+      if (!confirm('Join this ranked game as P' + n + '?\n\nThe result will be recorded to your DinkyKong ranking (' + (rkm.mode === 'S' ? 'singles' : 'doubles') + '), and your name and rating are shown on the scoreboard. Wins raise your rating, losses lower it. If every player has connected DUPR, the result is also sent to DUPR.\n\nTap OK to agree and join.')) return;
       b.disabled = true;
       try { await PBRank.join(rkm.code, n, true); flash('★ You joined as P' + n); rkRefresh(); }
       catch (x) { b.disabled = false; flash(x.code === 'NOT_MEMBER' ? 'Create your DinkyKong player profile first (dinkykong.pro → You)' : PBRank.msg(x)); }
@@ -1365,7 +1365,7 @@
       done.push(s.id); store.set(RKM, rkm); rkSend();
       if (!a.length && !b.length) return;
       const gw = (t) => (s.gameLog || []).filter((g) => g.winner === t).length;
-      PBRank.record(rkm.id, null, s.id, single ? 'S' : 'D', a, b, s.winner === 1 ? 1 : 0, gw(0), gw(1))
+      PBRank.record(rkm.id, null, s.id, single ? 'S' : 'D', a, b, s.winner === 1 ? 1 : 0, gw(0), gw(1), (s.gameLog || []).slice(0, 5).map((g) => [g.a, g.b]), s.settings && s.settings.scoring === 'rally' ? 'RALLY' : 'SIDEOUT')
         .then((r) => { if (r && r.delta_a != null) flash('★ Ranking recorded · ' + (r.delta_a >= 0 ? '+' : '') + r.delta_a + ' / ' + (r.delta_b >= 0 ? '+' : '') + r.delta_b); })
         .catch((x) => { rkm.done = rkm.done.filter((y) => y !== s.id); store.set(RKM, rkm); flash(PBRank.msg(x)); });
     } else if (!s.matchOver && done.indexOf(s.id) >= 0) {

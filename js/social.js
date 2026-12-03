@@ -249,7 +249,7 @@
     b.innerHTML = '<div class="rk-consent"><h3>★ Ranked game</h3>'
       + (x.slot ? '<div class="rk-c-spot"><b>P' + x.slot + '</b><span>' + (x.slot <= 2 ? 'Left team' : 'Right team') + (info.mode === 'S' ? ' · singles' : ' · doubles') + (info.name ? '<br><small>' + esc(info.name) + '</small>' : '') + '</span></div>'
         : '<div class="rk-c-spot"><span><b style="font-size:20px">' + esc(info.name || (match ? 'Scoreboard match' : 'Open play')) + '</b><br><small>' + (match ? 'Scoreboard match' : 'Open play') + (info.host ? ' · host @' + esc(info.host.handle) : '') + '</small></span></div>')
-      + '<p>This is a <b>ranking recording</b> game. By joining you agree that:</p><ul><li>the result of ' + (match ? 'this match' : 'every game you play in this session') + ' is recorded to your DinkyKong ranking (' + (info.mode === 'S' ? 'singles' : 'doubles') + '),</li><li>your name and rating are shown on the scoreboard and on DinkyKong,</li><li>wins raise your rating and losses lower it.</li></ul>'
+      + '<p>This is a <b>ranking recording</b> game. By joining you agree that:</p><ul><li>the result of ' + (match ? 'this match' : 'every game you play in this session') + ' is recorded to your DinkyKong ranking (' + (info.mode === 'S' ? 'singles' : 'doubles') + '),</li><li>your name and rating are shown on the scoreboard and on DinkyKong,</li><li>wins raise your rating and losses lower it,</li><li>if every player has connected DUPR, the result is also sent to DUPR (about 30 minutes after the match).</li></ul>'
       + (taken ? '<p style="color:#ff9b8f">Spot P' + x.slot + ' is already taken by another player. If that is wrong, ask the scorer to free it.</p>' : '')
       + '<div class="hm-row"><button type="button" class="hm-btn" id="rkAgree">I agree, join</button><button type="button" class="hm-btn ghost" id="rkNo">Cancel</button></div></div>';
     $('rkNo').onclick = () => { closeSheet(); toast('Not joined'); };
@@ -349,7 +349,7 @@
     }
     if (!member || editing) { b.innerHTML = formHtml(); bindForm(); return; }
     const m = member;
-    b.innerHTML = profileHtml(m, { mine: true, counts: ppl || {}, posts: stats ? stats.posts : null, results: stats ? stats.results : 0 }) + ratingsHtml(m, ratings);
+    b.innerHTML = profileHtml(m, { mine: true, counts: ppl || {}, posts: stats ? stats.posts : null, results: stats ? stats.results : 0 }) + ratingsHtml(m, ratings, true);
     $('hmEdit').onclick = () => { editing = true; renderMe(); };
     $('hmScan').onclick = openScanner;
     $('hmOut').onclick = async () => { if (confirm('Sign out of DinkyKong on this device?')) await PBAuth.signOut(); };
@@ -491,14 +491,18 @@
   };
   const RECLUB_RE = /^https:\/\/([a-z0-9-]+\.)*reclub\.co(\/[^\s<>"]*)?$/i;
   function rateCell(label, val, sub, cls) { return '<div class="pf-rc"><small>' + label + '</small>' + (val ? '<b class="' + cls + '">' + val + '</b>' : '<b class="na">–</b>') + '<i>' + esc(sub) + '</i></div>'; }
-  function ratingsHtml(m, r) {
+  let duprCfg = null;
+  function ratingsHtml(m, r, mine) {
     const dk = (x) => (x && x.games ? [x.rating, (x.rank ? '#' + x.rank + ' · ' : '') + x.wins + 'W ' + x.losses + 'L'] : [null, 'Unranked']);
     const d = dk(r && r.D), s = dk(r && r.S), du = !!m.dupr_id;
     const head = (logo, name, sub, tag) => '<div class="pf-rh"><img class="pf-rlogo" src="' + logo + '" alt="" width="30" height="30"><div class="pf-rt"><b>' + name + (tag || '') + '</b><small>' + sub + '</small></div></div>';
     return '<section class="pf-card pf-rates" aria-label="Ratings">'
       + '<div class="pf-rgrp">' + head('icons/dk-badge.webp', 'DinkyKong', 'Local ranking', '') + '<div class="pf-rrow">' + rateCell('Doubles', d[0], d[1], 'g') + rateCell('Singles', s[0], s[1], 'c') + '</div></div>'
-      + '<div class="pf-rgrp">' + head('icons/dupr.webp', 'DUPR', du ? 'Official rating' : 'Official rating', du ? '' : '<em>Soon</em>') + '<div class="pf-rrow">'
-      + rateCell('Doubles', m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : null, du ? 'Verified' : 'Not linked', 'g') + rateCell('Singles', m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : null, du ? 'Verified' : 'Not linked', 'c') + '</div></div></section>';
+      + '<div class="pf-rgrp">' + head('icons/dupr.webp', 'DUPR', du ? 'Official rating · ID ' + esc(m.dupr_id) : 'Official rating',
+        mine && du ? '<button type="button" class="pf-dupr-x" data-dupr="unlink">Disconnect</button>' : mine && duprCfg && duprCfg.ready ? '' : du ? '' : '<em>Soon</em>')
+      + (mine && !du && duprCfg && duprCfg.ready
+        ? '<div class="pf-rrow pf-dupr-cta"><button type="button" class="pf-dupr-go" data-dupr="link" title="Log in with DUPR to show your official rating and send your ranked games to DUPR"><img src="icons/dupr.webp" alt="" width="18" height="18">Connect DUPR</button></div>'
+        : '<div class="pf-rrow">' + rateCell('Doubles', m.dupr_doubles ? Number(m.dupr_doubles).toFixed(3) : null, du ? 'Verified' : 'Not linked', 'g') + rateCell('Singles', m.dupr_singles ? Number(m.dupr_singles).toFixed(3) : null, du ? 'Verified' : 'Not linked', 'c') + '</div>') + '</div></section>';
   }
   function featGrid(m, mine) {
     const f = (m.featured || []).slice(0, 4);
@@ -732,6 +736,42 @@
     render(); renderMe(); loadMe(); toast('Deleted');
     return true;
   }
+  /* ---------- DUPR: connect only through DUPR's own login (no typed IDs) ---------- */
+  async function duprConfig() {
+    if (duprCfg) return duprCfg;
+    try { const { data } = await sb.functions.invoke('dupr', { body: { action: 'config' } }); duprCfg = data || { ready: false }; } catch (e) { duprCfg = { ready: false }; }
+    return duprCfg;
+  }
+  let duprListen = null;
+  function duprConnect() {
+    if (!duprCfg || !duprCfg.ready || !duprCfg.loginUrl) { toast('DUPR connection opens soon'); return; }
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
+    b.innerHTML = '<div class="dp-login"><div class="dp-h"><img src="icons/dupr.webp" alt="" width="28" height="28"><div><b>Connect DUPR</b><small>Log in with your DUPR account and allow DinkyKong to see your DUPR ID and ratings.</small></div></div>'
+      + '<iframe src="' + esc(duprCfg.loginUrl) + '" title="DUPR login" allow="payment" class="dp-frame"></iframe>'
+      + '<p class="dp-fine">No DUPR account yet? <a href="https://dashboard.dupr.com/signup" target="_blank" rel="noopener">Sign up free at DUPR</a>, then come back.</p></div>';
+    if (duprListen) window.removeEventListener('message', duprListen);
+    duprListen = async (ev) => {
+      if (!/(^|\.)dupr\.(gg|com)$/.test(new URL(ev.origin).hostname)) return;
+      let d = ev.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+      if (!d || !d.userToken) return;
+      window.removeEventListener('message', duprListen); duprListen = null;
+      b.innerHTML = '<div class="dp-login"><div class="dp-wait">Connecting your DUPR account…</div></div>';
+      try {
+        const { data, error } = await sb.functions.invoke('dupr', { body: { action: 'link', userToken: d.userToken, refreshToken: d.refreshToken || '' } });
+        if (error || !data || !data.ok) throw new Error((data && data.error) || 'DUPR could not confirm your account');
+        closeSheet(); toast('DUPR connected ✓ ' + data.duprId + (data.basic === false ? ' · your DUPR account is restricted' : ''));
+        await loadMe(); renderMe();
+      } catch (x) { b.innerHTML = '<div class="dp-login"><div class="dp-wait bad">' + esc(x.message) + '</div><button type="button" class="hm-btn" data-dupr="link">Try again</button></div>'; }
+    };
+    window.addEventListener('message', duprListen);
+  }
+  async function duprUnlink() {
+    if (!confirm('Disconnect your DUPR account from DinkyKong?\n\nYour DUPR rating will no longer show here, and new ranked games will not be sent to DUPR.')) return;
+    try { const { data, error } = await sb.functions.invoke('dupr', { body: { action: 'unlink' } }); if (error || !data || !data.ok) throw new Error('x'); toast('DUPR disconnected'); await loadMe(); renderMe(); }
+    catch (e) { toast('Could not disconnect — try again'); }
+  }
+  document.addEventListener('click', (e) => { const x = e.target.closest('[data-dupr]'); if (!x) return; if (x.dataset.dupr === 'link') duprConnect(); else duprUnlink(); });
+
   // featured thumbnails + album buttons anywhere in the home
   home.addEventListener('click', (e) => {
     const x = e.target.closest('[data-fz],[data-album]'); if (!x) return;
@@ -805,6 +845,7 @@
   (async () => {
     try { await PBAuth.init(); } catch (e) { $('hfList').innerHTML = '<div class="hf-empty">The community needs an internet connection.</div>'; return; }
     sb = PBAuth.client; if (!sb) return;
+    duprConfig().then((c) => { if (c && c.ready && member) renderMe(); });
     await whoAmI();
     loadCourts(); load(true);
     let was = me && me.id;

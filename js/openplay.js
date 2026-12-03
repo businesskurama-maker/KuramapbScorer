@@ -367,7 +367,7 @@
     syncing = (async () => {
       for (const m of todo.slice().reverse()) {
         try {
-          const r = await PBRank.record(on.id, on.secret, S.sid + '-g' + m.no, S.mode === 'singles' ? 'S' : 'D', m.ma, m.mb, m.winner, m.score ? m.score[0] : null, m.score ? m.score[1] : null);
+          const r = await PBRank.record(on.id, on.secret, S.sid + '-g' + m.no, S.mode === 'singles' ? 'S' : 'D', m.ma, m.mb, m.winner, m.score ? m.score[0] : null, m.score ? m.score[1] : null, m.score ? [[m.score[0], m.score[1]]] : null, S.scoring === 'rally' ? 'RALLY' : 'SIDEOUT');
           const live = S.log.find((x) => x.no === m.no); if (live) { live.rk = 1; if (r && r.delta_a != null) live.d = [r.delta_a, r.delta_b]; }
         } catch (e) { break; }
       }
