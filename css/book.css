@@ -210,3 +210,5 @@ svg { flex: none; }
 @media (max-width: 600px) { #bkMe { max-width: 110px; } }
 .bk-slot b { white-space: nowrap; }
 @media (max-width: 600px) { .bk-slot b { font-size: 13px; } }
+/* photo dots sit top-right on phones so they never cross the venue name */
+@media (max-width: 600px) { .bk-dots { left: auto; right: 14px; top: 12px; bottom: auto; transform: none; } }
