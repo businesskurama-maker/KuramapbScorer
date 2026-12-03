@@ -624,7 +624,7 @@
         <div class="vx-card-h"><h3>Recent venue payments</h3></div>
         <div id="venHist"></div>
       </div>
-      <p class="vx-foot">Owners pay the InstaPay QR and send the last 6 digits of the reference — check it in your bank app before approving; approval pays their courts to the end of that month. New venues get a 7-day trial; after expiry there is a 2-day grace period, then online booking closes. Only venues you mark <b>Featured</b> (and that are open) appear on the Home screen.</p>
+      <p class="vx-foot">Owners choose a package — 1 month, 3 months (3% off), 6 months (6% off) or 1 year (10% off) at ₱188 per court per month. <b>PayPal</b> payments are confirmed with PayPal and applied automatically. <b>InstaPay</b> payments wait here: check the last 6 digits of the reference in your bank app before approving. New venues get a 7-day trial; after expiry there is a 2-day grace period, then online booking closes. Only venues you mark <b>Featured</b> (and that are open) appear on the Home screen.</p>
     </section>
   </div>
 </main>
@@ -693,6 +693,7 @@
   const day = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
   const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : day(d); };
   const KIND = { month: 'This month', next: 'Next month', topup: 'Court top-up' };
+  const PK = { 1: '1 month', 3: '3 months', 6: '6 months', 12: '1 year' };
   let venues = [], filter = 'all';
   const state = (v) => {
     const now = Date.now(), pu = v.paid_until ? new Date(v.paid_until).getTime() : 0, tr = new Date(v.trial_until).getTime();
@@ -735,11 +736,11 @@
     $('venPays').innerHTML = pend.length ? pend.map((p) => { const v = byId[p.venue_id] || { name: p.venue_name || 'Venue' }; return '<div class="vx-pay">'
       + '<span class="vx-logo">' + logo(v) + '</span><div class="vx-pay-t"><b>' + esc(v.name) + '</b><span>@' + esc(v.handle || '') + ' · ' + ago(p.created_at) + '</span></div>'
       + '<div class="vx-pay-ref"><small>Reference</small><b>' + esc(p.reference) + '</b></div>'
-      + '<div class="vx-pay-amt"><small>' + (KIND[p.kind] || esc(p.kind)) + ' · ' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + '</small><b>' + peso(p.amount) + '</b><span>until ' + day(p.period_end) + '</span></div>'
+      + '<div class="vx-pay-amt"><small>' + (p.kind === 'topup' ? 'Court top-up' : (PK[p.months] || '1 month')) + ' · ' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + '</small><b>' + peso(p.amount) + '</b><span>until ' + day(p.period_end) + '</span></div>'
       + '<div class="vx-pay-act"><button class="vx-btn ok" data-ok="' + p.id + '">Approve</button><button class="vx-btn ghost bad" data-no="' + p.id + '">Reject</button></div></div>'; }).join('')
       : '<div class="vx-empty sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><b>All caught up</b><span>Venue payments you need to check will appear here.</span></div>';
-    const hist = pays.filter((p) => p.status !== 'pending').slice(0, 8);
-    $('venHist').innerHTML = hist.length ? '<div class="vx-hist">' + hist.map((p) => { const v = byId[p.venue_id]; return '<div class="vx-h"><span>' + day(p.reviewed_at || p.created_at) + '</span><b>' + esc(v ? v.name : (p.venue_name || 'Deleted venue')) + '</b><span>' + (KIND[p.kind] || esc(p.kind)) + ' · ' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + ' · ref ' + esc(p.reference) + '</span><em class="vx-pill ' + (p.status === 'approved' ? 'ok' : 'off') + '">' + (p.status === 'approved' ? 'Approved' : 'Rejected') + '</em><b class="vx-h-amt">' + peso(p.amount) + '</b></div>'; }).join('') + '</div>'
+    const hist = pays.filter((p) => p.status === 'approved' || p.status === 'rejected').slice(0, 8);
+    $('venHist').innerHTML = hist.length ? '<div class="vx-hist">' + hist.map((p) => { const v = byId[p.venue_id]; return '<div class="vx-h"><span>' + day(p.reviewed_at || p.created_at) + '</span><b>' + esc(v ? v.name : (p.venue_name || 'Deleted venue')) + '</b><span>' + (p.kind === 'topup' ? 'Court top-up' : (PK[p.months] || '1 month')) + ' · ' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + ' · ' + (p.method === 'paypal' ? 'PayPal (automatic)' : 'ref ' + esc(p.reference)) + '</span><em class="vx-pill ' + (p.status === 'approved' ? 'ok' : 'off') + '">' + (p.status === 'approved' ? 'Approved' : 'Rejected') + '</em><b class="vx-h-amt">' + peso(p.amount) + '</b></div>'; }).join('') + '</div>'
       : '<p class="vx-muted">No venue payments yet.</p>';
     paintVenues();
   }

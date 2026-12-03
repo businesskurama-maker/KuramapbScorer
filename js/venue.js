@@ -23,7 +23,7 @@
   const ERR = {
     SLOT_TAKEN: 'That time is already booked', BAD_TIME: 'Check the time', NOT_ALLOWED: 'You can’t change that', ALREADY_DECIDED: 'Someone already answered this booking',
     BAD_REF: 'Enter the last 6 digits of the reference number', ALREADY_PENDING: 'Your last payment is still being checked', TOO_MANY_COURTS: 'Up to 30 courts per venue',
-    TOO_MANY_STAFF: 'Up to 2 staff per venue', IS_OWNER: 'You are already the owner', BAD_AMOUNT: 'Check the amount', dk_venues_slug_key: 'That link is already taken — try another',
+    TOO_MANY_STAFF: 'Up to 2 staff per venue', NOTHING_DUE: 'Nothing to pay right now', IS_OWNER: 'You are already the owner', BAD_AMOUNT: 'Check the amount', dk_venues_slug_key: 'That link is already taken — try another',
     duplicate: 'That one already exists', BAD_IMAGE: 'Upload the photo again', CONFIRM_SLUG: 'Type your page link name exactly to confirm', NO_COURT: 'That court was removed'
   };
   const errMsg = (e) => { const m = String((e && (e.message || e.details)) || e || ''); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : 'Something went wrong — check the internet connection'; };
@@ -515,34 +515,90 @@
   }
 
   /* ---------- Billing (owner) ---------- */
+  const PP_API = 'https://pixel8-photobooth.vercel.app/api/';
+  const PKG = { 1: ['1 month', 'Monthly'], 3: ['3 months', 'Quarterly'], 6: ['6 months', 'Half-year'], 12: ['1 year', 'Yearly'] };
+  let billMonths = 1, billMethod = 'qr', ppCfg = null;
   async function viewBilling() {
-    main('<div class="vn-head"><div><h1>Billing</h1><p class="bk-muted">₱188 per court per month · unlimited bookings · paid to DinkyKong by InstaPay QR.</p></div></div><div id="blBody"><div class="bk-loading"><span></span></div></div>');
-    const [{ data: q, error }, { data: hist }] = await Promise.all([sb.rpc('dk_venue_quote', { p_venue: V.id }), sb.from('dk_venue_payments').select('*').eq('venue_id', V.id).order('created_at', { ascending: false }).limit(24)]);
+    main('<div class="vn-head"><div><h1>Billing</h1><p class="bk-muted">₱188 per court per month · unlimited bookings · save up to 10% on longer packages.</p></div></div><div id="blBody"><div class="bk-loading"><span></span></div></div>');
+    const [{ data: q, error }, { data: hist }] = await Promise.all([sb.rpc('dk_venue_quote', { p_venue: V.id, p_months: billMonths }), sb.from('dk_venue_payments').select('*').eq('venue_id', V.id).in('status', ['pending', 'approved', 'rejected']).order('created_at', { ascending: false }).limit(24)]);
     if (!$('blBody')) return;
     if (error || !q) { $('blBody').innerHTML = '<div class="bk-empty sm">Couldn’t load billing. Try again.</div>'; return; }
     const s = status(), pend = (hist || []).find((p) => p.status === 'pending');
-    const what = { month: 'This month' + (q.days_left < q.days_in_month ? ' (prorated: ' + q.days_left + ' of ' + q.days_in_month + ' days)' : ''), next: 'Next month', topup: 'Added courts for the rest of this period' }[q.kind] || 'Subscription';
+    const plans = q.plans || [], topup = q.kind === 'topup';
+    const cur = plans.find((p) => p.months === billMonths) || plans[0] || {};
+    const pkgName = (m) => m ? PKG[m][0] : 'Court top-up';
     $('blBody').innerHTML = '<div class="vn-split"><div class="vn-col"><section class="bk-card vn-plan"><div class="bk-card-h"><h2>Your plan</h2><i class="vn-pill ' + s.k + '">' + esc(s.t) + '</i></div>'
       + '<div class="vn-stats">' + stat('Courts on page', activeCourts().length) + stat('Courts paid', V.courts_paid || 0) + stat('Paid until', V.paid_until ? dateLabel(V.paid_until) : '—') + '</div>'
-      + '<ul class="bk-info"><li>' + IC.cal + '<span>Each payment runs to the <b>end of the month</b>. After that you have a <b>2-day grace period</b>, then your page stays up but booking closes until you renew.</span></li>'
-      + '<li>' + IC.plus + '<span>Adding courts mid-month? Pay a small top-up for the remaining days.</span></li></ul></section>'
-      + '<section class="bk-card"><div class="bk-card-h"><h2>History</h2></div>' + ((hist || []).length ? '<table class="bk-rates"><thead><tr><th>Date</th><th>Courts</th><th>Amount</th><th>Status</th></tr></thead><tbody>'
-        + hist.map((p) => '<tr><td>' + dateLabel(p.created_at) + '<br><small class="bk-muted">Ref ' + esc(p.reference) + '</small></td><td>' + p.courts + '</td><td>' + peso(p.amount) + '</td><td><i class="st ' + ({ pending: 'w', approved: 'ok', rejected: 'no' }[p.status] || '') + '">' + ({ pending: 'Checking', approved: 'Paid', rejected: 'Rejected' }[p.status] || esc(p.status)) + '</i></td></tr>').join('') + '</tbody></table>' : '<p class="bk-muted">No payments yet.</p>') + '</section></div>'
-      + '<div class="vn-col"><section class="bk-card vn-pay"><div class="bk-card-h"><h2>' + (pend ? 'Payment being checked' : 'Pay now') + '</h2></div>'
-      + (pend ? '<p class="bk-muted">We received your reference <b>' + esc(pend.reference) + '</b> for ' + peso(pend.amount) + '. DinkyKong usually confirms within a few hours (8 AM – 10 PM).</p>'
-        : q.amount > 0 ? '<div class="vn-quote"><span>' + esc(what) + '</span><div><b>' + peso(q.amount) + '</b><small>' + q.courts + ' court' + (q.courts === 1 ? '' : 's') + ' × ₱' + q.rate + (q.kind !== 'next' && q.days_left < q.days_in_month ? ' × ' + q.days_left + '/' + q.days_in_month + ' days' : '') + ' · until ' + dateLabel(q.period_end) + '</small></div></div>'
-          + '<div class="bk-qr"><img src="/icons/instapay-qr.png" alt="DinkyKong InstaPay QR"><div class="bk-qr-t"><small>Scan with GCash, Maya or any bank app</small><b>' + peso(q.amount) + '</b><span>Pay exactly this amount</span></div>'
+      + '<ul class="bk-info"><li>' + IC.cal + '<span>Packages run to the <b>end of a month</b>. After that you have a <b>2-day grace period</b>, then your page stays up but booking closes until you renew.</span></li>'
+      + '<li>' + IC.card + '<span>If you haven’t paid for this month yet, it’s charged only for the days left. Paying ahead adds months after your current paid date.</span></li>'
+      + '<li>' + IC.plus + '<span>Adding courts later? Pay a small top-up for the extra courts until your paid date.</span></li></ul></section>'
+      + '<section class="bk-card"><div class="bk-card-h"><h2>History</h2></div>' + ((hist || []).length ? '<table class="bk-rates"><thead><tr><th>Date</th><th>Package</th><th>Amount</th><th>Status</th></tr></thead><tbody>'
+        + hist.map((p) => '<tr><td>' + dateLabel(p.created_at) + '<br><small class="bk-muted">' + (p.method === 'paypal' ? 'PayPal' : 'QR ref ' + esc(p.reference)) + '</small></td><td>' + pkgName(p.months) + '<br><small class="bk-muted">' + p.courts + ' court' + (p.courts === 1 ? '' : 's') + '</small></td><td>' + peso(p.amount) + '</td><td><i class="st ' + ({ pending: 'w', approved: 'ok', rejected: 'no' }[p.status] || '') + '">' + ({ pending: 'Checking', approved: 'Paid', rejected: 'Rejected' }[p.status] || esc(p.status)) + '</i></td></tr>').join('') + '</tbody></table>' : '<p class="bk-muted">No payments yet.</p>') + '</section></div>'
+      + '<div class="vn-col"><section class="bk-card vn-pay"><div class="bk-card-h"><h2>' + (pend ? 'Payment being checked' : topup ? 'Pay for your added courts' : 'Choose a package') + '</h2></div>'
+      + (pend ? '<p class="bk-muted">We received your InstaPay reference <b>' + esc(pend.reference) + '</b> for ' + peso(pend.amount) + ' (' + pkgName(pend.months) + '). DinkyKong usually confirms within a few hours (8 AM – 10 PM).</p>'
+        : !(cur.amount > 0) ? '<p class="bk-muted">Nothing to pay right now — you’re covered until ' + (V.paid_until ? dateLabel(V.paid_until) : 'the end of your trial') + '.</p>'
+        : (topup ? '' : '<div class="vn-pkgs" id="blPkgs">' + plans.map((p) => '<button type="button" class="vn-pkg' + (p.months === billMonths ? ' on' : '') + '" data-m="' + p.months + '">'
+            + (p.discount ? '<em>Save ' + p.discount + '%</em>' : '') + '<small>' + PKG[p.months][1] + '</small><b>' + peso(p.amount) + '</b>'
+            + (p.discount ? '<s>' + peso(p.full) + '</s>' : '<span>' + q.courts + ' court' + (q.courts === 1 ? '' : 's') + '</span>') + '<span>until ' + dateLabel(p.period_end) + '</span></button>').join('') + '</div>')
+          + '<div class="vn-quote"><span>' + (topup ? (q.courts - (V.courts_paid || 0)) + ' added court' + (q.courts - (V.courts_paid || 0) === 1 ? '' : 's') + ' until ' + dateLabel(cur.period_end) : esc(PKG[cur.months][0]) + ' · ' + q.courts + ' court' + (q.courts === 1 ? '' : 's') + (q.kind === 'month' && q.days_left < q.days_in_month ? '<br><small>this month prorated: ' + q.days_left + ' of ' + q.days_in_month + ' days</small>' : '')) + '</span>'
+          + '<div><b>' + peso(cur.amount) + '</b><small>' + (cur.discount ? cur.discount + '% off · ' : '') + 'until ' + dateLabel(cur.period_end) + '</small></div></div>'
+          + '<div class="vn-seg wide" id="blMeth"><button type="button" data-k="qr" class="' + (billMethod === 'qr' ? 'on' : '') + '">InstaPay QR</button><button type="button" data-k="paypal" class="' + (billMethod === 'paypal' ? 'on' : '') + '">PayPal</button></div>'
+          + '<div id="blQr" class="' + (billMethod === 'qr' ? '' : 'hidden') + '"><div class="bk-qr"><img src="/icons/instapay-qr.png" alt="DinkyKong InstaPay QR"><div class="bk-qr-t"><small>Scan with GCash, Maya or any bank app</small><b>' + peso(cur.amount) + '</b><span>Pay exactly this amount</span></div>'
           + '<label class="bk-f"><span>Last 6 digits of the reference number</span><input id="blRef" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456"></label></div>'
-          + '<button class="bk-btn wide" id="blGo">Send payment for checking</button><p class="bk-fine">Your page stays open while we check.</p>'
-        : '<p class="bk-muted">Nothing to pay right now — you’re covered until ' + (V.paid_until ? dateLabel(V.paid_until) : 'the end of your trial') + '.</p>') + '</section></div></div>';
+          + '<button class="bk-btn wide" id="blGo">Send payment for checking</button><p class="bk-fine">Checked by DinkyKong within a few hours. Your page stays open while we check.</p></div>'
+          + '<div id="blPp" class="' + (billMethod === 'paypal' ? '' : 'hidden') + '"><p class="bk-muted">Pay ' + peso(cur.amount) + ' with your PayPal account or a debit / credit card. Your plan is extended right after PayPal confirms — no waiting.</p><div id="blPpBtn" class="vn-ppbtn"><div class="bk-loading"><span></span></div></div></div>')
+      + '</section></div></div>';
+    document.querySelectorAll('#blPkgs [data-m]').forEach((b) => { b.onclick = () => { billMonths = Number(b.dataset.m); viewBilling(); }; });
+    document.querySelectorAll('#blMeth [data-k]').forEach((b) => { b.onclick = () => { billMethod = b.dataset.k; document.querySelectorAll('#blMeth [data-k]').forEach((x) => x.classList.toggle('on', x === b)); $('blQr').classList.toggle('hidden', billMethod !== 'qr'); $('blPp').classList.toggle('hidden', billMethod !== 'paypal'); if (billMethod === 'paypal') mountPayPal(cur, topup); }; });
     if ($('blGo')) $('blGo').onclick = async () => {
       const ref = $('blRef').value.replace(/\D/g, '');
       if (ref.length !== 6) return toast('Enter the last 6 digits of the reference number');
       $('blGo').disabled = true;
-      const { error: e2 } = await sb.rpc('dk_venue_pay', { p_venue: V.id, p_ref: ref });
+      const { error: e2 } = await sb.rpc('dk_venue_pay', { p_venue: V.id, p_ref: ref, p_months: topup ? 1 : billMonths });
       if (e2) { $('blGo').disabled = false; return toast(errMsg(e2)); }
       toast('Payment sent — we’ll confirm shortly'); viewBilling();
     };
+    if (billMethod === 'paypal' && $('blPpBtn')) mountPayPal(cur, topup);
+  }
+  async function mountPayPal(cur, topup) {
+    const box = $('blPpBtn'); if (!box || box.dataset.on) return;
+    box.dataset.on = '1';
+    const fail = (t) => { if ($('blPpBtn')) $('blPpBtn').innerHTML = '<p class="bk-muted">' + t + '</p>'; };
+    try {
+      if (!ppCfg) ppCfg = await (await fetch(PP_API + 'paypal-config')).json();
+      if (!ppCfg.enabled) return fail('PayPal isn’t available right now. Please use the InstaPay QR.');
+      if (!window.paypal) await PBCommon.loadScript(['https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(ppCfg.clientId) + '&currency=PHP&intent=capture&components=buttons']);
+    } catch (e) { return fail('Couldn’t load PayPal. Check the internet connection or use the InstaPay QR.'); }
+    if (!$('blPpBtn')) return;
+    box.innerHTML = '';
+    let pay = null;
+    const post = async (path, body) => { const r = await fetch(PP_API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'PayPal error'); return j; };
+    window.paypal.Buttons({
+      style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay', height: 45 },
+      createOrder: async () => {
+        const { data, error } = await sb.rpc('dk_venue_checkout', { p_venue: V.id, p_months: topup ? 1 : billMonths });
+        if (error) { toast(errMsg(error)); throw error; }
+        pay = data;
+        const label = 'Court Booking · ' + (topup ? 'added courts' : PKG[data.months][0]) + ' · ' + V.name;
+        return (await post('dk-create', { payment: data.id, amount: data.amount, label })).id;
+      },
+      onApprove: async (d) => {
+        toast('Confirming your payment…');
+        try {
+          const c = await post('dk-capture', { orderID: d.orderID });
+          const { data, error } = await sb.functions.invoke('venue-paypal', { body: { payment: pay.id, capture: c.captureId } });
+          if (error || !data || !data.ok) throw new Error((data && data.error) || 'Could not apply the payment');
+          const r = await sb.from('dk_venues').select('*').eq('id', V.id).single(); if (r.data) { V = r.data; paintHead(); }
+          sheet('<div class="bk-done"><div class="bk-done-ic">✓</div><h3>Payment received</h3><p>Thank you! Your booking page is paid until <b>' + dateLabel(V.paid_until) + '</b>.</p><button class="bk-btn wide" data-close>Done</button></div>');
+          billMonths = 1; viewBilling();
+        } catch (e) {
+          sheet('<div class="bk-sh-h"><h3>We couldn’t confirm it yet</h3><button class="bk-x" data-close>' + IC.x + '</button></div><p class="bk-muted">' + esc(e.message) + '</p><p class="bk-muted">If PayPal took the money, message DinkyKong support with your PayPal receipt and we’ll apply it by hand.</p><button class="bk-btn wide" data-close>OK</button>');
+          viewBilling();
+        }
+      },
+      onCancel: () => toast('PayPal payment cancelled'),
+      onError: () => toast('PayPal had a problem — try again or use the InstaPay QR')
+    }).render(box).catch(() => fail('Couldn’t show PayPal. Use the InstaPay QR instead.'));
   }
 
   /* ---------- Share, team & alerts ---------- */
