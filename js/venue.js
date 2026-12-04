@@ -42,13 +42,18 @@
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
     x: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
     left: svg('<path d="m15 18-6-6 6-6"/>'), right: svg('<path d="m9 18 6-6-6-6"/>'),
+    chat: svg('<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.5 8.5 0 1 1 21 11.5z"/>'),
+    send: svg('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),
+    pin: svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+    loc: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>'),
     copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
     ext: svg('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>')
   };
+  const VB = '<svg class="vb" viewBox="0 0 24 24" aria-label="Verified"><path fill="#22d3ee" d="M12 1.8l2.4 1.9 3-.3 1.1 2.8 2.8 1.1-.3 3 1.9 2.4-1.9 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.2l-2.4-1.9-3 .3-1.1-2.8-2.8-1.1.3-3L1.1 12 3 9.6l-.3-3 2.8-1.1 1.1-2.8 3 .3z"/><path d="m8 12.2 2.6 2.6L16.2 9" fill="none" stroke="#06110a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ST = { pending: ['Waiting for payment', 'w'], paid: ['Payment sent', 'p'], approved: ['Confirmed', 'ok'], declined: ['Declined', 'no'], cancelled: ['Cancelled', 'no'], expired: ['Expired', 'no'], blocked: ['Blocked', ''] };
   const ACTIVE = ['pending', 'paid', 'approved', 'blocked'];
 
-  let sb = null, me = null, V = null, role = null, courts = [], view = 'book', bookFilter = 'review', calDay = null, salesMonth = null, rt = null, lastPend = -1;
+  let sb = null, me = null, V = null, role = null, courts = [], view = 'book', bookFilter = 'review', calDay = null, salesMonth = null, rt = null, lastPend = -1, chatWith = null, chatMsgs = [], chatThreads = [];
 
   /* ---------- boot ---------- */
   (async () => {
@@ -165,18 +170,18 @@
     return { k: 'off', t: 'Paused · booking closed' };
   }
   function paintHead() {
-    $('vnTitle').textContent = V.name; if (V.logo_url) $('vnLogo').src = V.logo_url;
+    $('vnTitle').innerHTML = esc(V.name) + (V.verified ? VB : ''); if (V.logo_url) $('vnLogo').src = V.logo_url;
     const s = status(), p = $('vnStatus'); p.textContent = s.t; p.className = 'vn-pill ' + s.k;
     $('vnView').href = '/book/' + V.slug; $('vnView').classList.remove('hidden');
     document.documentElement.style.setProperty('--brand', V.color || '#39ff14');
   }
   const TABS = [
-    ['book', 'Bookings', IC.inbox, 1], ['cal', 'Calendar', IC.cal, 1], ['sales', 'Sales', IC.chart, 0],
+    ['book', 'Bookings', IC.inbox, 1], ['chat', 'Chats', IC.chat, 1], ['cal', 'Calendar', IC.cal, 1], ['sales', 'Sales', IC.chart, 0],
     ['page', 'My page', IC.page, 0], ['bill', 'Billing', IC.card, 0], ['team', 'Share & team', IC.share, 1]
   ];
   function buildNav() {
     const n = $('vnNav'); n.classList.remove('hidden');
-    n.innerHTML = TABS.filter((t) => role === 'owner' || t[3]).map((t) => '<button role="tab" data-v="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span>' + (t[0] === 'book' ? '<i class="vn-badge hidden" id="vnBadge">0</i>' : '') + '</button>').join('');
+    n.innerHTML = TABS.filter((t) => role === 'owner' || t[3]).map((t) => '<button role="tab" data-v="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span>' + (t[0] === 'book' ? '<i class="vn-badge hidden" id="vnBadge">0</i>' : t[0] === 'chat' ? '<i class="vn-badge hidden" id="vnChatBadge">0</i>' : '') + '</button>').join('');
     n.querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.v); });
     refreshBadge();
   }
@@ -184,9 +189,78 @@
     if (!TABS.some((t) => t[0] === v && (role === 'owner' || t[3]))) v = 'book';
     view = v; document.querySelectorAll('#vnNav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     const u = new URL(location.href); u.searchParams.set('tab', v); history.replaceState(null, '', u.pathname + u.search);
-    ({ book: viewBookings, cal: viewCalendar, sales: viewSales, page: viewPage, bill: viewBilling, team: viewTeam })[v]();
+    if (v !== 'chat') chatWith = null;
+    ({ book: viewBookings, chat: viewChat, cal: viewCalendar, sales: viewSales, page: viewPage, bill: viewBilling, team: viewTeam })[v]();
     window.scrollTo({ top: 0 });
   }
+  /* ---------- Chats with players ---------- */
+  async function chatBadge() {
+    const { count } = await sb.from('dk_venue_msgs').select('id', { count: 'exact', head: true }).eq('venue_id', V.id).eq('from_venue', false).is('read_at', null);
+    const b = $('vnChatBadge'), n = count || 0; if (b) { b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hidden', !n); }
+  }
+  function onMsg(m) {
+    if (!m || m.venue_id !== V.id) return;
+    if (view === 'chat' && chatWith === m.customer) { if (!chatMsgs.some((x) => x.id === m.id)) { chatMsgs.push(m); paintThread(); } if (!m.from_venue) sb.rpc('dk_venue_msg_read', { p_venue: V.id, p_customer: m.customer }); }
+    if (!m.from_venue) { if (!(view === 'chat' && chatWith === m.customer)) chime(); chatBadge(); }
+    if (view === 'chat') loadThreads();
+  }
+  const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : new Date(d).toLocaleDateString('en-PH', { timeZone: TZ, month: 'short', day: 'numeric' }); };
+  const avatar = (t) => t.avatar_url ? '<img src="' + esc(t.avatar_url) + '" alt="" referrerpolicy="no-referrer">' : '<i>' + esc((t.name || '?').trim().slice(0, 1).toUpperCase()) + '</i>';
+  function viewChat() {
+    const q = new URLSearchParams(location.search).get('c'); if (q && !chatWith) chatWith = q;
+    main('<div class="vn-head"><div><h1>Chats</h1><p class="bk-muted">Players message you from your booking page with their DinkyKong account.</p></div></div>'
+      + '<div class="vn-chat' + (chatWith ? ' open' : '') + '" id="chWrap"><aside class="vn-threads" id="chList"><div class="bk-loading"><span></span></div></aside>'
+      + '<section class="vn-conv" id="chConv"></section></div>');
+    loadThreads(); if (chatWith) openThread(chatWith); else paintConvEmpty();
+  }
+  function paintConvEmpty() { const c = $('chConv'); if (c) c.innerHTML = '<div class="bk-empty sm"><b>Pick a chat</b><p>New messages also ping your phone when alerts are on (Share & team).</p></div>'; }
+  async function loadThreads() {
+    const { data, error } = await sb.rpc('dk_venue_threads', { p_venue: V.id });
+    const el = $('chList'); if (!el) return;
+    if (error) { el.innerHTML = '<div class="bk-empty sm">Couldn’t load chats.</div>'; return; }
+    chatThreads = data || [];
+    el.innerHTML = chatThreads.length ? chatThreads.map((t) => '<button type="button" class="vn-th' + (t.customer === chatWith ? ' on' : '') + (t.unread ? ' new' : '') + '" data-c="' + t.customer + '"><span class="vn-av">' + avatar(t) + '</span>'
+      + '<span class="vn-th-t"><b>' + esc(t.name) + '</b><small>' + (t.last_from_venue ? 'You: ' : '') + esc(t.last_body) + '</small></span><span class="vn-th-m"><small>' + ago(t.last_at) + '</small>' + (t.unread ? '<i>' + t.unread + '</i>' : '') + '</span></button>').join('')
+      : '<div class="bk-empty sm"><b>No chats yet</b><p>Players tap <b>Chat</b> on your booking page to message you.</p></div>';
+    el.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => openThread(b.dataset.c); });
+  }
+  async function openThread(c) {
+    chatWith = c; $('chWrap').classList.add('open');
+    document.querySelectorAll('.vn-th').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
+    const u = new URL(location.href); u.searchParams.set('c', c); history.replaceState(null, '', u.pathname + u.search);
+    const t = chatThreads.find((x) => x.customer === c) || {};
+    let who = t;
+    if (!t.name) { const { data } = await sb.from('dk_members').select('name,handle,avatar_url').eq('id', c).maybeSingle(); who = data || { name: 'Player' }; }
+    $('chConv').innerHTML = '<div class="vn-conv-h"><button type="button" class="bk-btn ghost sm vn-back" id="chBack" aria-label="Back to chats">' + IC.left + '</button><span class="vn-av">' + avatar(who) + '</span><div><b>' + esc(who.name) + '</b>' + (who.handle ? '<small>@' + esc(who.handle) + '</small>' : '') + '</div></div>'
+      + '<div class="bk-chat" id="chMsgs"><div class="bk-loading"><span></span></div></div>'
+      + '<form class="bk-chat-f" id="chForm"><textarea id="chIn" rows="1" maxlength="1000" placeholder="Reply as ' + esc(V.name) + '…" aria-label="Reply"></textarea><button class="bk-btn" id="chGo" aria-label="Send">' + IC.send + '</button></form>';
+    $('chBack').onclick = () => { chatWith = null; $('chWrap').classList.remove('open'); const u2 = new URL(location.href); u2.searchParams.delete('c'); history.replaceState(null, '', u2.pathname + u2.search); paintConvEmpty(); loadThreads(); };
+    const inp = $('chIn');
+    inp.oninput = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; };
+    inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chForm').requestSubmit(); } };
+    $('chForm').onsubmit = async (e) => {
+      e.preventDefault(); const txt = inp.value.trim(); if (!txt) return;
+      $('chGo').disabled = true;
+      const { data, error } = await sb.rpc('dk_venue_msg_send', { p_venue: V.id, p_body: txt, p_customer: c });
+      $('chGo').disabled = false;
+      if (error) return toast(/NO_THREAD/.test(error.message) ? 'You can reply once the player messages you' : /RATE_LIMIT/.test(error.message) ? 'Slow down a little' : errMsg(error));
+      inp.value = ''; inp.style.height = 'auto';
+      if (data && !chatMsgs.some((x) => x.id === data.id)) { chatMsgs.push(data); paintThread(); }
+      loadThreads();
+    };
+    const { data } = await sb.from('dk_venue_msgs').select('id,customer,from_venue,body,created_at').eq('venue_id', V.id).eq('customer', c).order('created_at', { ascending: false }).limit(300);
+    if (chatWith !== c) return;
+    chatMsgs = (data || []).reverse(); paintThread();
+    await sb.rpc('dk_venue_msg_read', { p_venue: V.id, p_customer: c }); chatBadge(); loadThreads();
+    if (!matchMedia('(pointer: coarse)').matches) inp.focus();
+  }
+  function paintThread() {
+    const el = $('chMsgs'); if (!el) return;
+    let last = 0;
+    el.innerHTML = chatMsgs.length ? chatMsgs.map((m) => { const t = new Date(m.created_at).getTime(), gap = t - last > 15 * 60e3; last = t; return (gap ? '<div class="bk-chat-t">' + new Date(m.created_at).toLocaleString('en-PH', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</div>' : '') + '<div class="bk-msg ' + (m.from_venue ? 'me' : 'them') + '">' + esc(m.body).replace(/\n/g, '<br>') + '</div>'; }).join('') : '<div class="bk-empty sm">No messages yet.</div>';
+    el.scrollTop = el.scrollHeight;
+  }
+
   async function refreshBadge() {
     const { count } = await sb.from('dk_bookings').select('id', { count: 'exact', head: true }).eq('venue_id', V.id).in('status', ['pending', 'paid']);
     const n = count || 0, b = $('vnBadge');
@@ -200,7 +274,9 @@
     if (rt) { try { sb.removeChannel(rt); } catch (e) {} }
     let t = 0;
     const kick = () => { clearTimeout(t); t = setTimeout(() => { refreshBadge(); if (view === 'book') loadBookings(); if (view === 'cal') loadCal(); }, 400); };
-    rt = sb.channel('venue-' + V.id).on('postgres_changes', { event: '*', schema: 'public', table: 'dk_bookings', filter: 'venue_id=eq.' + V.id }, kick).subscribe();
+    rt = sb.channel('venue-' + V.id).on('postgres_changes', { event: '*', schema: 'public', table: 'dk_bookings', filter: 'venue_id=eq.' + V.id }, kick)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dk_venue_msgs', filter: 'venue_id=eq.' + V.id }, (p) => onMsg(p.new)).subscribe();
+    chatBadge();
     clearInterval(listen.i); listen.i = setInterval(kick, 60000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(); });
   }
@@ -396,11 +472,14 @@
       + '<form id="pgForm" class="vn-split">'
       + '<div class="vn-col"><section class="bk-card"><div class="bk-card-h"><h2>Branding</h2></div>'
       + '<div class="vn-logo-row"><button type="button" class="vn-logo" id="pgLogo">' + (v.logo_url ? '<img src="' + esc(v.logo_url) + '" alt="">' : IC.img + '<span>Logo</span>') + '</button><div class="vn-grow">' + f('pgName', 'Venue name', v.name, 'maxlength="60" required') + f('pgTag', 'Tagline', v.tagline, 'maxlength="90" placeholder="Indoor courts · open daily"') + '</div></div>'
+      + '<label class="bk-f"><span>Short bio <small class="vn-cnt" id="pgBioN"></small></span><textarea id="pgBio" maxlength="400" rows="3" placeholder="Tell players about your venue: the courts, events you host, parking, what makes it special…">' + esc(v.bio || '') + '</textarea></label>'
       + '<div class="bk-f"><span>Cover photos (up to 4)</span><div class="vn-photos" id="pgPhotos"></div></div>'
       + '<div class="bk-f"><span>Brand colour</span><div class="vn-colors" id="pgColors"></div></div></section>'
       + '<section class="bk-card"><div class="bk-card-h"><h2>Contact & location</h2></div>'
       + '<div class="vn-row2">' + f('pgPhone', 'Contact number', v.phone, 'inputmode="tel" maxlength="20"') + f('pgAddr', 'Address', v.address, 'maxlength="160"') + '</div>'
-      + f('pgMap', 'Google Maps link', v.map_url, 'type="url" maxlength="300" placeholder="https://maps.app.goo.gl/…"')
+      + '<div class="bk-f"><span>Map pin <small class="vn-cnt">players get Google Maps directions to this spot</small></span><div class="vn-pick" id="pgPick"><div class="bk-loading"><span></span></div></div>'
+      + '<div class="vn-pick-bar"><span id="pgPinTxt" class="bk-muted"></span><button type="button" class="bk-btn ghost sm" id="pgLocate">' + IC.loc + 'Use my location</button><button type="button" class="bk-btn ghost sm" id="pgPinClr">Clear</button></div></div>'
+      + f('pgMap', 'Google Maps link (optional)', v.map_url, 'type="url" maxlength="300" placeholder="Paste a Google Maps link — the pin moves there"')
       + '<div class="vn-row2">' + f('pgFb', 'Facebook page', v.fb_url, 'type="url" maxlength="300" placeholder="https://facebook.com/…"') + f('pgMsg', 'Messenger link', v.messenger_url, 'type="url" maxlength="300" placeholder="https://m.me/…"') + '</div>'
       + '<label class="bk-f"><span>House rules</span><textarea id="pgRules" maxlength="1500" placeholder="Non-marking shoes only. Arrive 10 minutes early…">' + esc(v.rules || '') + '</textarea></label></section></div>'
       + '<div class="vn-col"><section class="bk-card"><div class="bk-card-h"><h2>Hours & rates</h2></div>'
@@ -414,6 +493,7 @@
       + f('pgPayName', 'Account name', v.pay_name, 'maxlength="60"') + f('pgPayNum', 'Account number', v.pay_number, 'maxlength="40"') + '</div></div>'
       + '<label class="vn-check"><input type="checkbox" id="pgCourtPay"' + (v.allow_court_pay ? ' checked' : '') + '><span>Also allow “pay at the court”</span></label></section>'
       + '<div class="vn-save"><button class="bk-btn wide" id="pgSave">Save changes</button></div></div></form>'
+      + verifyCard(v)
       + '<section class="bk-card vn-danger"><div class="bk-card-h"><h2>Booking page status</h2></div>'
       + '<div class="vn-dz"><div><b>' + (v.published === false ? 'Your page is offline' : 'Your page is online') + '</b><span>' + (v.published === false ? 'Players can’t open your page or book. Your bookings, sales and settings are kept — turn it back on any time.' : 'Take it offline to stop new bookings and hide it from players. Nothing is deleted.') + '</span></div>'
       + '<button type="button" class="bk-btn sm ' + (v.published === false ? '' : 'ghost') + '" id="pgPub">' + (v.published === false ? 'Put back online' : 'Take offline') + '</button></div>'
@@ -451,7 +531,15 @@
         toast('Your booking system was deleted'); start();
       };
     };
-    const draft = { logo: v.logo_url, photos: (v.photos || []).slice(), color: v.color || '#39ff14', qr: v.pay_qr_url, courts: activeCourts().map((c) => Object.assign({}, c)) };
+    if ($('vfAsk')) $('vfAsk').onclick = async () => {
+      $('vfAsk').disabled = true;
+      const { error } = await sb.rpc('dk_venue_verify_request', { p_venue: V.id });
+      if (error) { $('vfAsk').disabled = false; return toast(/NEED_DETAILS/.test(error.message) ? 'Add your address, contact number and at least one photo first, then save' : /ALREADY/.test(error.message) ? 'Your court is already verified' : errMsg(error)); }
+      const r = await sb.from('dk_venues').select('*').eq('id', V.id).single(); if (r.data) V = r.data;
+      toast('Request sent — DinkyKong will review your court'); viewPage();
+    };
+    const bioN = () => { $('pgBioN').textContent = $('pgBio').value.length + ' / 400'; }; $('pgBio').oninput = bioN; bioN();
+    const draft = { lat: v.lat, lng: v.lng, logo: v.logo_url, photos: (v.photos || []).slice(), color: v.color || '#39ff14', qr: v.pay_qr_url, courts: activeCourts().map((c) => Object.assign({}, c)) };
     const paintPhotos = () => {
       $('pgPhotos').innerHTML = draft.photos.map((p, i) => '<div class="vn-ph"><img src="' + esc(p) + '" alt=""><button type="button" data-rm="' + i + '" aria-label="Remove photo">' + IC.x + '</button></div>').join('')
         + (draft.photos.length < 4 ? '<button type="button" class="vn-ph add" id="pgAddPh">' + IC.plus + '<span>Add photo</span></button>' : '');
@@ -475,14 +563,14 @@
     $('pgAddCourt').onclick = () => { if (draft.courts.filter((c) => !c._del).length >= 30) return toast('Up to 30 courts'); const prev = draft.courts.filter((c) => !c._del).slice(-1)[0]; draft.courts.push({ name: 'Court ' + (draft.courts.filter((c) => !c._del).length + 1), rate_off: prev ? prev.rate_off : 300, rate_peak: prev ? prev.rate_peak : 400, active: true }); paintCourts(); };
     $('pgLogo').onclick = () => up('logo', { max: 512, square: true }, (u) => { draft.logo = u; $('pgLogo').innerHTML = '<img src="' + esc(u) + '" alt="">'; });
     $('pgQr').onclick = () => up('payqr', { max: 1000 }, (u) => { draft.qr = u; $('pgQr').innerHTML = '<img src="' + esc(u) + '" alt="">'; });
-    paintPhotos(); paintColors(); paintCourts();
+    paintPhotos(); paintColors(); paintCourts(); mountPicker(draft);
     $('pgForm').onsubmit = async (e) => {
       e.preventDefault();
       const open = +$('pgOpen').value, close = +$('pgClose').value, pf = +$('pgPF').value, pt = +$('pgPT').value;
       if (close <= open) return toast('Closing time must be after opening time');
       if (pt <= pf) return toast('Peak “until” must be after peak “from”');
       const url = (id) => { const x = $(id).value.trim(); return x && !/^https?:\/\//i.test(x) ? 'https://' + x : x || null; };
-      const row = { name: $('pgName').value.trim(), tagline: $('pgTag').value.trim() || null, logo_url: draft.logo || null, photos: draft.photos, color: draft.color,
+      const row = { name: $('pgName').value.trim(), tagline: $('pgTag').value.trim() || null, bio: $('pgBio').value.trim() || null, lat: draft.lat == null ? null : +(+draft.lat).toFixed(6), lng: draft.lng == null ? null : +(+draft.lng).toFixed(6), logo_url: draft.logo || null, photos: draft.photos, color: draft.color,
         phone: $('pgPhone').value.trim() || null, address: $('pgAddr').value.trim() || null, map_url: url('pgMap'), fb_url: url('pgFb'), messenger_url: url('pgMsg'), rules: $('pgRules').value.trim() || null,
         open_hour: open, close_hour: close, peak_from: pf, peak_to: pt, weekend_peak: $('pgWE').checked, cancel_hours: +$('pgCancel').value,
         pay_qr_url: draft.qr || null, pay_name: $('pgPayName').value.trim() || null, pay_number: $('pgPayNum').value.trim() || null, allow_court_pay: $('pgCourtPay').checked };
@@ -508,6 +596,54 @@
       await loadCourts(); paintHead();
       toast(cerr ? errMsg(cerr) : 'Saved — your page is updated'); viewPage();
     };
+  }
+  function verifyCard(v) {
+    const ready = v.address && v.phone && (v.photos || []).length;
+    return '<section class="bk-card vn-verify' + (v.verified ? ' ok' : '') + '"><div class="vn-vf-ic">' + VB + '</div><div class="vn-vf-t">'
+      + (v.verified ? '<b>Verified court</b><span>DinkyKong checked your venue' + (v.verified_at ? ' on ' + dateLabel(v.verified_at) : '') + '. Players see the Verified badge on your page and on the DinkyKong Home screen.</span>'
+        : v.verify_requested_at ? '<b>Verification requested</b><span>Sent ' + dateLabel(v.verify_requested_at) + '. DinkyKong may call your contact number to confirm. You’ll see the badge here once approved.</span>'
+        : '<b>Get the Verified court badge</b><span>Show players your venue is real and checked by DinkyKong. Add your address, contact number, photos and map pin, save, then send a request.' + (ready ? '' : ' <em>Missing: ' + [!v.address && 'address', !v.phone && 'contact number', !(v.photos || []).length && 'a photo'].filter(Boolean).join(', ') + '.</em>') + '</span>')
+      + '</div>' + (!v.verified && !v.verify_requested_at ? '<button type="button" class="bk-btn sm" id="vfAsk"' + (ready ? '' : ' disabled') + '>Request verification</button>' : '') + '</section>';
+  }
+  // Map pin picker: OpenStreetMap via Leaflet. Tap the map or drag the pin; paste a Google Maps link; or use this phone's GPS.
+  const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+  function parseCoords(t) {
+    t = String(t || '');
+    const m = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || t.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|ll|destination|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i) || t.match(/^\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})\s*$/);
+    if (!m) return null;
+    const la = +m[1], ln = +m[2];
+    return la >= -90 && la <= 90 && ln >= -180 && ln <= 180 ? [la, ln] : null;
+  }
+  async function mountPicker(draft) {
+    const box = $('pgPick'), txt = () => { const t = $('pgPinTxt'); if (t) t.textContent = draft.lat != null ? 'Pin: ' + (+draft.lat).toFixed(5) + ', ' + (+draft.lng).toFixed(5) : 'No pin yet — tap the map where your courts are.'; };
+    txt();
+    let map = null, mk = null;
+    const set = (la, ln, fly) => {
+      draft.lat = la; draft.lng = ln; txt();
+      if (!map) return;
+      if (la == null) { if (mk) { map.removeLayer(mk); mk = null; } return; }
+      if (!mk) { mk = L.marker([la, ln], { draggable: true }).addTo(map); mk.on('dragend', () => { const p = mk.getLatLng(); set(p.lat, p.lng); }); } else mk.setLatLng([la, ln]);
+      if (fly) map.setView([la, ln], Math.max(map.getZoom(), 17));
+    };
+    $('pgPinClr').onclick = () => set(null, null);
+    $('pgLocate').onclick = () => {
+      if (!navigator.geolocation) return toast('This browser can’t share its location');
+      toast('Finding your location…');
+      navigator.geolocation.getCurrentPosition((p) => { set(p.coords.latitude, p.coords.longitude, true); toast('Pin set — remember to save'); }, () => toast('Location blocked — tap the map instead'), { enableHighAccuracy: true, timeout: 15000 });
+    };
+    $('pgMap').addEventListener('input', () => { const c = parseCoords($('pgMap').value); if (c) { set(c[0], c[1], true); toast('Pin moved to the link’s location'); } else if (/goo\.gl|maps\.app/.test($('pgMap').value)) toast('Short links can’t be read — tap the map to place the pin'); });
+    try {
+      if (!document.getElementById('leafletCss')) { const l = document.createElement('link'); l.id = 'leafletCss'; l.rel = 'stylesheet'; l.href = LEAFLET + 'leaflet.css'; l.onerror = () => { l.onerror = null; l.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; }; document.head.appendChild(l); }
+      await PBCommon.loadScript([LEAFLET + 'leaflet.js', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js']);
+    } catch (e) { box.innerHTML = '<div class="bk-empty sm">Map unavailable offline — paste a Google Maps link instead.</div>'; return; }
+    if (!$('pgPick')) return;
+    box.innerHTML = '';
+    const has = draft.lat != null;
+    map = L.map(box, { scrollWheelZoom: false, tap: true }).setView(has ? [draft.lat, draft.lng] : [11.8, 122.6], has ? 17 : 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    map.on('click', (e) => set(e.latlng.lat, e.latlng.lng));
+    if (has) set(draft.lat, draft.lng);
+    setTimeout(() => map.invalidateSize(), 200);
   }
   async function up(kind, opts, done) {
     try { toast('Uploading…'); const u = await PBMedia.pickAndUpload(sb, me.id, kind, opts); if (u) { done(u); toast('Uploaded — remember to save'); } }
@@ -607,7 +743,8 @@
     main('<div class="vn-head"><div><h1>Share & team</h1><p class="bk-muted">Post your link on Facebook, print the QR at the front desk.</p></div></div><div class="vn-split"><div class="vn-col">'
       + '<section class="bk-card"><div class="bk-card-h"><h2>Your booking link</h2></div><div class="vn-link"><code>' + esc(link.replace('https://', '')) + '</code><button class="bk-btn sm" id="shCopy">' + IC.copy + 'Copy</button></div>'
       + '<div class="vn-shqr"><div id="shQr" class="vn-qrbox"></div><div><p class="bk-muted">Players scan this to open your booking page.</p><button class="bk-btn ghost sm" id="shDl">Download QR</button>' + (navigator.share ? ' <button class="bk-btn ghost sm" id="shShare">' + IC.share + 'Share</button>' : '') + '</div></div></section>'
-      + '<section class="bk-card"><div class="bk-card-h"><h2>Phone alerts</h2></div><p class="bk-muted">Get a notification on this phone for every new booking and payment.</p><div id="alBox"></div></section></div>'
+      + '<section class="bk-card"><div class="bk-card-h"><h2>Followers</h2><small id="flN"></small></div><p class="bk-muted">DinkyKong players who follow your courts.</p><div id="flList" class="vn-fl"><div class="bk-loading"><span></span></div></div></section>'
+      + '<section class="bk-card"><div class="bk-card-h"><h2>Phone alerts</h2></div><p class="bk-muted">Get a notification on this phone for every new booking, payment and chat message.</p><div id="alBox"></div></section></div>'
       + '<div class="vn-col">' + (role === 'owner' ? '<section class="bk-card"><div class="bk-card-h"><h2>Staff</h2><small>Up to 2</small></div><p class="bk-muted">Staff can confirm bookings, block times and record walk-ins. They can’t edit your page or billing.</p><div id="stList"></div>'
         + '<form class="vn-addstaff" id="stForm"><div class="vn-at"><em>@</em><input id="stHandle" maxlength="30" placeholder="their DinkyKong username" autocomplete="off"></div><button class="bk-btn sm">Add</button></form></section>'
         : '<section class="bk-card"><div class="bk-card-h"><h2>You’re staff here</h2></div><p class="bk-muted">You can confirm bookings and manage the calendar for ' + esc(V.name) + '.</p></section>') + '</div></div>');
@@ -618,8 +755,15 @@
       $('shQr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
       $('shDl').onclick = () => { const a = document.createElement('a'); a.href = q.createDataURL(10, 4); a.download = V.slug + '-booking-qr.gif'; a.click(); };
     }).catch(() => { $('shQr').textContent = 'QR unavailable offline'; });
-    paintAlerts();
+    paintAlerts(); loadFollowers();
     if (role === 'owner') { loadStaff(); $('stForm').onsubmit = addStaff; }
+  }
+  async function loadFollowers() {
+    const { data, count } = await sb.from('dk_venue_follows').select('created_at,member:dk_members(id,name,handle,avatar_url)', { count: 'exact' }).eq('venue_id', V.id).order('created_at', { ascending: false }).limit(60);
+    const el = $('flList'); if (!el) return;
+    $('flN').textContent = (count || 0).toLocaleString('en-PH');
+    el.innerHTML = (data || []).length ? data.filter((f) => f.member).map((f) => '<div class="vn-staff"><span class="vn-av">' + avatar(f.member) + '</span><div><b>' + esc(f.member.name) + '</b><small>@' + esc(f.member.handle) + ' · since ' + dateLabel(f.created_at) + '</small></div></div>').join('')
+      + (count > 60 ? '<p class="bk-muted">and ' + (count - 60) + ' more</p>' : '') : '<p class="bk-muted">No followers yet. Players tap <b>Follow</b> on your booking page.</p>';
   }
   async function loadStaff() {
     const { data } = await sb.from('dk_venue_staff').select('member_id,member:dk_members(id,name,handle,avatar_url)').eq('venue_id', V.id);

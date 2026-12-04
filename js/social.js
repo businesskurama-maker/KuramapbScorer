@@ -52,13 +52,13 @@
 
   /* ---------- court links ---------- */
   async function loadCourts() {
-    const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until,published,featured').eq('featured', true).limit(40)]);
+    const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until,published,featured,verified').eq('featured', true).limit(40)]);
     const live = (v) => v.featured && v.published !== false && (new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now()));
-    const list = (vs || []).filter(live).map((v) => ({ name: v.name, town: (v.address || '').split(',').slice(-1)[0].trim(), url: location.origin + '/book/' + v.slug, color: v.color || '#39ff14', logo_url: v.logo_url, own: true }))
+    const list = (vs || []).filter(live).map((v) => ({ name: v.name, town: (v.address || '').split(',').slice(-1)[0].trim(), url: location.origin + '/book/' + v.slug, color: v.color || '#39ff14', logo_url: v.logo_url, own: true, verified: v.verified }))
       .concat((data || []).filter((c) => c.active));
     const badge = (c) => c.logo_url ? '<span class="hf-cb logo"><img src="' + esc(c.logo_url) + '" alt="' + esc(c.name) + ' logo" loading="lazy"></span>'
       : '<span class="hf-cb" style="background:' + esc(c.color) + '">' + esc(c.badge || initials(c.name)) + '</span>';
-    $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '"' + (c.own ? '' : ' target="_blank" rel="noopener"') + '>' + badge(c) + '<span class="hf-ct"><b>' + esc(c.name) + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
+    $('hfCourts').innerHTML = list.map((c) => '<a class="hf-court" href="' + esc(c.url) + '"' + (c.own ? '' : ' target="_blank" rel="noopener"') + '>' + badge(c) + '<span class="hf-ct"><b>' + esc(c.name) + (c.verified ? '<svg class="hf-vb" viewBox="0 0 24 24" aria-label="Verified court"><path fill="#22d3ee" d="M12 1.8l2.4 1.9 3-.3 1.1 2.8 2.8 1.1-.3 3 1.9 2.4-1.9 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.2l-2.4-1.9-3 .3-1.1-2.8-2.8-1.1.3-3L1.1 12 3 9.6l-.3-3 2.8-1.1 1.1-2.8 3 .3z"/><path d="m8 12.2 2.6 2.6L16.2 9" fill="none" stroke="#06110a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</b><small>' + esc([c.town, c.url.replace(/^https:\/\//, '').replace(/\/$/, '')].filter(Boolean).join(' · ')) + '</small></span><i>BOOK</i></a>').join('')
       + (admin ? '<button type="button" class="hf-court add" id="hfCourtAdd" title="Add a court link">＋<span>Add court</span></button>' : '');
     $('hfCourts').classList.toggle('hidden', !list.length && !admin);
     $('hfCourts').classList.toggle('many', list.length > 3);   // more than 3 featured: they drift slowly to the left

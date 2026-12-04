@@ -16,11 +16,12 @@
   const dayLabel = (iso, opt) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', Object.assign({ timeZone: 'UTC' }, opt));
   const isWeekend = (iso) => { const w = new Date(iso + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6; };
   function toast(t) { const e = $('bkToast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
-  const ERR = { VENUE_OFF: 'This venue isn’t taking online bookings', NOT_SIGNED_IN: 'Please sign in first', VENUE_PAUSED: 'Online booking is paused at this venue', COURT_UNAVAILABLE: 'That court is not open for booking', BAD_TIME: 'That time is no longer available', BAD_METHOD: 'Choose a payment option', NEED_PHONE: 'Enter your mobile number', RATE_LIMIT: 'Too many bookings — try again later', TOO_MANY_PENDING: 'You already have 4 bookings waiting for the venue', SLOT_TAKEN: 'Someone just booked that time — pick another slot', TOO_LATE: 'Too late to cancel online — please contact the venue', NOT_ALLOWED: 'That booking can no longer be changed', BAD_IMAGE: 'Upload the receipt again' };
+  const ERR = { EMPTY: 'Type a message', TOO_LONG: 'Message is too long', NEED_PROFILE: 'Create your DinkyKong profile first', NOT_SIGNED_IN: 'Please sign in first', VENUE_OFF: 'This venue isn’t taking online bookings', NOT_SIGNED_IN: 'Please sign in first', VENUE_PAUSED: 'Online booking is paused at this venue', COURT_UNAVAILABLE: 'That court is not open for booking', BAD_TIME: 'That time is no longer available', BAD_METHOD: 'Choose a payment option', NEED_PHONE: 'Enter your mobile number', RATE_LIMIT: 'Too many bookings — try again later', TOO_MANY_PENDING: 'You already have 4 bookings waiting for the venue', SLOT_TAKEN: 'Someone just booked that time — pick another slot', TOO_LATE: 'Too late to cancel online — please contact the venue', NOT_ALLOWED: 'That booking can no longer be changed', BAD_IMAGE: 'Upload the receipt again' };
   const errMsg = (e) => { const m = String((e && e.message) || e || ''); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : 'Something went wrong — check the internet connection'; };
 
   const slug = (location.pathname.match(/\/book\/([a-z0-9-]+)/) || [])[1] || new URLSearchParams(location.search).get('v') || '';
   let sb = null, me = null, V = null, courts = [], day = null, busy = [], sel = null, mine = [], courtId = null;
+  let member = null, following = false, fCount = 0, chatUnread = 0, chatCh = null, chatMsgs = [];
   const isLive = (v) => v.published !== false && (new Date(v.trial_until) > new Date() || (v.paid_until && new Date(v.paid_until).getTime() + 2 * 86400e3 > Date.now()));
   function bookableCourts() {
     const act = courts.filter((c) => c.active).sort((a, b) => a.sort - b.sort || a.id - b.id);
@@ -34,7 +35,7 @@
     try { await PBAuth.init(); } catch (e) { $('bkMain').innerHTML = '<div class="bk-empty">This page needs an internet connection.</div>'; return; }
     sb = PBAuth.client; me = PBAuth.user;
     paintMe();
-    PBAuth.onChange(() => { const was = me && me.id; me = PBAuth.user; paintMe(); if ((me && me.id) !== was && V) { loadMine(); if ($('bkSheet').dataset.step === 'signin' && me) openCheckout(); } });
+    PBAuth.onChange(() => { const was = me && me.id; me = PBAuth.user; paintMe(); if ((me && me.id) !== was && V) { loadMine(); loadSocial(); if ($('bkSheet').dataset.step === 'signin' && me) openCheckout(); else if ($('bkSheet').dataset.step === 'signin-chat' && me) openChat(); } });
     if (!slug) { directory(); return; }
     const { data: v } = await sb.from('dk_venues').select('*').eq('slug', slug).maybeSingle();
     if (!v) { $('bkMain').innerHTML = '<div class="bk-empty"><b>Venue not found</b><p>Check the link, or browse all DinkyKong courts.</p><a class="bk-btn" href="/book/">See all courts</a></div>'; return; }
@@ -48,7 +49,8 @@
     if (V.logo_url) $('bkLogo').src = V.logo_url;
     day = manilaNow().day;
     renderVenue();
-    await loadBusy(); loadMine();
+    await loadBusy(); loadMine(); loadSocial();
+    if (new URLSearchParams(location.search).get('chat') === '1') setTimeout(openChat, 300);
     setInterval(() => { if (!document.hidden && !$('bkModal').classList.contains('hidden') === false) loadBusy(); }, 30000);
   })();
   function paintMe() {
@@ -60,13 +62,13 @@
   /* ---------- directory: every venue with online booking open ---------- */
   async function directory() {
     document.title = 'Book a court · DinkyKong';
-    const [{ data: vs }, { data: cs }] = await Promise.all([sb.from('dk_venues').select('id,slug,name,tagline,logo_url,address,photos,color,trial_until,paid_until,courts_paid,published'), sb.from('dk_venue_courts').select('venue_id,rate_off,rate_peak,active')]);
+    const [{ data: vs }, { data: cs }] = await Promise.all([sb.from('dk_venues').select('id,slug,name,tagline,logo_url,address,photos,color,trial_until,paid_until,courts_paid,published,verified'), sb.from('dk_venue_courts').select('venue_id,rate_off,rate_peak,active')]);
     const list = (vs || []).filter(isLive);
     $('bkMain').innerHTML = '<section class="bk-dir-head"><h1>Book a pickleball court</h1><p>Courts that take bookings on DinkyKong. Pick a venue, choose your time, pay the venue directly.</p></section>'
       + (list.length ? '<div class="bk-dir">' + list.map((v) => {
         const rates = (cs || []).filter((c) => c.venue_id === v.id && c.active).map((c) => Math.min(c.rate_off, c.rate_peak)).filter((x) => x > 0);
         return '<a class="bk-vc" href="/book/' + esc(v.slug) + '" style="--brand:' + esc(v.color) + '"><div class="bk-vc-img">' + (v.photos && v.photos[0] ? '<img src="' + esc(v.photos[0]) + '" alt="" loading="lazy">' : '') + '</div>'
-          + '<div class="bk-vc-body">' + (v.logo_url ? '<img class="bk-vc-logo" src="' + esc(v.logo_url) + '" alt="">' : '') + '<b>' + esc(v.name) + '</b><span>' + esc(v.address || v.tagline || '') + '</span>'
+          + '<div class="bk-vc-body">' + (v.logo_url ? '<img class="bk-vc-logo" src="' + esc(v.logo_url) + '" alt="">' : '') + '<b>' + esc(v.name) + (v.verified ? VB : '') + '</b><span>' + esc(v.address || v.tagline || '') + '</span>'
           + '<div class="bk-vc-foot">' + (rates.length ? '<small>from <b>' + peso(Math.min.apply(null, rates)) + '</b>/hour</small>' : '<small>&nbsp;</small>') + '<i>Book →</i></div></div></a>';
       }).join('') + '</div>' : '<div class="bk-empty"><b>No courts yet</b><p>Court owners can open online booking from the DinkyKong app → Court Booking.</p></div>')
       + '<section class="bk-owner-cta"><div><b>Own pickleball courts?</b><p>Take bookings online for ₱188 per court per month — no fees per booking. 7-day free trial.</p></div><a class="bk-btn" href="/venue.html">Start your booking page</a></section>';
@@ -77,17 +79,22 @@
     const live = isLive(V), bc = bookableCourts();
     if (!courtId || !bc.some((c) => c.id === courtId)) courtId = bc[0] ? bc[0].id : null;
     const photos = (V.photos || []).filter(Boolean);
-    const acts = [V.phone ? '<a class="bk-act" href="tel:' + esc(V.phone.replace(/[^0-9+]/g, '')) + '">' + IC.phone + '<span>Call</span></a>' : '',
-      V.map_url ? '<a class="bk-act" href="' + esc(V.map_url) + '" target="_blank" rel="noopener">' + IC.pin + '<span>Map</span></a>' : '',
-      V.messenger_url ? '<a class="bk-act" href="' + esc(V.messenger_url) + '" target="_blank" rel="noopener">' + IC.chat + '<span>Message</span></a>' : '',
+    const dir = directionsUrl();
+    const acts = ['<button type="button" class="bk-act pri" id="bkChat">' + IC.chat + '<span>Chat</span><i class="bk-act-n hidden" id="bkChatN">0</i></button>',
+      V.phone ? '<a class="bk-act" href="tel:' + esc(V.phone.replace(/[^0-9+]/g, '')) + '">' + IC.phone + '<span>Call</span></a>' : '',
+      dir ? '<a class="bk-act" href="' + esc(dir) + '" target="_blank" rel="noopener">' + IC.nav + '<span>Directions</span></a>' : '',
+      V.messenger_url ? '<a class="bk-act" href="' + esc(V.messenger_url) + '" target="_blank" rel="noopener">' + IC.msgr + '<span>Messenger</span></a>' : '',
       V.fb_url ? '<a class="bk-act" href="' + esc(V.fb_url) + '" target="_blank" rel="noopener">' + IC.fb + '<span>Facebook</span></a>' : ''].join('');
     $('bkMain').innerHTML =
       '<section class="bk-hero">'
       + '<div class="bk-car" id="bkCar">' + (photos.length ? photos.map((u, i) => '<img src="' + esc(u) + '" alt="' + esc(V.name) + ' photo ' + (i + 1) + '" class="' + (i ? '' : 'on') + '"' + (i ? ' loading="lazy"' : '') + '>').join('') : '<div class="bk-car-ph"></div>')
       + (photos.length > 1 ? '<div class="bk-dots">' + photos.map((_, i) => '<button type="button" data-i="' + i + '" class="' + (i ? '' : 'on') + '" aria-label="Photo ' + (i + 1) + '"></button>').join('') + '</div>' : '') + '</div>'
       + '<div class="bk-id">' + (V.logo_url ? '<img class="bk-id-logo" src="' + esc(V.logo_url) + '" alt="">' : '<span class="bk-id-logo ph">' + esc(V.name.slice(0, 2).toUpperCase()) + '</span>')
-      + '<div class="bk-id-t"><h1>' + esc(V.name) + '</h1>' + (V.tagline ? '<p>' + esc(V.tagline) + '</p>' : '') + (V.address ? '<span class="bk-addr">' + IC.pin + esc(V.address) + '</span>' : '') + '</div>'
-      + (acts ? '<div class="bk-acts">' + acts + '</div>' : '') + '</div></section>'
+      + '<div class="bk-id-t"><div class="bk-name"><h1>' + esc(V.name) + '</h1>' + (V.verified ? '<span class="bk-vb" title="Verified by DinkyKong">' + VB + 'Verified court</span>' : '') + '</div>'
+      + '<div class="bk-fl"><span id="bkFc"><b>' + fCount + '</b> follower' + (fCount === 1 ? '' : 's') + '</span><button type="button" class="bk-follow" id="bkFollow">' + IC.plus + '<span>Follow</span></button></div>'
+      + (V.tagline ? '<p>' + esc(V.tagline) + '</p>' : '') + (V.address ? '<span class="bk-addr">' + IC.pin + esc(V.address) + '</span>' : '') + '</div>'
+      + (acts ? '<div class="bk-acts">' + acts + '</div>' : '') + '</div>'
+      + (V.bio ? '<p class="bk-bio">' + esc(V.bio) + '</p>' : '') + '</section>'
       + (live ? '' : '<div class="bk-paused">' + IC.info + '<div><b>Online booking is paused</b><span>Please contact the venue directly' + (V.phone ? ' at ' + esc(V.phone) : '') + '.</span></div></div>')
       + '<div class="bk-grid"><section class="bk-card bk-book" id="bkBook" aria-label="Book a court">'
       + '<div class="bk-card-h"><h2>Book a court</h2><small>Open ' + fmtH(V.open_hour) + ' – ' + fmtH(V.close_hour) + ' · prices per hour</small></div>'
@@ -98,6 +105,7 @@
       + '<div class="bk-sum" id="bkSum"></div></section>'
       + '<aside class="bk-side">'
       + '<section class="bk-card" id="myWrap"><div class="bk-card-h"><h2>My bookings</h2></div><div id="myList"></div></section>'
+      + locationCard()
       + '<section class="bk-card"><div class="bk-card-h"><h2>Rates</h2><small>' + (V.weekend_peak ? 'Peak ' + fmtRange(V.peak_from, V.peak_to - V.peak_from) + ' and weekends' : 'Peak ' + fmtRange(V.peak_from, V.peak_to - V.peak_from)) + '</small></div>'
       + '<table class="bk-rates"><thead><tr><th>Court</th><th>Off-peak</th><th>Peak</th></tr></thead><tbody>' + bc.map((c) => '<tr><td>' + esc(c.name) + '</td><td>' + peso(c.rate_off) + '</td><td>' + peso(c.rate_peak) + '</td></tr>').join('') + '</tbody></table></section>'
       + '<section class="bk-card"><div class="bk-card-h"><h2>Good to know</h2></div><ul class="bk-info">'
@@ -112,7 +120,9 @@
       document.querySelector('.bk-dots').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { show(+b.dataset.i); clearInterval(renderVenue.t); } };
       clearInterval(renderVenue.t); renderVenue.t = setInterval(() => show(i + 1), 5000);
     }
-    paintDays(); paintCourts(); paintSlots();
+    paintDays(); paintCourts(); paintSlots(); paintSocial();
+    $('bkChat').onclick = openChat;
+    $('bkFollow').onclick = toggleFollow;
   }
   function paintDays() {
     const today = manilaNow().day; let h = '';
@@ -168,9 +178,126 @@
     $('bkGo').onclick = openCheckout;
   }
 
+  /* ---------- location: Google map + directions ---------- */
+  function directionsUrl() {
+    if (V.lat != null && V.lng != null) return 'https://www.google.com/maps/dir/?api=1&destination=' + V.lat + ',' + V.lng;
+    if (V.map_url) return V.map_url;
+    if (V.address) return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(V.name + ', ' + V.address);
+    return '';
+  }
+  function locationCard() {
+    const q = V.lat != null && V.lng != null ? V.lat + ',' + V.lng : V.address ? V.name + ', ' + V.address : '';
+    if (!q) return '';
+    return '<section class="bk-card bk-loc"><div class="bk-card-h"><h2>Location</h2></div>'
+      + '<div class="bk-map"><iframe title="Map of ' + esc(V.name) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&z=16&output=embed"></iframe></div>'
+      + (V.address ? '<p class="bk-loc-a">' + IC.pin + '<span>' + esc(V.address) + '</span></p>' : '')
+      + '<a class="bk-btn wide" href="' + esc(directionsUrl()) + '" target="_blank" rel="noopener">' + IC.nav + 'Get directions</a></section>';
+  }
+
+  /* ---------- followers + chat (DinkyKong accounts) ---------- */
+  async function loadSocial() {
+    if (!V) return;
+    const tasks = [sb.from('dk_venue_follows').select('member_id', { count: 'exact', head: true }).eq('venue_id', V.id)];
+    if (me) tasks.push(sb.from('dk_members').select('id,name,handle,avatar_url').eq('id', me.id).maybeSingle(), sb.from('dk_venue_follows').select('member_id').eq('venue_id', V.id).eq('member_id', me.id).maybeSingle(),
+      sb.from('dk_venue_msgs').select('id', { count: 'exact', head: true }).eq('venue_id', V.id).eq('customer', me.id).eq('from_venue', true).is('read_at', null));
+    const r = await Promise.all(tasks);
+    fCount = r[0].count || 0;
+    member = me && r[1] ? r[1].data : null; following = !!(me && r[2] && r[2].data); chatUnread = me && r[3] ? r[3].count || 0 : 0;
+    paintSocial(); listenChat();
+  }
+  function paintSocial() {
+    const fc = $('bkFc'), fb = $('bkFollow'), n = $('bkChatN');
+    if (fc) fc.innerHTML = '<b>' + fCount.toLocaleString('en-PH') + '</b> follower' + (fCount === 1 ? '' : 's');
+    if (fb) { fb.classList.toggle('on', following); fb.innerHTML = (following ? IC.check + '<span>Following</span>' : IC.plus + '<span>Follow</span>'); }
+    if (n) { n.textContent = chatUnread > 9 ? '9+' : chatUnread; n.classList.toggle('hidden', !chatUnread); }
+  }
+  function needSignIn(step, why) {
+    modal.classList.remove('hidden'); sheet.dataset.step = step;
+    sheet.innerHTML = '<div class="bk-sh-h"><h3>Sign in to continue</h3><button type="button" class="bk-x" data-close aria-label="Close">✕</button></div><div class="bk-signin"><p>' + why + '</p><div id="bkGis"></div><button type="button" class="bk-btn wide" id="bkSignIn">Continue with Google</button></div>';
+    PBAuth.mountGoogleButton($('bkGis')).then((ok) => { if (ok) $('bkSignIn').classList.add('hidden'); });
+    $('bkSignIn').onclick = () => PBAuth.signIn(location.pathname + (step === 'signin-chat' ? '?chat=1' : location.search));
+  }
+  // Following and chatting use your DinkyKong player profile: create a simple one on the spot if you don't have it yet.
+  function needProfile(next) {
+    modal.classList.remove('hidden'); sheet.dataset.step = 'profile';
+    const nm = (PBAuth.profile && PBAuth.profile.full_name) || (me.email || '').split('@')[0];
+    sheet.innerHTML = '<div class="bk-sh-h"><h3>Create your DinkyKong profile</h3><button type="button" class="bk-x" data-close aria-label="Close">✕</button></div>'
+      + '<form class="bk-form" id="bkPf"><p class="bk-muted">Follow courts and chat with venues using your free DinkyKong player profile. Your name and photo are public on dinkykong.pro.</p>'
+      + '<label class="bk-f"><span>Your name</span><input id="bkPfName" maxlength="40" required value="' + esc(nm) + '"></label>'
+      + '<button type="submit" class="bk-btn wide" id="bkPfGo">Create profile & continue</button><p class="bk-fine">You can add a photo, username and bio later on <a href="/" target="_blank" rel="noopener">dinkykong.pro</a>.</p></form>';
+    $('bkPf').onsubmit = async (e) => {
+      e.preventDefault(); const name = $('bkPfName').value.trim(); if (!name) return;
+      $('bkPfGo').disabled = true;
+      const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'player').slice(0, 14);
+      let r = null;
+      for (let i = 0; i < 3; i++) {
+        r = await sb.from('dk_members').insert({ id: me.id, name, handle: base + '_' + Math.floor(1000 + Math.random() * 9000), avatar_url: (PBAuth.profile && PBAuth.profile.avatar_url) || null }).select('id,name,handle,avatar_url').single();
+        if (!r.error || !/handle/.test(r.error.message)) break;
+      }
+      if (r.error) { $('bkPfGo').disabled = false; return toast(errMsg(r.error)); }
+      member = r.data; closeModal(); toast('Welcome to DinkyKong!'); next();
+    };
+  }
+  async function toggleFollow() {
+    if (!me) return needSignIn('signin-follow', 'Sign in with Google to follow ' + esc(V.name) + ' and see their updates.');
+    if (!member) return needProfile(toggleFollow);
+    const b = $('bkFollow'); b.disabled = true;
+    const { error } = following ? await sb.from('dk_venue_follows').delete().eq('venue_id', V.id).eq('member_id', me.id) : await sb.from('dk_venue_follows').insert({ venue_id: V.id, member_id: me.id });
+    b.disabled = false;
+    if (error && !/duplicate/.test(error.message)) return toast(errMsg(error));
+    following = !following; fCount = Math.max(0, fCount + (following ? 1 : -1)); paintSocial();
+    toast(following ? 'You follow ' + V.name : 'Unfollowed');
+  }
+  function listenChat() {
+    if (chatCh) { try { sb.removeChannel(chatCh); } catch (e) {} chatCh = null; }
+    if (!me || !V) return;
+    chatCh = sb.channel('vchat-' + V.id + '-' + me.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dk_venue_msgs', filter: 'customer=eq.' + me.id }, (p) => {
+      const m = p.new; if (!m || m.venue_id !== V.id) return;
+      if (sheet.dataset.step === 'chat') { if (!chatMsgs.some((x) => x.id === m.id)) { chatMsgs.push(m); paintChat(); } if (m.from_venue) sb.rpc('dk_venue_msg_read', { p_venue: V.id }); }
+      else if (m.from_venue) { chatUnread++; paintSocial(); toast('New message from ' + V.name); }
+    }).subscribe();
+  }
+  const tm = (d) => new Date(d).toLocaleString('en-PH', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  async function openChat() {
+    if (!me) return needSignIn('signin-chat', 'Sign in with Google to chat with ' + esc(V.name) + '. Replies show up right here.');
+    if (!member) return needProfile(openChat);
+    modal.classList.remove('hidden'); sheet.dataset.step = 'chat';
+    sheet.innerHTML = '<div class="bk-sh-h bk-ch-h">' + (V.logo_url ? '<img src="' + esc(V.logo_url) + '" alt="">' : '') + '<div><h3>' + esc(V.name) + (V.verified ? VB : '') + '</h3><small>Chat with the venue · replies show up here</small></div><button type="button" class="bk-x" data-close aria-label="Close">✕</button></div>'
+      + '<div class="bk-chat" id="bkMsgs"><div class="bk-loading"><span></span></div></div>'
+      + '<form class="bk-chat-f" id="bkChatF"><textarea id="bkChatIn" rows="1" maxlength="1000" placeholder="Write a message…" aria-label="Message"></textarea><button class="bk-btn" id="bkChatGo" aria-label="Send">' + IC.send + '</button></form>';
+    const inp = $('bkChatIn');
+    inp.oninput = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; };
+    inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('bkChatF').requestSubmit(); } };
+    $('bkChatF').onsubmit = async (e) => {
+      e.preventDefault(); const t = inp.value.trim(); if (!t) return;
+      $('bkChatGo').disabled = true;
+      const { data, error } = await sb.rpc('dk_venue_msg_send', { p_venue: V.id, p_body: t });
+      $('bkChatGo').disabled = false;
+      if (error) return toast(errMsg(error));
+      inp.value = ''; inp.style.height = 'auto';
+      if (data && !chatMsgs.some((x) => x.id === data.id)) { chatMsgs.push(data); paintChat(); }
+    };
+    const { data } = await sb.from('dk_venue_msgs').select('id,from_venue,body,created_at').eq('venue_id', V.id).eq('customer', me.id).order('created_at', { ascending: false }).limit(200);
+    chatMsgs = (data || []).reverse(); paintChat();
+    if (chatUnread) { sb.rpc('dk_venue_msg_read', { p_venue: V.id }); chatUnread = 0; paintSocial(); }
+    if (!matchMedia('(pointer: coarse)').matches) inp.focus();
+  }
+  function paintChat() {
+    const el = $('bkMsgs'); if (!el) return;
+    if (!chatMsgs.length) {
+      el.innerHTML = '<div class="bk-chat-empty"><b>Ask ' + esc(V.name) + ' anything</b><span>Court availability, events, paddle rental, group bookings…</span><div>'
+        + ['Is a court free tonight?', 'Do you rent paddles?', 'Can we book for a group event?'].map((q) => '<button type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div></div>';
+      el.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { $('bkChatIn').value = b.dataset.q; $('bkChatIn').focus(); }; });
+      return;
+    }
+    let last = 0;
+    el.innerHTML = chatMsgs.map((m) => { const t = new Date(m.created_at).getTime(), gap = t - last > 15 * 60e3; last = t; return (gap ? '<div class="bk-chat-t">' + tm(m.created_at) + '</div>' : '') + '<div class="bk-msg ' + (m.from_venue ? 'them' : 'me') + '">' + esc(m.body).replace(/\n/g, '<br>') + '</div>'; }).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+
   /* ---------- checkout ---------- */
   const modal = $('bkModal'), sheet = $('bkSheet');
-  const closeModal = () => { modal.classList.add('hidden'); sheet.dataset.step = ''; };
+  function closeModal() { modal.classList.add('hidden'); sheet.dataset.step = ''; }
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
   let proofUrl = null;
@@ -275,6 +402,12 @@
     clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     x: svg('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'),
     card: svg('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'),
-    img: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 7"/>')
+    img: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 7"/>'),
+    nav: svg('<path d="m3 11 19-9-9 19-2-8-8-2z"/>'),
+    msgr: svg('<path d="M12 2C6.4 2 2 6.1 2 11.4c0 2.9 1.4 5.4 3.6 7.1V22l3.3-1.8c1 .3 2 .4 3.1.4 5.6 0 10-4.1 10-9.4S17.6 2 12 2z"/><path d="m7 13.5 3.2-3.4 2.6 2.4 4.2-3.9"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    check: svg('<path d="M20 6 9 17l-5-5"/>'),
+    send: svg('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>')
   };
+  const VB = '<svg class="vb" viewBox="0 0 24 24" aria-label="Verified"><path fill="#22d3ee" d="M12 1.8l2.4 1.9 3-.3 1.1 2.8 2.8 1.1-.3 3 1.9 2.4-1.9 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.2l-2.4-1.9-3 .3-1.1-2.8-2.8-1.1.3-3L1.1 12 3 9.6l-.3-3 2.8-1.1 1.1-2.8 3 .3z"/><path d="m8 12.2 2.6 2.6L16.2 9" fill="none" stroke="#06110a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 })();

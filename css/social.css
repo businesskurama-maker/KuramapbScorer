@@ -593,3 +593,4 @@ article.hf-post .hf-ph .hf-av { width: 40px; height: 40px; }
 .dp-frame { width: 100%; height: min(620px, 70vh); border: 0; border-radius: 14px; background: #fff; }
 .dp-fine { margin: 0; font-size: 12px; color: var(--ink-3, #8a93ad); text-transform: none; letter-spacing: 0; } .dp-fine a { color: #6ea8ff; }
 .dp-wait { padding: 30px 10px; text-align: center; color: var(--ink-2, #b6bdd2); } .dp-wait.bad { color: #ff6b81; }
+.hf-vb { width: 14px; height: 14px; vertical-align: -2px; margin-left: 4px; flex: none; }

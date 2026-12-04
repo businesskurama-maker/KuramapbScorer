@@ -243,6 +243,12 @@
   .vx-empty.sm { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; padding: 6px 0; gap: 4px 10px; text-align: left; }
   .vx-empty.sm svg { width: 20px; height: 20px; margin: 0; color: var(--ok); } .vx-empty.sm span { flex-basis: 100%; padding-left: 30px; }
   .vx-hist { display: flex; flex-direction: column; }
+  .vx-vb { width: 16px; height: 16px; vertical-align: -2px; margin-left: 2px; }
+  .vx-ver { grid-template-columns: auto minmax(0, 1.6fr) auto minmax(0, .7fr) auto; }
+  .vx-ver .vx-pay-t span { white-space: normal; } .vx-ver .vx-pay-t a { color: var(--ball); }
+  .vx-bio { font-style: italic; }
+  .vx-ver-ph { display: flex; gap: 6px; } .vx-ver-ph img { width: 64px; height: 48px; border-radius: 8px; object-fit: cover; display: block; border: 1px solid var(--line); }
+  @media (max-width: 760px) { .vx-ver { grid-template-columns: auto minmax(0, 1fr); } .vx-ver .vx-ver-ph, .vx-ver .vx-pay-amt, .vx-ver .vx-pay-act { grid-column: 2; } }
   .vx-h { display: grid; grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1.4fr) 90px 80px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
   .vx-h:first-child { border-top: 0; } .vx-h > span { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vx-h > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .vx-h .vx-pill { justify-self: start; } .vx-h-amt { text-align: right; }
@@ -637,7 +643,12 @@
         <div id="venPays" class="vx-pays"></div>
       </div>
       <div class="vx-card">
-        <div class="vx-card-h"><h3>Venues</h3><div class="vx-seg" id="venSeg"><button data-f="all" class="on">All</button><button data-f="live">Open</button><button data-f="trial">Trial</button><button data-f="off">Closed</button><button data-f="feat">Featured</button></div></div>
+        <div class="vx-card-h"><h3>Verification requests</h3><span class="vx-count zero" id="venVerCount">0</span></div>
+        <p class="vx-muted" style="margin:-4px 0 6px">Court owners ask for the <b>Verified court</b> badge. Check the details — call the number, look at the photos and the map pin — then approve.</p>
+        <div id="venVer" class="vx-pays"></div>
+      </div>
+      <div class="vx-card">
+        <div class="vx-card-h"><h3>Venues</h3><div class="vx-seg" id="venSeg"><button data-f="all" class="on">All</button><button data-f="live">Open</button><button data-f="trial">Trial</button><button data-f="off">Closed</button><button data-f="feat">Featured</button><button data-f="ver">Verified</button></div></div>
         <div id="venList" class="vx-venues"></div>
       </div>
       <div class="vx-card">
@@ -796,15 +807,29 @@
   };
   const kpi = (k, v, sub, tone) => '<div class="vx-kpi ' + (tone || '') + '"><small>' + k + '</small><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
   const logo = (v) => v.logo_url ? '<img src="' + esc(v.logo_url) + '" alt="">' : '<i style="background:' + esc(v.color || '#39ff14') + '">' + esc((v.name || '?').trim().slice(0, 1).toUpperCase()) + '</i>';
+  const VBADGE = '<svg class="vx-vb" viewBox="0 0 24 24" aria-label="Verified"><path fill="#22d3ee" d="M12 1.8l2.4 1.9 3-.3 1.1 2.8 2.8 1.1-.3 3 1.9 2.4-1.9 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.2l-2.4-1.9-3 .3-1.1-2.8-2.8-1.1.3-3L1.1 12 3 9.6l-.3-3 2.8-1.1 1.1-2.8 3 .3z"/><path d="m8 12.2 2.6 2.6L16.2 9" fill="none" stroke="#06110a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function paintVer() {
+    const req = venues.filter((v) => v.verify_requested_at && !v.verified);
+    $('venVerCount').textContent = req.length; $('venVerCount').classList.toggle('zero', !req.length);
+    $('venVer').innerHTML = req.length ? req.map((v) => '<div class="vx-pay vx-ver">'
+      + '<span class="vx-logo">' + logo(v) + '</span><div class="vx-pay-t"><b>' + esc(v.name) + '</b><span>' + esc(v.owner) + ' · @' + esc(v.handle) + ' · asked ' + ago(v.verify_requested_at) + '</span>'
+      + '<span>' + esc(v.address || 'No address') + (v.phone ? ' · <a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '') + '</span>' + (v.bio ? '<span class="vx-bio">“' + esc(v.bio) + '”</span>' : '') + '</div>'
+      + '<div class="vx-ver-ph">' + (v.photos || []).slice(0, 3).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>'
+      + '<div class="vx-pay-amt"><small>Map pin</small>' + (v.lat != null ? '<a class="vx-btn sm ghost" href="https://www.google.com/maps?q=' + v.lat + ',' + v.lng + '" target="_blank" rel="noopener">Open map</a>' : '<span>Not set</span>') + '</div>'
+      + '<div class="vx-pay-act"><button class="vx-btn ok" data-vok="' + v.id + '">Verify</button><button class="vx-btn ghost bad" data-vno="' + v.id + '">Decline</button></div></div>').join('')
+      : '<div class="vx-empty sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><b>No requests</b><span>Court owners request the badge from their dashboard → My page.</span></div>';
+    return req.length;
+  }
   function paintVenues() {
-    const shown = venues.filter((v) => { const s = state(v)[0]; return filter === 'all' || (filter === 'live' && (s === 'ok' || s === 'warn')) || (filter === 'trial' && s === 'trial') || (filter === 'off' && s === 'off') || (filter === 'feat' && v.featured); });
+    const shown = venues.filter((v) => { const s = state(v)[0]; return filter === 'all' || (filter === 'live' && (s === 'ok' || s === 'warn')) || (filter === 'trial' && s === 'trial') || (filter === 'off' && s === 'off') || (filter === 'feat' && v.featured) || (filter === 'ver' && v.verified); });
     $('venList').innerHTML = shown.length ? shown.map((v) => { const st = state(v); return '<article class="vx-v">'
-      + '<div class="vx-v-id"><span class="vx-logo">' + logo(v) + '</span><div><b>' + esc(v.name) + '</b><a href="/book/' + esc(v.slug) + '" target="_blank" rel="noopener">dinkykong.pro/book/' + esc(v.slug) + '</a></div></div>'
+      + '<div class="vx-v-id"><span class="vx-logo">' + logo(v) + '</span><div><b>' + esc(v.name) + (v.verified ? ' ' + VBADGE : '') + '</b><a href="/book/' + esc(v.slug) + '" target="_blank" rel="noopener">dinkykong.pro/book/' + esc(v.slug) + '</a></div></div>'
       + '<div class="vx-v-own"><small>Owner</small><b>' + esc(v.owner) + '</b><span>@' + esc(v.handle) + (v.phone ? ' · ' + esc(v.phone) : '') + '</span></div>'
       + '<div class="vx-v-num"><small>Courts</small><b>' + v.courts + '</b><span>' + v.courts_paid + ' paid</span></div>'
       + '<div class="vx-v-num"><small>Bookings</small><b>' + (v.bookings_30d || 0) + '</b><span>last 30 days</span></div>'
       + '<div class="vx-v-st"><span class="vx-pill ' + st[0] + '">' + st[1] + '</span><span>' + esc(st[2]) + '</span></div>'
       + '<div class="vx-v-act"><label class="vx-switch" title="Show on the Home screen"><input type="checkbox" data-feat="' + v.id + '"' + (v.featured ? ' checked' : '') + '><span></span><em>Featured</em></label>'
+      + '<label class="vx-switch" title="Verified court badge"><input type="checkbox" data-ver="' + v.id + '"' + (v.verified ? ' checked' : '') + '><span></span><em>Verified</em></label>'
       + '<a class="vx-btn sm ghost" href="/book/' + esc(v.slug) + '" target="_blank" rel="noopener">Open</a></div></article>'; }).join('')
       : '<div class="vx-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><b>' + (venues.length ? 'No venues in this list' : 'No venues yet') + '</b><span>' + (venues.length ? 'Try another filter.' : 'When a court owner sets up Court Booking from the Play menu, their venue shows up here.') + '</span></div>';
   }
@@ -815,7 +840,7 @@
     venues = vs || [];
     const byId = {}; venues.forEach((v) => { byId[v.id] = v; });
     const pays = ps || [], pend = pays.filter((p) => p.status === 'pending').reverse();
-    const n = pend.length, tb = $('tabVen'); tb.textContent = n; tb.classList.toggle('zero', !n);
+    const n = pend.length, nv = paintVer(), tb = $('tabVen'); tb.textContent = n + nv; tb.classList.toggle('zero', !(n + nv));
     $('venPayCount').textContent = n; $('venPayCount').classList.toggle('zero', !n);
     const month = new Date().toISOString().slice(0, 7);
     const rev = pays.filter((p) => p.status === 'approved' && String(p.reviewed_at || p.created_at).slice(0, 7) === month).reduce((a, p) => a + p.amount, 0);
@@ -845,10 +870,19 @@
     if (error) alert('Could not update: ' + error.message);
     load();
   });
+  $('venVer').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-vok],[data-vno]'); if (!b) return;
+    const ok = !!b.dataset.vok, id = b.dataset.vok || b.dataset.vno;
+    if (!confirm(ok ? 'Give this venue the Verified court badge?' : 'Decline this verification request? The owner can ask again later.')) return;
+    b.disabled = true;
+    const { error } = await PBAuth.client.rpc('dk_venue_verify', { p_venue: id, p_on: ok });
+    if (error) alert('Could not update: ' + error.message);
+    load();
+  });
   $('venList').addEventListener('change', async (e) => {
-    const c = e.target.closest('[data-feat]'); if (!c) return;
+    const c = e.target.closest('[data-feat],[data-ver]'); if (!c) return;
     c.disabled = true;
-    const { error } = await PBAuth.client.rpc('dk_venue_feature', { p_venue: c.dataset.feat, p_on: c.checked });
+    const { error } = c.dataset.ver ? await PBAuth.client.rpc('dk_venue_verify', { p_venue: c.dataset.ver, p_on: c.checked }) : await PBAuth.client.rpc('dk_venue_feature', { p_venue: c.dataset.feat, p_on: c.checked });
     if (error) { alert('Could not update: ' + error.message); c.checked = !c.checked; }
     load();
   });
@@ -868,6 +902,7 @@
   tabs.forEach((b) => b.onclick = () => go(b.dataset.view));
   window.__ownerTab = go;
   let start = 'don'; try { start = localStorage.getItem('aopb.ownerTab') || 'don'; } catch (e) {}
+  try { const q = new URLSearchParams(location.search).get('tab'); if (q) start = q; } catch (e) {}
   if (![...tabs].some((b) => b.dataset.view === start)) start = 'don';
   go(start, true);
   // Mirror the pending count onto the Donations tab

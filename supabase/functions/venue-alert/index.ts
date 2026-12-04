@@ -1,6 +1,8 @@
 // venue-alert: called by database triggers.
 //  { booking: id } → push to the venue owner + staff devices (new booking request, or payment sent)
 //  { payment: id } → push to the DinkyKong owner (a court owner paid the monthly fee)
+//  { msg: id }     → push to the venue owner + staff devices (a player sent a chat message)
+//  { verify: venue } → push to the DinkyKong owner (a court owner asked for the Verified badge)
 // Each booking status / payment is announced once (claimed with an update), and only while it is fresh.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import webpush from 'npm:web-push@3.6.7';
@@ -10,7 +12,7 @@ const fmtH = (h: number) => { const s = h % 12 || 12; return s + (h < 12 || h ==
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false }, 405);
-  let body: { booking?: number; payment?: number } = {};
+  let body: { booking?: number; payment?: number; msg?: number; verify?: string } = {};
   try { body = await req.json(); } catch { return json({ ok: false }, 400); }
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: cfg } = await sb.from('push_config').select('vapid_public,vapid_private,vapid_subject').eq('id', 1).single();
@@ -43,7 +45,23 @@ Deno.serve(async (req) => {
     if (!p) return json({ ok: true, skipped: true });
     const [{ data: v }, { data: s }] = await Promise.all([sb.from('dk_venues').select('name').eq('id', p.venue_id).single(), sb.from('push_subscriptions').select('id,endpoint,p256dh,auth')]);
     subs = s || []; table = 'push_subscriptions';
-    payload = JSON.stringify({ title: 'Court booking fee · PHP ' + p.amount, body: (v?.name || 'A venue') + ' · ' + p.courts + ' court' + (p.courts > 1 ? 's' : '') + ' · ref …' + p.reference + '\nTap to check and approve.', count: 1, url: '/owner/', tag: 'venuepay-' + p.id });
+    payload = JSON.stringify({ title: 'Court booking fee · PHP ' + p.amount, body: (v?.name || 'A venue') + ' · ' + p.courts + ' court' + (p.courts > 1 ? 's' : '') + ' · ref …' + p.reference + '\nTap to check and approve.', count: 1, url: '/owner/?tab=ven', tag: 'venuepay-' + p.id });
+  } else if (body.msg) {
+    const { data: m } = await sb.from('dk_venue_msgs').update({ notified: true }).eq('id', Number(body.msg)).eq('notified', false).eq('from_venue', false).gte('created_at', since).select('id,venue_id,customer,body').maybeSingle();
+    if (!m) return json({ ok: true, skipped: true });
+    const [{ data: v }, { data: who }, { data: s }] = await Promise.all([
+      sb.from('dk_venues').select('name').eq('id', m.venue_id).single(),
+      sb.from('dk_members').select('name').eq('id', m.customer).maybeSingle(),
+      sb.from('dk_venue_push').select('id,endpoint,p256dh,auth').eq('venue_id', m.venue_id),
+    ]);
+    subs = s || []; table = 'dk_venue_push';
+    payload = JSON.stringify({ title: (who?.name || 'A player') + ' · ' + (v?.name || 'your courts'), body: String(m.body).slice(0, 180), url: '/venue.html?tab=chat&c=' + m.customer, tag: 'chat-' + m.venue_id + '-' + m.customer });
+  } else if (body.verify) {
+    const { data: v } = await sb.from('dk_venues').select('name,address,verify_requested_at').eq('id', String(body.verify)).maybeSingle();
+    if (!v || !v.verify_requested_at || new Date(v.verify_requested_at).getTime() < Date.now() - 10 * 60 * 1000) return json({ ok: true, skipped: true });
+    const { data: s } = await sb.from('push_subscriptions').select('id,endpoint,p256dh,auth');
+    subs = s || []; table = 'push_subscriptions';
+    payload = JSON.stringify({ title: 'Verification request · ' + v.name, body: (v.address || '') + '\nTap to review in Venues.', url: '/owner/?tab=ven', tag: 'verify-' + body.verify });
   } else return json({ ok: false }, 400);
 
   let sent = 0;
