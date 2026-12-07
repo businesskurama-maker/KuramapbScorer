@@ -110,7 +110,8 @@
     const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
     if (TTS_STYLE[pack].male) { const m = vs.find((v) => /google uk english male/i.test(v.name)) || vs.find((v) => MALE.test(v.name) && !/female/i.test(v.name)); if (m) return m; }
     // Chrome's "Google US/UK English" voices are the clearest and loudest at full volume — use them first
-    return vs.find((v) => /google (us|uk) english/i.test(v.name) && !/\bmale\b/i.test(v.name)) || vs.find((v) => FEMALE.test(v.name) && !/male(?!.*female)/i.test(v.name.replace(/female/i, ''))) || vs.find((v) => FEMALE.test(v.name)) || vs[0] || null;
+    // Edge's "Natural" (neural) voices are the clearest of all, then Chrome's Google voices
+    return vs.find((v) => /natural|neural/i.test(v.name) && /aria|jenny|ava|emma|michelle|sonia|libby|natasha|clara/i.test(v.name)) || vs.find((v) => /natural|neural/i.test(v.name) && !/\bmale\b/i.test(v.name.replace(/female/i, ''))) || vs.find((v) => /google (us|uk) english/i.test(v.name) && !/\bmale\b/i.test(v.name)) || vs.find((v) => FEMALE.test(v.name) && !/male(?!.*female)/i.test(v.name.replace(/female/i, ''))) || vs.find((v) => FEMALE.test(v.name)) || vs[0] || null;
   }
   if (window.speechSynthesis) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
   let it_rate = 0;
@@ -120,12 +121,12 @@
       if (!window.speechSynthesis) return resolve(false);
       try {
         const u = new SpeechSynthesisUtterance(text); const v = pickVoice();
-        if (v) u.voice = v; u.lang = (v && v.lang) || 'en-US'; u.rate = it_rate || TTS_STYLE[pack].rate; u.pitch = TTS_STYLE[pack].pitch; u.volume = 1;   // speech volume is capped at 1 by browsers
+        if (v) u.voice = v; u.lang = (v && v.lang) || 'en-US'; u.rate = it_rate || TTS_STYLE[pack].rate; u.pitch = it_rate ? Math.min(TTS_STYLE[pack].pitch, 1.02) : TTS_STYLE[pack].pitch; u.volume = 1;   // speech volume is capped at 1 by browsers
         let done = false; const fin = (ok) => { if (!done) { done = true; resolve(ok); } };
         u.onend = () => fin(true); u.onerror = () => fin(false);
         const go = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { fin(false); } };
         if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 120); } else setTimeout(go, 60);
-        setTimeout(() => fin(true), 600 + text.length * 120);
+        setTimeout(() => fin(true), 1200 + text.length * 160);
       } catch (e) { resolve(false); }
     });
   }
@@ -146,7 +147,7 @@
       } else if (it.gap) t += it.gap;
       else if (it.horn) {   // air horn before a new match
         const hb = await loadHorn(); if (my !== gen) return;
-        if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .9; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
+        if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .55; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
       }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);

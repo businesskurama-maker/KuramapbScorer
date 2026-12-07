@@ -1,5 +1,5 @@
 /* Kurama Pickleball Scorer service worker: app shell offline, CDN libs + fonts cached on first use. */
-const VERSION = 'aopb-v216';
+const VERSION = 'aopb-v217';
 const SHELL = [
   './', './index.html', './book.html', './venue.html', './play.html', './js/play.js', './css/play.css', './coach.html', './js/coach.js', './css/coach.css', './sounds/airhorn.mp3', './board.html', './js/board.js', './css/board.css', './js/book.js', './js/venue.js', './js/media.js', './css/book.css', './css/venue.css', './openplay.html', './js/opmatch.js', './js/openplay.js', './css/openplay.css', './js/rank.js', './css/rank.css', './icons/courts/yepjo.webp', './icons/dupr.webp', './icons/dk-badge.webp', './display.html', './remote.html',
   './admin.html', './live.html', './obs.html', './js/live.js', './js/strip.js', './js/tour.js', './css/live.css', './css/strip.css', './owner/', './owner/index.html', './css/app.css', './css/social.css', './js/social.js', './js/config.js', './js/auth.js', './js/admin.js', './js/common.js', './js/engine.js', './js/dupr.js', './dupr.html', './js/link.js', './js/display.js', './js/voice.js', './js/remote.js', './basketball.html', './bb-login.html', './bb-remote.html', './bb-obs.html', './bb-board.html', './js/bb-core.js', './js/bb-remote.js', './js/bb-obs.js', './js/bb-portal.js', './css/bb.css',

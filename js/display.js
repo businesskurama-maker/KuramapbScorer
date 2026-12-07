@@ -241,8 +241,8 @@
     $('qcSub').textContent = q.endsAt ? 'Please go to the court · ' + fmtLeft(q.endsAt - Date.now()) + ' left in open play' : 'Please go to the court';
     $('qCall').classList.remove('hidden'); clearTimeout(qCallT); qCallT = setTimeout(() => $('qCall').classList.add('hidden'), 9000);
     if (!window.PBVoice || s.voice === 0) return;
-    const say = (t) => q.kind === 'teams' ? tc(s.names[t]) : pl(t).map(tc).join(' and ');
-    PBVoice.say([{ horn: true }, { tts: 'Now playing, game ' + (q.games || 1) + '. ' + say(0) + ', versus, ' + say(1) + '. Please go to the court.', rate: .9 }]);
+    const say = (t) => q.kind === 'teams' ? tc(s.names[t]) : pl(t).map(tc).join(', and ');
+    PBVoice.say([{ horn: true }, { tts: 'Now playing, game ' + (q.games || 1) + '.', rate: .9 }, { tts: say(0) + '.', rate: .8 }, { gap: .15 }, { tts: 'versus.', rate: .85 }, { gap: .15 }, { tts: say(1) + '.', rate: .8 }, { gap: .2 }, { tts: 'Please go to the court.', rate: .9 }]);
   }
   function queueDone() {
     const st = (E.publicState(state).queue || {}).standings || [];
@@ -263,8 +263,9 @@
     // a team name made from its players' names ("ARCHIE & NIKKA") would repeat them — then only the players are called
     const words = (x) => String(x || '').toLowerCase().split(/[^a-z0-9ñ]+/).filter((w) => w && w !== 'and');
     const fromPlayers = (t) => { const w = words(s.names[t]), pw = words(pl(t).join(' ')); return pl(t).length > 0 && w.length > 0 && w.every((x) => pw.includes(x)); };
-    const side = (t) => pl(t).length && (def(s.names[t]) || fromPlayers(t)) ? pl(t).map(tc).join(' and ') : (def(s.names[t]) ? (t ? 'Team B' : 'Team A') : tc(s.names[t])) + (pl(t).length ? ', ' + pl(t).map(tc).join(' and ') : '');
-    PBVoice.say([{ horn: true }, { tts: side(0) + ', versus, ' + side(1) + '. Let\'s play!', rate: .9 }]);
+    const side = (t) => pl(t).length && (def(s.names[t]) || fromPlayers(t)) ? pl(t).map(tc).join(', and ') : (def(s.names[t]) ? (t ? 'Team B' : 'Team A') : tc(s.names[t])) + (pl(t).length ? ', ' + pl(t).map(tc).join(' and ') : '');
+    // names read slowly, one phrase at a time, so they carry across the court
+    PBVoice.say([{ horn: true }, { tts: side(0) + '.', rate: .8 }, { gap: .15 }, { tts: 'versus.', rate: .85 }, { gap: .15 }, { tts: side(1) + '.', rate: .8 }, { gap: .2 }, { tts: 'Let\'s play!', rate: .9 }]);
   }
   function announce(ev) {
     if (!window.PBVoice || state.settings.voice === 0) return;

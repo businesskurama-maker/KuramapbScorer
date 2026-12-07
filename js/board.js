@@ -15,12 +15,12 @@
   const sayName = (n) => String(n || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
   function speak(t) {
-    try { if (!voiceOn || !('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.92;
-      const vs = speechSynthesis.getVoices(), v = vs.find((x) => /^en[-_](US|GB|PH|AU)/i.test(x.lang) && /female|samantha|zira|google/i.test(x.name)) || vs.find((x) => /^en/i.test(x.lang)); if (v) u.voice = v;
+    try { if (!voiceOn || !('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.82; u.volume = 1;
+      const vs = speechSynthesis.getVoices().filter((x) => /^en/i.test(x.lang)), v = vs.find((x) => /natural|neural/i.test(x.name) && /aria|jenny|ava|emma|michelle|sonia|libby/i.test(x.name)) || vs.find((x) => /google (us|uk) english/i.test(x.name) && !/\bmale\b/i.test(x.name)) || vs.find((x) => /female|samantha|zira/i.test(x.name)) || vs[0]; if (v) u.voice = v;
       speechSynthesis.speak(u); } catch (e) {}
   }
   // air horn before each new game is called (falls back to the two-tone chime if the clip can't play)
-  const horn = new Audio('/sounds/airhorn.mp3'); horn.preload = 'auto';
+  const horn = new Audio("/sounds/airhorn.mp3"); horn.preload = "auto"; horn.volume = .6;
   function chime() {
     try { horn.currentTime = 0; const p = horn.play(); if (p && p.catch) p.catch(() => ding()); return; } catch (e) {}
     ding();
@@ -80,7 +80,7 @@
     calls.forEach(([k, c]) => {
       const el = document.querySelector('.tb-court[data-k="' + k + '"]'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
       showCall(k, c);
-      if (st.voice !== false) { chime(); setTimeout(() => speak('Court ' + (k + 1) + '. ' + c.a.map((p) => sayName(p.n)).join(' and ') + ', versus, ' + c.b.map((p) => sayName(p.n)).join(' and ') + '. Please proceed to court ' + (k + 1) + '.'), 4700); }
+      if (st.voice !== false) { chime(); setTimeout(() => speak('Court ' + (k + 1) + '. ' + c.a.map((p) => sayName(p.n)).join(', and ') + '. Versus. ' + c.b.map((p) => sayName(p.n)).join(', and ') + '. Please proceed to court ' + (k + 1) + '.'), 4700); }
     });
   }
   let callT = null;
