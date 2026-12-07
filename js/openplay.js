@@ -10,7 +10,7 @@
 
   const fresh = (keep) => Object.assign({
     v: 1, sid: 'op' + Date.now().toString(36), name: '', courts: 2, mode: 'doubles', mix: 'auto', minutes: 120, to: 11,
-    phase: 'setup', line: [], rest: [], slots: [], seq: 0, tc: 0, games: 0, startedAt: 0, endsAt: 0, endedAt: 0, log: [], on: null, gone: [], type: 'queue', tfmt: 'se', tpair: 'balanced', tour: null, tteams: null
+    match: 'fair', hist: { p: {}, o: {} }, seed: 1, phase: 'setup', line: [], rest: [], slots: [], seq: 0, tc: 0, games: 0, startedAt: 0, endsAt: 0, endedAt: 0, log: [], on: null, gone: [], type: 'queue', tfmt: 'se', tpair: 'balanced', tour: null, tteams: null
   }, keep || {});
   let S = load() || fresh();
   const undo = [];
@@ -25,7 +25,20 @@
   const total = () => S.line.length + S.rest.length + S.slots.reduce((n, s) => n + (s ? s.group.length : 0), 0);
   const mixNow = () => (S.mode === 'singles' ? 'pairs' : S.mix === 'auto' ? (S.line.length + S.slots.reduce((n, s) => n + (s ? s.group.length : 0), 0) >= 9 ? 'mix' : 'pairs') : S.mix);
   const fake = (group, winner) => ({ queue: { kind: 'players', mix: mixNow(), line: S.line, court: group || [], tc: S.tc, seq: S.seq }, settings: { mode: S.mode }, matchOver: winner === 0 || winner === 1, winner });
-  const reorder = () => { S.line = OP.order(fake(), S.line); };
+  const MODE = () => S.match || 'stack';           // older saved sessions keep the paddle stack
+  const STACK = () => MODE() === 'stack', MANUAL = () => MODE() === 'manual', KOTC = () => MODE() === 'kotc';
+  const reorder = () => { if (STACK()) S.line = OP.order(fake(), S.line); };
+  const mopts = () => ({ mode: MANUAL() || KOTC() ? 'fair' : MODE(), need: need(), hist: S.hist || (S.hist = { p: {}, o: {} }), seed: S.seed || 1 });
+  function takeGroup(ids) {   // remove these players from the line, in this order
+    const g = ids.map((id) => S.line.find((e) => e.id === id)).filter(Boolean);
+    S.line = S.line.filter((e) => !ids.includes(e.id));
+    return g;
+  }
+  function startOn(k, group) {
+    S.slots[k] = { group, at: Date.now(), no: ++S.games, streak: 0 };
+    if (!STACK()) PBMatch.record(S.hist || (S.hist = { p: {}, o: {} }), group);
+    announce(k, group);
+  }
   const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 16);
   const names = (g) => g.map((e) => e.name);
   const sides = (g) => (g.length === 4 ? [g.slice(0, 2), g.slice(2)] : [[g[0]], [g[1]]]);
@@ -71,12 +84,13 @@
   function callTo(k) {
     if (isTour()) return tCall(k);
     if (over() || S.line.length < need()) { S.slots[k] = null; return false; }
-    const group = S.line.splice(0, need());
-    S.slots[k] = { group, at: Date.now(), no: ++S.games };
-    reorder();
+    if (STACK()) { const group = S.line.splice(0, need()); startOn(k, group); reorder(); return true; }
+    const p = PBMatch.pick(S.line, mopts()); if (!p) return false;
+    S.seed = (S.seed || 1) + 1;
+    startOn(k, takeGroup(p.ids));
     return true;
   }
-  function fillCourts() { if (isTour()) { tFill(); return; } for (let k = 0; k < S.courts; k++) if (!S.slots[k]) callTo(k); }
+  function fillCourts() { if (isTour()) { tFill(); return; } if (MANUAL()) return; for (let k = 0; k < S.courts; k++) if (!S.slots[k]) callTo(k); }
 
   // a game on court k ended: everyone goes back to the stack (winners first), then the next game is called there
   function finish(k, winner, sa, sb) {
@@ -91,9 +105,24 @@
       if (m.score) duprRecord(m);
     }
     S.tc += back.length;
-    S.line = OP.order(fake(), OP.rested(S.line).concat(back));
+    if (STACK()) S.line = OP.order(fake(), OP.rested(S.line).concat(back));
+    else if (KOTC() && (winner === 0 || winner === 1) && (slot.streak || 0) < 2 && !over() && S.line.length >= need() / 2) {
+      // winners stay on (up to 3 wins in a row); the losers go to the back, the next challengers come on
+      const h = need() / 2, wIds = sides(slot.group)[winner].map((e) => e.id);
+      const stay = back.filter((e) => wIds.includes(e.id)), off = back.filter((e) => !wIds.includes(e.id));
+      S.line = OP.rested(S.line).concat(off);
+      const ch = PBMatch.priority(S.line.filter((e) => !off.includes(e))).slice(0, h);
+      if (ch.length === h) {
+        const ids = ch.map((e) => e.id); S.line = S.line.filter((e) => !ids.includes(e.id));
+        const group = stay.concat(ch), st2 = (slot.streak || 0) + 1;
+        startOn(k, group); S.slots[k].streak = st2;
+        if (over() && S.slots.every((s) => !s)) endSession();
+        setTimeout(syncRanks, 50); return;
+      }
+      S.line = S.line.concat(stay);
+    } else S.line = OP.rested(S.line).concat(back);
     S.slots[k] = null;
-    if (!over()) callTo(k);
+    if (!over() && !MANUAL()) callTo(k);
     if (over() && S.slots.every((s) => !s)) endSession();
     setTimeout(syncRanks, 50);
   }
@@ -239,10 +268,10 @@
       if (S.phase === 'run' && key === 'courts') { step(() => setCourts(v)); return; }
       if (S.phase === 'run' && ['mode', 'type', 'tfmt', 'tpair'].indexOf(key) >= 0) return;
       if (key === 'mode') renameSoon();
-      step(() => { S[key] = v; if (S.phase === 'run' && key === 'minutes') S.endsAt = v ? S.startedAt + v * 60000 : 0; if (S.phase === 'run' && key === 'mix') reorder(); });
+      step(() => { S[key] = v; if (key === 'match') { S.hist = S.hist || { p: {}, o: {} }; if (S.phase === 'run') { reorder(); fillCourts(); } } if (S.phase === 'run' && key === 'minutes') S.endsAt = v ? S.startedAt + v * 60000 : 0; if (S.phase === 'run' && key === 'mix') reorder(); });
     });
   }
-  seg('sCourts', 'courts', true); seg('sType', 'type'); seg('sFmt', 'tfmt'); seg('sPair', 'tpair'); seg('sMode', 'mode'); seg('sMix', 'mix'); seg('sMin', 'minutes', true); seg('sTo', 'to', true);
+  seg('sCourts', 'courts', true); seg('sMatch', 'match'); seg('sType', 'type'); seg('sFmt', 'tfmt'); seg('sPair', 'tpair'); seg('sMode', 'mode'); seg('sMix', 'mix'); seg('sMin', 'minutes', true); seg('sTo', 'to', true);
   function setCourts(n) {
     n = Math.max(1, Math.min(MAXC, n));
     for (let k = n; k < S.slots.length; k++) if (S.slots[k]) { if (isTour()) tVoid(k); else S.line = S.slots[k].group.concat(S.line); }
@@ -273,13 +302,21 @@
 
   /* ---------- running ---------- */
   $('lateForm').onsubmit = (e) => { e.preventDefault(); const v = $('lateName').value; if (!v.trim()) return; step(() => addNames(v, true)); $('lateName').value = ''; };
+  function tagAct(b) {
+    const e = everyone().find((x) => x.id === b.dataset.id); if (!e) return false;
+    if (b.dataset.act === 'lv') { step(() => { e.lv = ((e.lv || 0) + 1) % 5; }); return true; }
+    if (b.dataset.act === 'gd') { step(() => { e.gd = e.gd === 'M' ? 'F' : e.gd === 'F' ? undefined : 'M'; }); return true; }
+    return false;
+  }
   $('opLine').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
+    if (tagAct(b)) return;
     const id = b.dataset.id, i = S.line.findIndex((x) => x.id === id); if (i < 0) return;
     if (b.dataset.act === 'rest') step(() => { S.rest.push(S.line.splice(i, 1)[0]); reorder(); });
     if (b.dataset.act === 'del' && confirm('Remove ' + S.line[i].name + ' from the session?')) step(() => { forget(S.line[i]); S.line.splice(i, 1); reorder(); });
   });
   $('ciList').addEventListener('click', (e) => {
+    const t = e.target.closest('button[data-act="lv"],button[data-act="gd"]'); if (t) { tagAct(t); return; }
     const b = e.target.closest('button[data-act="del"]'); if (!b) return;
     step(() => { forget(S.line.find((x) => x.id === b.dataset.id)); S.line = S.line.filter((x) => x.id !== b.dataset.id); });
   });
@@ -294,7 +331,79 @@
     const k = +b.dataset.k;
     if (b.dataset.act === 'result') openResult(k, b.dataset.w != null ? +b.dataset.w : null);
     if (b.dataset.act === 'call') step(() => { if (!callTo(k)) toast(over() ? 'Session time is up' : 'Not enough players waiting'); });
+    if (b.dataset.act === 'pick' || b.dataset.act === 'edit') openPicker(k);
+    if (b.dataset.act === 'say') { const s2 = S.slots[k]; if (s2) announce(k, groupOf(s2), true); }
   });
+  $('opShuffle').onclick = () => step(() => { S.seed = (S.seed || 1) + 13; });
+  $('opVoice').onclick = () => step(() => { S.voice = S.voice === false; if (S.voice) speak('Voice calls on.'); });
+
+  /* ---------- voice: call each game out loud (English) ---------- */
+  const sayName = (n) => String(n || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  function speak(t) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.95;
+      const vs = speechSynthesis.getVoices(), v = vs.find((x) => /^en[-_](US|GB|PH|AU)/i.test(x.lang) && /female|samantha|zira|google/i.test(x.name)) || vs.find((x) => /^en/i.test(x.lang)); if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function announce(k, group, force) {
+    if ((S.voice === false && !force) || !group || !group.length) return;
+    const [A, B] = sides(group), nm = (side) => side.map((e) => sayName(e.name)).join(' and ');
+    speak('Court ' + (k + 1) + '. ' + nm(A) + ', versus, ' + nm(B) + '. Please proceed to court ' + (k + 1) + '.');
+  }
+
+  /* ---------- manual matching: choose the players for a court ---------- */
+  let pk = null;   // { k, sel: [ids], editing, orig }
+  function openPicker(k) {
+    const cur = S.slots[k];
+    pk = { k, sel: cur ? groupOf(cur).map((e) => e.id) : [], editing: !!cur, orig: cur ? groupOf(cur).map((e) => e.id) : [] };
+    let m = $('pkModal');
+    if (!m) { m = document.createElement('div'); m.id = 'pkModal'; m.className = 'op-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); m.addEventListener('click', pickClick); }
+    m.classList.remove('hidden'); paintPicker();
+  }
+  const pool = () => (pk.editing ? groupOf(S.slots[pk.k]) : []).concat(PBMatch.priority(S.line));
+  function paintPicker() {
+    const m = $('pkModal'), n = need(), half = n / 2, all = pool(), byId = (id) => all.find((e) => e.id === id);
+    const slot = (i) => { const e = byId(pk.sel[i]); return '<button type="button" class="op-pk-s' + (e ? ' on' : '') + '" data-pk="slot" data-i="' + i + '">' + (e ? '<b>' + esc(e.name) + '</b><small>tap to remove</small>' : '<small>' + (i < half ? 'Side A' : 'Side B') + '</small>') + '</button>'; };
+    const full = pk.sel.filter(Boolean).length === n;
+    m.innerHTML = '<div class="op-card op-pk"><div class="op-row"><h2 class="op-h">Court ' + (pk.k + 1) + (pk.editing ? ' · change players' : ' · pick players') + '</h2><button type="button" class="op-x" data-pk="close" aria-label="Close">✕</button></div>'
+      + '<div class="op-pk-m"><div>' + Array.from({ length: half }, (_, i) => slot(i)).join('') + '</div><em>VS</em><div>' + Array.from({ length: half }, (_, i) => slot(i + half)).join('') + '</div></div>'
+      + '<div class="op-pk-tools"><button type="button" class="op-btn ghost" data-pk="suggest">✨ Suggest</button><button type="button" class="op-btn ghost" data-pk="swap"' + (n === 4 && full ? '' : ' disabled') + '>⇄ Switch partners</button><button type="button" class="op-btn ghost" data-pk="clear">Clear</button></div>'
+      + '<p class="op-note sm">Fewest games and longest wait first. Tap a player to put them on court.</p>'
+      + '<div class="op-pk-list">' + all.map((e) => { const i = pk.sel.indexOf(e.id); return '<button type="button" class="op-pk-p' + (i >= 0 ? ' on' : '') + '" data-pk="p" data-id="' + e.id + '"><b>' + esc(e.name) + '</b><small>' + ((e.w || 0) + (e.l || 0)) + ' games' + (e.lv ? ' · ' + LVT[e.lv] : e.rt ? ' · ' + e.rt : '') + (e.gd ? ' · ' + (e.gd === 'M' ? '♂' : '♀') : '') + (pk.orig.includes(e.id) ? ' · on court' : '') + '</small>' + (i >= 0 ? '<i>' + (i < half ? 'A' : 'B') + '</i>' : '') + '</button>'; }).join('') + '</div>'
+      + '<div class="op-btns"><button type="button" class="op-btn big" data-pk="go"' + (full ? '' : ' disabled') + '>' + (pk.editing ? 'Save players' : 'Start game on court ' + (pk.k + 1)) + '</button><button type="button" class="op-btn ghost" data-pk="close">Cancel</button></div></div>';
+  }
+  function pickClick(e) {
+    const m = $('pkModal'); if (e.target === m) { m.classList.add('hidden'); return; }
+    const b = e.target.closest('[data-pk]'); if (!b) return;
+    const n = need(), a = b.dataset.pk;
+    if (a === 'close') { m.classList.add('hidden'); return; }
+    if (a === 'p') { const id = b.dataset.id, i = pk.sel.indexOf(id); if (i >= 0) pk.sel[i] = null; else { let j = pk.sel.findIndex((x) => !x); if (j < 0) j = pk.sel.length; if (j >= n) { toast('Court is full — tap a player to remove'); return; } pk.sel[j] = id; } }
+    if (a === 'slot') pk.sel[+b.dataset.i] = null;
+    if (a === 'clear') pk.sel = [];
+    if (a === 'swap' && n === 4) { const t = pk.sel[1]; pk.sel[1] = pk.sel[2]; pk.sel[2] = t; }
+    if (a === 'suggest') { const p = PBMatch.pick(pool(), Object.assign(mopts(), { mode: MANUAL() || KOTC() || STACK() ? 'fair' : MODE(), seed: Date.now() % 9973 })); if (p) pk.sel = p.ids.slice(); else toast('Not enough players waiting'); }
+    if (a === 'go') {
+      const ids = pk.sel.filter(Boolean); if (ids.length !== n) return;
+      const k = pk.k;
+      step(() => {
+        const cur = S.slots[k];
+        if (cur) {   // change players on a running game: anyone taken off goes back to the front of the line
+          const old = groupOf(cur), off = old.filter((x) => !ids.includes(x.id));
+          const incoming = takeGroup(ids.filter((id) => !old.some((x) => x.id === id)));
+          const all2 = old.concat(incoming);
+          cur.group = ids.map((id) => all2.find((x) => x.id === id)); delete cur.eids;
+          S.line = off.concat(S.line);
+          announce(k, cur.group);
+        } else startOn(k, takeGroup(ids));
+        reorder();
+      });
+      m.classList.add('hidden'); return;
+    }
+    pk.sel = pk.sel.slice(0, n); paintPicker();
+  }
+
 
   /* ---------- result dialog ---------- */
   let resK = -1;
@@ -354,7 +463,7 @@
   $('doneNew').onclick = () => {
     const players = standings().map((p) => p.name);
     const keep = confirm('Start a new session with the same ' + players.length + ' players checked in?');
-    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair }); if (keep) { addNames(players.join('\n')); } });
+    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair, match: S.match || 'fair' }); if (keep) { addNames(players.join('\n')); } });
     qrFor = ''; ensureOnline();
   };
   $('doneCopy').onclick = () => {
@@ -438,18 +547,31 @@
   /* ---------- render ---------- */
   const mmss = (ms) => { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return m >= 60 ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm' : m + ':' + String(s).padStart(2, '0'); };
   const tag = (e, full) => (e.mid ? '<em class="op-mb" title="DinkyKong member · ranked' + (e.rt ? ' · rating ' + e.rt : '') + '">★' + (e.rt && full ? ' ' + e.rt : '') + '</em>' : '<em class="op-gs" title="Guest · not ranked">guest</em>');
+  const LVN = ['–', 'B', 'I', 'A', 'P'], LVT = ['Set level', 'Beginner', 'Intermediate', 'Advanced', 'Pro'];
+  const tags = (e) => '<button type="button" class="op-tg lv' + (e.lv || 0) + '" data-act="lv" data-id="' + e.id + '" title="' + LVT[e.lv || 0] + (e.rt ? ' · members use their rating' : '') + '">' + LVN[e.lv || 0] + '</button>'
+    + (MODE() === 'mixed' ? '<button type="button" class="op-tg gd" data-act="gd" data-id="' + e.id + '" title="Man / woman">' + (e.gd === 'M' ? '♂' : e.gd === 'F' ? '♀' : '?') + '</button>' : '');
   const rec = (e) => tag(e) + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>');
   function segOn(id, v) { document.querySelectorAll('#' + id + ' button').forEach((b) => b.classList.toggle('on', String(b.dataset.v) === String(v))); }
 
+  const NOTE = {
+    fair: 'Fair rotation: whoever has played the fewest games and waited longest goes on next, with new partners and opponents every game.',
+    balanced: 'Balanced: fair rotation, and the two sides are made as even as possible using DinkyKong ratings or the level you tag (B / I / A).',
+    skill: 'Skill groups: players of a similar level play together. Tag guests B, I or A; members use their DinkyKong rating.',
+    mixed: 'Mixed doubles: each side is one man and one woman. Tag each player ♂ or ♀.',
+    kotc: 'Winners stay: winners keep the court (up to 3 wins in a row), the next players in line challenge them.',
+    stack: 'Paddle stack: winners play winners, losers play losers. Everyone plays once before anyone plays twice, and new arrivals go first.',
+    manual: 'Manual: you choose the players for each court. Tap a free court to pick, or use Suggest for a fair pick.'
+  };
   function render() {
     $('op').dataset.phase = S.phase;
     segOn('sCourts', S.courts); document.querySelectorAll('#sCourts button').forEach((b) => { const lk = +b.dataset.v > LIM; b.classList.toggle('lock', lk); b.title = lk ? 'Needs a trial or pass' : ''; }); segOn('sMode', S.mode); segOn('sMix', S.mix); segOn('sMin', S.minutes); segOn('sTo', S.to);
     const T = S.type === 'tour';
     segOn('sType', S.type || 'queue'); segOn('sFmt', S.tfmt || 'se'); segOn('sPair', S.tpair || 'balanced');
-    $('sMixRow').classList.toggle('hidden', S.mode === 'singles' || T);
+    segOn('sMatch', MODE()); $('sMatchRow').classList.toggle('hidden', T);
+    $('sMixRow').classList.toggle('hidden', S.mode === 'singles' || T || !STACK());
     $('sMinRow').classList.toggle('hidden', T); $('sFmtRow').classList.toggle('hidden', !T); $('sPairRow').classList.toggle('hidden', !T || S.mode === 'singles');
     $('sNote').textContent = T ? ({ se: 'Lose once and you are out. Byes are given automatically when the number of teams is not 4, 8, 16…', de: 'Teams are out after two losses: a winners and a losers bracket, then the grand final (with a reset if the losers-bracket team wins).', rr: 'Every team plays every other team once. Standings by wins, then point difference.' })[S.tfmt || 'se'] + ' Free courts get the next match automatically.'
-      : 'Winners play winners, losers play losers. Everyone plays once before anyone plays twice, and new arrivals go first.';
+      : NOTE[MODE()];
     $('opStart').textContent = T ? 'Start tournament' : 'Start open play';
     if (document.activeElement !== $('sName')) $('sName').value = S.name;
     $('opUndo').disabled = !undo.length;
@@ -461,7 +583,7 @@
   function renderSetup() {
     const n = S.line.length, nd = need();
     $('ciCount').textContent = n + (n === 1 ? ' player' : ' players');
-    $('ciList').innerHTML = S.line.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + tag(e, true) + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Add the players who are here. You can paste a whole list.</li>';
+    $('ciList').innerHTML = S.line.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + tag(e, true) + tags(e) + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Add the players who are here. You can paste a whole list.</li>';
     $('opStart').disabled = n < nd;
     if (S.type === 'tour') { const pl = tPlan(), nt = pl.teams.length; $('opStart').disabled = nt < 2; $('ciNeed').textContent = nt < 2 ? 'At least ' + (S.mode === 'singles' ? 2 : 4) + ' players for a tournament.' : nt + ' ' + (S.mode === 'singles' ? 'players' : 'teams') + ' · ' + FMT[S.tfmt || 'se'] + (pl.out.length ? ' · 1 player sits out (odd number)' : ''); return; }
     const courtsUsed = Math.min(S.courts, Math.floor(n / nd));
@@ -476,13 +598,13 @@
     if (!s) {
       const can = !over() && S.line.length >= need();
       return '<article class="op-court free"><header><b>COURT ' + (k + 1) + '</b><span>' + (over() ? 'Session time is up' : 'Free') + '</span></header>'
-        + '<div class="op-free">' + (can ? '<button type="button" class="op-btn" data-act="call" data-k="' + k + '">Call next game</button>' : '<p>' + (over() ? 'No new games after the time limit.' : 'Waiting for ' + need() + ' players') + '</p>') + '</div></article>';
+        + '<div class="op-free">' + (can ? (MANUAL() ? '<button type="button" class="op-btn" data-act="pick" data-k="' + k + '">Pick players</button>' : '<button type="button" class="op-btn" data-act="call" data-k="' + k + '">Call next game</button><button type="button" class="op-link" data-act="pick" data-k="' + k + '">or choose players</button>') : '<p>' + (over() ? 'No new games after the time limit.' : 'Waiting for ' + need() + ' players') + '</p>') + '</div></article>';
     }
     const [A, B] = sides(groupOf(s));
     const team = (side, w) => '<button type="button" class="op-team t' + w + '" data-act="result" data-k="' + k + '" data-w="' + w + '">' + side.map((e) => '<span' + (e.name.length > 9 ? ' class="lg"' : '') + '>' + esc(e.name) + (e.mid ? '<em class="op-mb" title="Ranked member">★</em>' : '') + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>') + '</span>').join('') + '<i>' + (w ? 'B' : 'A') + ' won</i></button>';
     return '<article class="op-court"><header><b>COURT ' + (k + 1) + '</b><span>' + (s.label ? esc(s.label) + ' · ' : 'Game ' + s.no + ' · ') + 'to ' + S.to + ' · <time data-since="' + s.at + '">' + mmss(Date.now() - s.at) + '</time></span></header>'
       + '<div class="op-match">' + team(A, 0) + '<em>VS</em>' + team(B, 1) + '</div>'
-      + '<button type="button" class="op-link" data-act="result" data-k="' + k + '">Enter result</button></article>';
+      + '<div class="op-court-f"><button type="button" class="op-link" data-act="result" data-k="' + k + '">Enter result</button>' + (isTour() ? '' : '<button type="button" class="op-link" data-act="edit" data-k="' + k + '">Change players</button>') + '<button type="button" class="op-link" data-act="say" data-k="' + k + '" title="Call this game out loud">🔊</button></div></article>';
   }
   function renderRun() {
     $('opCourts').dataset.n = S.courts;
@@ -506,11 +628,15 @@
     }
     // up next: the next blocks of the projected line
     const nd = need(), blocks = [];
-    for (let i = 0; i + nd <= S.line.length && blocks.length < 3; i += nd) blocks.push(S.line.slice(i, i + nd));
+    if (STACK()) { for (let i = 0; i + nd <= S.line.length && blocks.length < 3; i += nd) blocks.push(S.line.slice(i, i + nd)); }
+    else PBMatch.preview(S.line, mopts(), 3).forEach((g) => blocks.push(g));
+    $('hNext').textContent = MANUAL() ? 'Suggested games' : 'Up next'; $('opShuffle').classList.toggle('hidden', STACK());
+    $('opVoice').textContent = S.voice === false ? '🔇 Voice off' : '🔊 Voice on';
     $('opNext').innerHTML = blocks.map((g, i) => { const [A, B] = sides(g); return '<div class="op-nx"><span>' + (i + 1) + '</span><b>' + esc(sideName(A)) + '</b><em>vs</em><b>' + esc(sideName(B)) + '</b></div>'; }).join('')
       || '<p class="op-empty">' + (over() ? 'Session time is up — finishing the last games.' : 'Everyone is on court. The next game is called when a court finishes.') + '</p>';
     $('lnCount').textContent = S.line.length ? S.line.length + ' waiting' : '';
-    $('opLine').innerHTML = S.line.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + rec(e)
+    const shown = STACK() ? S.line : PBMatch.priority(S.line);
+    $('opLine').innerHTML = shown.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + rec(e) + tags(e)
       + '<button type="button" class="op-x txt" data-act="rest" data-id="' + e.id + '" title="Sit out (water break, injury…)">Sit out</button>'
       + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Nobody waiting.</li>';
     $('opRestWrap').classList.toggle('hidden', !S.rest.length);

@@ -39,6 +39,7 @@
       <div class="op-f hidden" id="sPairRow"><span>Doubles teams</span><div class="op-seg" id="sPair"><button type="button" data-v="balanced" title="Strongest with weakest by DinkyKong rating">Balanced</button><button type="button" data-v="random">Random</button><button type="button" data-v="order">Check-in order</button></div></div>
       <div class="op-f"><span>Courts</span><div class="op-seg" id="sCourts"></div></div>
       <div class="op-f"><span>Doubles or singles</span><div class="op-seg" id="sMode"><button type="button" data-v="doubles">Doubles</button><button type="button" data-v="singles">Singles</button></div></div>
+      <div class="op-f" id="sMatchRow"><span>Matching</span><div class="op-seg op-wrap" id="sMatch"><button type="button" data-v="fair" title="Fewest games and longest wait go first; new partners every game">Fair rotation</button><button type="button" data-v="balanced" title="Even sides by rating or level">Balanced</button><button type="button" data-v="skill" title="Players of a similar level play together">Skill groups</button><button type="button" data-v="mixed" title="Each side is one man and one woman">Mixed doubles</button><button type="button" data-v="kotc" title="Winners stay on, challengers come from the line">Winners stay</button><button type="button" data-v="stack" title="Classic paddle stack: winners play winners">Paddle stack</button><button type="button" data-v="manual" title="You choose who plays on each court">Manual</button></div></div>
       <div class="op-f" id="sMixRow"><span>Partners</span><div class="op-seg" id="sMix"><button type="button" data-v="auto" title="Mix partners from 9 players">Auto</button><button type="button" data-v="mix">Mix every game</button><button type="button" data-v="pairs">Keep winning pairs</button></div></div>
       <div class="op-f" id="sMinRow"><span>Session length</span><div class="op-seg" id="sMin"><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1.5 h</button><button type="button" data-v="120">2 h</button><button type="button" data-v="180">3 h</button><button type="button" data-v="0">No limit</button></div></div>
       <div class="op-f"><span>Games</span><div class="op-seg" id="sTo"><button type="button" data-v="11">To 11</button><button type="button" data-v="15">To 15</button><button type="button" data-v="21">To 21</button></div></div>
@@ -63,7 +64,7 @@
     <div class="op-courts" id="opCourts"></div>
     <aside class="op-side">
       <div class="op-card">
-        <div class="op-row"><h2 class="op-h" id="hNext">Up next</h2></div>
+        <div class="op-row"><h2 class="op-h" id="hNext">Up next</h2><button class="op-link" type="button" id="opShuffle" title="Try a different mix for the next games">⟳ Shuffle</button><button class="op-link" type="button" id="opVoice" title="Call each game out loud">🔊 Voice on</button></div>
         <div id="opNext" class="op-next"></div>
       </div>
       <div class="op-card">
@@ -115,6 +116,7 @@
 <script src="js/engine.js"></script>
 <script src="js/tour.js"></script>
 <script src="js/dupr.js"></script>
+<script src="js/opmatch.js"></script>
 <script src="js/openplay.js"></script>
 </body>
 </html>
