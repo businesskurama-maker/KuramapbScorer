@@ -32,6 +32,45 @@
       body: JSON.stringify({ p_board: o.c, p_k: o.k, p_no: o.no, p_winner: state.winner, p_sa: g.a == null ? null : g.a, p_sb: g.b == null ? null : g.b }) }).catch(() => { o.sent = false; });
   }
 
+  // referee asked for the next Open Play game on this court: load it from the organizer's live board,
+  // or ask the organizer's screen to call it (it answers within seconds while the Open Play screen is open)
+  const opTn = (L) => { const full = L.join(' & '); return (full.length <= 18 ? full : L.map((n) => n.split(' ')[0]).join(' & ')).slice(0, 18); };
+  async function opBoard(c) {
+    const r = await fetch(PB_CONFIG.supabaseUrl + '/rest/v1/dk_op_boards?select=state&id=eq.' + encodeURIComponent(c), { headers: { apikey: PB_CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + PB_CONFIG.supabaseAnonKey } });
+    const d = await r.json(); return d && d[0] && d[0].state;
+  }
+  let opWait = null;
+  async function opNext(reply) {
+    const o = state.op; if (!o || !window.PB_CONFIG || !PB_CONFIG.supabaseUrl) { reply && reply({ t: 'opNext', ok: false, msg: 'Not an Open Play court' }); return; }
+    const tryLoad = async () => {
+      const b = await opBoard(o.c).catch(() => null);
+      if (!b || b.phase === 'done') return b && b.phase === 'done' ? 'done' : null;
+      const c = (b.courts || [])[o.k];
+      if (c && c.no && c.no !== o.no) {
+        const A = c.a.map((p) => p.n), B = c.b.map((p) => p.n);
+        state = E.newMatch(Object.assign({}, state.settings, { mode: A.length > 1 ? 'doubles' : 'singles', target: +b.to || state.settings.target || 11, bestOf: 1, label: 'OPEN PLAY · COURT ' + (o.k + 1),
+          names: [opTn(A) || 'TEAM A', opTn(B) || 'TEAM B'], players: [[A[0] || '', A[1] || ''], [B[0] || '', B[1] || '']] }));
+        state.op = { c: o.c, k: o.k, no: c.no };
+        save(); render(); if (link) link.broadcast(E.publicState(state));
+        return 'ok';
+      }
+      return null;
+    };
+    clearInterval(opWait);
+    let r = await tryLoad();
+    if (r === 'ok') { reply && reply({ t: 'opNext', ok: true }); return; }
+    if (r === 'done') { reply && reply({ t: 'opNext', ok: false, msg: 'The open play session has ended' }); return; }
+    fetch(PB_CONFIG.supabaseUrl + '/rest/v1/rpc/dk_op_next', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PB_CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + PB_CONFIG.supabaseAnonKey },
+      body: JSON.stringify({ p_board: o.c, p_k: o.k, p_no: o.no }) }).catch(() => {});
+    reply && reply({ t: 'opNext', wait: true });
+    let n = 0;
+    opWait = setInterval(async () => {
+      n++; r = await tryLoad();
+      if (r === 'ok') { clearInterval(opWait); try { link && link.broadcastMsg({ t: 'opNext', ok: true }); } catch (e) {} }
+      else if (r === 'done' || n > 40) { clearInterval(opWait); try { link && link.broadcastMsg({ t: 'opNext', ok: false, msg: r === 'done' ? 'The open play session has ended' : 'No answer from the organizer — ask them to call the next game' }); } catch (e) {} }
+    }, 3000);
+  }
+
   let code = store.get('aopb.code', null);
   if (!code) { code = PBLink.makeCode(); store.set('aopb.code', code); }
   const remoteUrl = () => new URL('remote.html?c=' + code, location.href).href;
@@ -335,6 +374,7 @@
       if (clubBrand) store.set('aopb.clubBrand', clubBrand); else store.del('aopb.clubBrand');
       applyClub(); reply({ t: 'clubok', on: !!clubBrand }); return;
     }
+    if (msg.t === 'opNext') { if (AUTH && !verified.has(id)) return; opNext(reply); return; }
     if (msg.t === 'rank') {   // ranked game: one join QR per player spot until that player has joined
       if (AUTH && !verified.has(id)) return;
       rankUI = msg.off ? null : { code: String(msg.code || '').replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase(), mode: msg.mode === 'S' ? 'S' : 'D', slots: msg.slots || {}, over: !!msg.over };

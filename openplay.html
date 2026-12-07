@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/openplay.css">
 <link rel="stylesheet" href="css/rank.css">
@@ -40,7 +40,8 @@
       <div class="op-f hidden" id="sPairRow"><span>Doubles teams</span><div class="op-seg" id="sPair"><button type="button" data-v="balanced" title="Strongest with weakest by DinkyKong rating">Balanced</button><button type="button" data-v="random">Random</button><button type="button" data-v="order">Check-in order</button></div></div>
       <div class="op-f"><span>Courts</span><div class="op-seg" id="sCourts"></div></div>
       <div class="op-f"><span>Doubles or singles</span><div class="op-seg" id="sMode"><button type="button" data-v="doubles">Doubles</button><button type="button" data-v="singles">Singles</button></div></div>
-      <div class="op-f" id="sMatchRow"><span>Matching</span><div class="op-seg op-wrap" id="sMatch"><button type="button" data-v="fair" title="Fewest games and longest wait go first; new partners every game">Fair rotation</button><button type="button" data-v="balanced" title="Even sides by rating or level">Balanced</button><button type="button" data-v="skill" title="Players of a similar level play together">Skill groups</button><button type="button" data-v="mixed" title="Each side is one man and one woman">Mixed doubles</button><button type="button" data-v="kotc" title="Winners stay on, challengers come from the line">Winners stay</button><button type="button" data-v="stack" title="Classic paddle stack: winners play winners">Paddle stack</button><button type="button" data-v="manual" title="You choose who plays on each court">Manual</button></div></div>
+      <div class="op-f" id="sMatchRow"><span>Matching</span><div class="op-seg op-wrap" id="sMatch"><button type="button" data-v="fair" title="Fewest games and longest wait go first; new partners every game">Fair rotation</button><button type="button" data-v="balanced" title="Even sides by rating or level">Balanced</button><button type="button" data-v="skill" title="Players of a similar level play together">Skill groups</button><button type="button" data-v="mixed" title="Each side is one man and one woman">Mixed doubles</button><button type="button" data-v="kotc" title="Winners stay on, challengers come from the line">Winners stay</button><button type="button" data-v="stack" title="Classic paddle stack: winners play winners">Paddle stack</button></div></div>
+      <div class="op-f" id="sAutoRow"><span>Calling games</span><div class="op-seg op-type" id="sAuto"><button type="button" data-v="on"><b>Auto-call</b><small>Free courts fill themselves</small></button><button type="button" data-v="off"><b>I call each game</b><small>Suggested game or pick players</small></button></div></div>
       <div class="op-f" id="sMixRow"><span>Partners</span><div class="op-seg" id="sMix"><button type="button" data-v="auto" title="Mix partners from 9 players">Auto</button><button type="button" data-v="mix">Mix every game</button><button type="button" data-v="pairs">Keep winning pairs</button></div></div>
       <div class="op-f" id="sMinRow"><span>Session length</span><div class="op-seg" id="sMin"><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1.5 h</button><button type="button" data-v="120">2 h</button><button type="button" data-v="180">3 h</button><button type="button" data-v="0">No limit</button></div></div>
       <div class="op-f"><span>Games</span><div class="op-seg" id="sTo"><button type="button" data-v="11">To 11</button><button type="button" data-v="15">To 15</button><button type="button" data-v="21">To 21</button></div></div>
@@ -63,6 +64,13 @@
 
   <!-- 2. Running session -->
   <section class="op-run" id="opRun" aria-label="Open play session">
+    <div class="op-bar">
+      <div class="op-kpi" id="opKpi"></div>
+      <div class="op-ctl">
+        <label class="op-sw" title="Auto-call: free courts get the next game automatically. Turn off to call or pick each game yourself."><button type="button" role="switch" aria-checked="true" id="opAuto"><i></i></button><span><b>Auto-call</b><small>You can still pick players</small></span></label>
+        <label class="op-sel"><small>Matching</small><select id="opMatch" data-nocaps><option value="fair">Fair rotation</option><option value="balanced">Balanced</option><option value="skill">Skill groups</option><option value="mixed">Mixed doubles</option><option value="kotc">Winners stay</option><option value="stack">Paddle stack</option></select></label>
+      </div>
+    </div>
     <div class="op-courts" id="opCourts"></div>
     <aside class="op-side">
       <div class="op-card">

@@ -7,7 +7,7 @@
 
   let st = null;        // last state from display
   let link = null;
-  let connected = false, leaving = false;
+  let connected = false, leaving = false, opNextBusy = false;
   let draft = null;     // settings being edited in the sheet
   const AUTH = PBAuth.enabled;
   let authed = !AUTH;   // TV has accepted this phone's sign-in
@@ -658,7 +658,10 @@
     $('qBar').classList.toggle('hidden', !q.on);
     if (q.on) $('qBarTxt').textContent = 'Game ' + q.games + ' · ' + (q.endsAt ? qFmt(q.endsAt - Date.now()) + ' left' : 'no time limit') + ' · ' + q.line.length + ' waiting';
     const qn = q.on && st.matchOver;
-    $('qNextBtn').classList.toggle('hidden', !qn); $('endNew').classList.toggle('hidden', qn);
+    const opn = !!st.op && !!st.matchOver;
+    $('qNextBtn').classList.toggle('hidden', !qn); $('endNew').classList.toggle('hidden', qn || opn);
+    $('opNextBtn').classList.toggle('hidden', !opn);
+    if (opn && !opNextBusy) { $('opNextBtn').disabled = false; $('opNextTxt').textContent = 'Court ' + (st.op.k + 1) + ' · loads the next players from the organizer'; }
     if (qn) $('qNextTxt').textContent = q.endsAt && Date.now() >= q.endsAt ? 'Time is up · this ends open play' : q.next ? q.next.names[0] + ' vs ' + q.next.names[1] : 'Not enough players waiting';
     // Open play tab (not on LIVE courts: the queue runs on a single scoreboard)
     { const tb = document.querySelector('.sheet-tabs [data-tab="queue"]'); if (tb) tb.classList.toggle('hidden', !!st.liveCourt); }
@@ -774,6 +777,12 @@
   $('qSkip').onclick = () => { if (confirm('Stop this game and call the next players? Everyone on court goes back to the line (no win or loss is recorded).')) { qSend({ a: 'q_next' }); closeSheet(); } };
   $('qEndBtn').onclick = () => { if (confirm('End open play now? The current game stays on the scoreboard.')) qSend({ a: 'q_end' }); };
   $('qNextBtn').onclick = () => qSend({ a: 'q_next' });
+  // Open Play court: after the match, the referee pulls the next game for this court from the organizer's queue
+  $('opNextBtn').onclick = () => {
+    if (!link || !connected) { flash('Not connected'); return; }
+    opNextBusy = true; $('opNextBtn').disabled = true; $('opNextTxt').textContent = 'Getting the next game…'; buzz(20);
+    try { link.sendMsg({ t: 'opNext' }); } catch (e) { opNextBusy = false; }
+  };
   $('qBarOpen').onclick = () => { openSheet(); const t = document.querySelector('.sheet-tabs [data-tab="queue"]'); if (t) t.click(); };
   $('lblForm').onsubmit = (e) => {   // match name / category: saved right away, no score reset
     e.preventDefault(); const v = $('lblIn').value.replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 40); $('lblIn').value = v;
@@ -1139,6 +1148,12 @@
   $('clubOn').querySelectorAll('button').forEach((b) => b.onclick = () => { club.on = b.dataset.v === '1' ? 1 : 0; saveClub(); renderClub(); sendClub(); });
   $('clubApply').onclick = () => sendClub();
   function onClubMsg(m) {
+    if (m.t === 'opNext') {
+      if (m.wait) { $('opNextTxt').textContent = 'Asked the organizer — waiting for the next game…'; return true; }
+      opNextBusy = false; $('opNextBtn').disabled = false;
+      if (m.ok) { flash('Next game loaded'); buzz([30, 40, 30]); } else { flash(m.msg || 'No next game yet'); $('opNextTxt').textContent = m.msg || 'No next game yet — try again'; }
+      return true;
+    }
     if (m.t === 'clubok') { $('clubMsg').textContent = m.on ? 'Branding is on the scoreboard.' : 'Branding is off.'; if (!sendClub.quiet) { flash(m.on ? 'Branding updated' : 'Branding off'); buzz(20); } return true; }
     if (m.t === 'clubdenied') { clubOK = false; renderClub(); if (!sendClub.quiet) flash('Club branding needs a LIVE pass'); return true; }
     return false;

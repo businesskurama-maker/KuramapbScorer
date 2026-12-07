@@ -244,7 +244,7 @@
     if (!LB || !D) return;
     const st = LB.state, aside = document.querySelector('.pl-aside'); if (!aside) return;
     let box = $('plLive'); if (!box) { box = document.createElement('section'); box.id = 'plLive'; box.className = 'bk-card pl-live'; aside.prepend(box); }
-    const ms = myStatus(st), names = (side) => side.map((p) => esc(p.n)).join(' & '), fc = (side) => '<i class="pl-fs">' + side.map((p) => p.a ? '<img src="' + esc(p.a) + '" alt="">' : '').join('') + '</i>';
+    const ms = myStatus(st), names = (side) => side.map((p) => esc(String(p.n || '').toLowerCase().replace(/(^|[\s-])\S/g, (x) => x.toUpperCase()))).join(' & '), fc = (side) => '<i class="pl-fs">' + side.map((p) => p.a ? '<img src="' + esc(p.a) + '" alt="">' : '').join('') + '</i>';
     let me2 = '';
     if (ms && ms.t === 'court') me2 = '<div class="pl-up go"><small>YOU’RE UP!</small><b>Court ' + (ms.k + 1) + '</b><span>' + fc(ms.c.a) + names(ms.c.a) + ' <em>vs</em> ' + fc(ms.c.b) + names(ms.c.b) + '</span></div>';
     else if (ms && ms.t === 'next') me2 = '<div class="pl-up soon"><small>' + (ms.i === 0 ? 'GET READY — YOU’RE NEXT' : 'COMING UP · GAME ' + (ms.i + 1)) + '</small><span>' + names(ms.g.a) + ' <em>vs</em> ' + names(ms.g.b) + '</span></div>';
@@ -252,7 +252,7 @@
     else if (ms && ms.t === 'rest') me2 = '<div class="pl-up wait"><small>SITTING OUT</small><span>Tell the organizer when you’re ready to play again.</span></div>';
     const can = 'Notification' in window && Notification.permission === 'default';
     box.innerHTML = '<div class="bk-card-h"><h2><i class="pl-dot"></i>Live courts</h2><a href="/board.html?c=' + esc(LB.id) + '" target="_blank" rel="noopener">Court board ›</a></div>' + me2
-      + (st.courts || []).map((c, k) => '<div class="pl-lc"><b>' + (k + 1) + '</b>' + (c ? '<span>' + fc(c.a) + names(c.a) + ' <em>vs</em> ' + fc(c.b) + names(c.b) + '</span>' : '<span class="free">Open</span>') + '</div>').join('')
+      + (st.courts || []).map((c, k) => '<div class="pl-lc' + (c ? ' on' : '') + '"><b>' + (k + 1) + '</b>' + (c ? '<div class="pl-lt"><span>' + fc(c.a) + '<i>' + names(c.a) + '</i></span><em>vs</em><span>' + fc(c.b) + '<i>' + names(c.b) + '</i></span></div>' : '<span class="free">Open — next game soon</span>') + '</div>').join('')
       + (ms && can ? '<button type="button" class="bk-btn ghost wide sm" id="plNotif">🔔 Alert me when I’m up</button>' : '');
     const nb = $('plNotif'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => paintLive());
     const key = ms ? ms.key : '';
@@ -388,11 +388,14 @@
     const now = Date.now(), up = [], past = [];
     (evs || []).forEach((e) => (new Date(e.ends_at || new Date(e.starts_at).getTime() + 6 * 3600e3).getTime() < now ? past : up).push(e));
     up.reverse();
+    const sum = up.reduce((a, e) => { const c = counts[e.id] || {}; a.in += c.in || 0; a.pend += c.pend || 0; a.ci += c.ci || 0; return a; }, { in: 0, pend: 0, ci: 0 });
+    const kp = (v, l, c) => '<div class="pl-kp' + (c ? ' ' + c : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
+    const kpis = '<div class="pl-kps">' + kp(up.length, 'Upcoming sessions') + kp(sum.in, 'Players registered', 'g') + kp(sum.pend, 'To approve', sum.pend ? 'y' : '') + kp(past.length, 'Sessions run') + '</div>';
     const card = (e) => { const c = counts[e.id] || { in: 0, pend: 0, wait: 0 }; const st = eventState(e);
       return '<button type="button" class="pl-ev" data-e="' + e.id + '"><span class="pl-ev-d"><small>' + when(e.starts_at, { month: 'short' }) + '</small><b>' + when(e.starts_at, { day: 'numeric' }) + '</b><small>' + when(e.starts_at, { weekday: 'short' }) + '</small></span>'
         + '<span class="pl-ev-t"><b>' + esc(e.title) + '</b><small>' + tm(e.starts_at) + (e.venue ? ' · ' + esc(e.venue) : '') + ' · ' + e.courts + ' court' + (e.courts > 1 ? 's' : '') + '</small>'
         + '<span class="pl-ev-c"><i class="pl-pill ' + st[0] + '">' + st[1] + '</i><i>' + c.in + ' / ' + e.max_players + ' in</i>' + (c.pend ? '<i class="pend">' + c.pend + ' to approve</i>' : '') + (c.wait ? '<i>' + c.wait + ' waitlist</i>' : '') + '</span></span><span class="pl-ev-go">›</span></button>'; };
-    $('plList').innerHTML = (up.length ? '<h2 class="pl-sub">Upcoming</h2><div class="pl-evs">' + up.map(card).join('') + '</div>' : '<div class="bk-empty pl-empty"><b>No upcoming sessions</b><p>Create a session, share its link, and players register and pay you directly.</p><button type="button" class="bk-btn" id="plNew2">' + IC.plus + 'Create your first session</button></div>')
+    $('plList').innerHTML = kpis + (up.length ? '<h2 class="pl-sub">Upcoming</h2><div class="pl-evs">' + up.map(card).join('') + '</div>' : '<div class="bk-empty pl-empty"><b>No upcoming sessions</b><p>Create a session, share its link, and players register and pay you directly.</p><button type="button" class="bk-btn" id="plNew2">' + IC.plus + 'Create your first session</button></div>')
       + (past.length ? '<h2 class="pl-sub">Past</h2><div class="pl-evs past">' + past.slice(0, 30).map(card).join('') + '</div>' : '');
     const n2 = $('plNew2'); if (n2) n2.onclick = () => go('new=1');
     document.querySelectorAll('.pl-ev').forEach((b) => { b.onclick = () => go('e=' + b.dataset.e); });
