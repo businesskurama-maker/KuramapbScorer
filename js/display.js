@@ -804,7 +804,7 @@
     $('asRemote').onclick = () => { clearInterval(t); try { localStorage.setItem('aopb.role', 'remote'); } catch (e) {} location.href = 'remote.html?scan=1'; };
     el.addEventListener('keydown', (e) => {   // TV remote arrows move between the three choices
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { pause(); e.stopPropagation(); return; }   // typing in the community / profile
-      const opts = [$('asBook'), $('asDisplay'), $('asRemote'), $('asOpen'), $('asLive'), $('asBasket')].filter(Boolean); const i = Math.max(0, opts.indexOf(document.activeElement));
+      const opts = [$('asBook'), $('asOpen'), $('asDisplay'), $('asLive'), $('asBasket')].filter((x) => x && !x.hidden); const i = Math.max(0, opts.indexOf(document.activeElement));
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') opts[Math.min(opts.length - 1, i + 1)].focus();
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') opts[Math.max(0, i - 1)].focus();
       e.stopPropagation();
