@@ -81,3 +81,18 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   .tb-court { min-height: 160px; }
   .tb-join { display: none; }
 }
+
+/* OBS overlay (board.html?c=CODE&obs=1): transparent, lower third only */
+body.obs, body.obs html { background: transparent !important; }
+html:has(body.obs) { background: transparent !important; }
+body.obs .tb { display: none; }
+.obs-bar { position: fixed; left: 3vw; right: 3vw; bottom: 4vh; display: flex; align-items: stretch; gap: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); font-family: 'Plus Jakarta Sans', sans-serif; animation: tbIn .6s ease; }
+.obs-l { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: rgba(6,10,22,.94); border-right: 4px solid var(--brand); }
+.obs-l img { width: 54px; height: 54px; object-fit: contain; border-radius: 12px; }
+.obs-l div { display: flex; flex-direction: column; } .obs-l small { color: var(--brand); font-weight: 800; letter-spacing: .18em; font-size: 13px; } .obs-l b { color: #fff; font-size: 22px; white-space: nowrap; }
+.obs-m { flex: 1; display: flex; align-items: center; gap: 18px; padding: 0 24px; background: linear-gradient(90deg, rgba(14,21,48,.95), rgba(14,21,48,.85)); font: 400 40px/1 'Bebas Neue', sans-serif; letter-spacing: .03em; color: #fff; min-width: 0; }
+.obs-court { white-space: nowrap; padding: 6px 14px; border-radius: 10px; background: var(--brand); color: #06120a; }
+.obs-a { color: var(--brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .obs-b { color: var(--b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-m em { font-style: normal; color: #a3abc4; font-size: .7em; }
+.obs-n { display: flex; flex-direction: column; justify-content: center; padding: 0 22px; background: rgba(6,10,22,.94); max-width: 34%; }
+.obs-n small { color: #a3abc4; font-weight: 800; letter-spacing: .18em; font-size: 12px; } .obs-n b { color: #fff; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

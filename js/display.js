@@ -11,6 +11,26 @@
   state = E.ensure(state);
   // A refresh after a finished match starts a fresh match (same names & settings) instead of sticking on the winner screen
   if (state.matchOver) { state = E.newMatch(state.settings); store.set('aopb.state', state); }
+  // Open Play court link (from the organizer's courts screen): index.html?opc=BOARD&k=0&no=12&a=ANA|BEN&b=CARLO|JO&to=11
+  // starts this game with those names; the final score is sent back to Open Play.
+  (function () {
+    const q = new URLSearchParams(location.search); if (!q.get('opc')) return;
+    const tn = (L) => { const full = L.join(' & '); return (full.length <= 18 ? full : L.map((n) => n.split(' ')[0]).join(' & ')).slice(0, 18); };
+    const A = (q.get('a') || '').split('|').filter(Boolean), B = (q.get('b') || '').split('|').filter(Boolean), k = +q.get('k') || 0;
+    state = E.newMatch(Object.assign({}, state.settings, { mode: A.length > 1 ? 'doubles' : 'singles', target: +q.get('to') || 11, bestOf: 1, label: 'OPEN PLAY · COURT ' + (k + 1),
+      names: [tn(A) || 'TEAM A', tn(B) || 'TEAM B'], players: [[A[0] || '', A[1] || ''], [B[0] || '', B[1] || '']] }));
+    state.op = { c: String(q.get('opc')).toUpperCase().slice(0, 6), k, no: +q.get('no') || 0 };
+    store.set('aopb.state', state);
+    try { localStorage.setItem('aopb.role', 'display'); sessionStorage.setItem('aopb.tabRole', 'display'); } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+  })();
+  function opReport() {
+    const o = state.op; if (!o || o.sent || !state.matchOver || !window.PB_CONFIG || !PB_CONFIG.supabaseUrl) return;
+    o.sent = true; store.set('aopb.state', state);
+    const g = state.gameLog[state.gameLog.length - 1] || {};
+    fetch(PB_CONFIG.supabaseUrl + '/rest/v1/rpc/dk_op_result', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PB_CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + PB_CONFIG.supabaseAnonKey },
+      body: JSON.stringify({ p_board: o.c, p_k: o.k, p_no: o.no, p_winner: state.winner, p_sa: g.a == null ? null : g.a, p_sb: g.b == null ? null : g.b }) }).catch(() => { o.sent = false; });
+  }
 
   let code = store.get('aopb.code', null);
   if (!code) { code = PBLink.makeCode(); store.set('aopb.code', code); }
@@ -126,6 +146,7 @@
       if (state.matchOver) { PBDupr.record(state, { source: state.queue && state.queue.on ? 'open' : 'board' }); duprOver = state.id; }
       else if (duprOver === state.id) { PBDupr.unrecord(state.id); duprOver = null; }   // final was undone
     }
+    if (state.matchOver) opReport();
     renderQueue();
     // open play: the end overlay tells who is next
     const q = state.queue;

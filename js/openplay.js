@@ -256,6 +256,58 @@
     try { const { error } = await PBAuth.client.rpc('dk_op_board_push', { p_id: b.id, p_secret: b.secret, p_state: boardState(), p_event: EV ? EV.ev.id : null }); if (error && /NO_BOARD/.test(error.message)) { S.board = null; } } catch (e) {}
   }
 
+  /* ---------- court scoreboards: a DinkyKong scoreboard scores the game; the result comes back here ---------- */
+  var resCh = null, resFor = '';
+  function listenResults() {
+    if (!S.board || resFor === S.board.id || !window.PBAuth || !PBAuth.client) return;
+    const sb = PBAuth.client; resFor = S.board.id;
+    if (resCh) { try { sb.removeChannel(resCh); } catch (e) {} }
+    resCh = sb.channel('opres-' + S.board.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dk_op_results', filter: 'board_id=eq.' + S.board.id }, (p) => takeResult(p.new)).subscribe();
+  }
+  async function pollResults() {
+    if (!S.board || S.phase !== 'run' || !window.PBAuth || !PBAuth.client) return;
+    const { data } = await PBAuth.client.from('dk_op_results').select('k,no,winner,sa,sb').eq('board_id', S.board.id).gte('created_at', new Date(Date.now() - 6 * 3600e3).toISOString());
+    (data || []).forEach(takeResult);
+  }
+  function takeResult(r) {
+    if (!r || S.phase !== 'run') return;
+    const slot = S.slots[r.k]; if (!slot || slot.no !== r.no) return;
+    step(() => finish(r.k, r.winner, r.sa == null ? '' : r.sa, r.sb == null ? '' : r.sb));
+    toast('Court ' + (r.k + 1) + ' result from the scoreboard: ' + (r.sa != null ? r.sa + '–' + r.sb : (r.winner ? 'B' : 'A') + ' won'));
+  }
+  setInterval(() => { listenResults(); if (!document.hidden) pollResults(); }, 20000);
+  function courtScoreboard(k) {
+    const s = S.slots[k]; if (!s) return;
+    ensureBoard().then((b) => {
+      if (!b) { toast('Needs an internet connection'); return; }
+      listenResults();
+      const [A, B] = sides(groupOf(s));
+      const url = location.origin + '/?opc=' + b.id + '&k=' + k + '&no=' + s.no + '&to=' + S.to + '&a=' + encodeURIComponent(A.map((e) => e.name).join('|')) + '&b=' + encodeURIComponent(B.map((e) => e.name).join('|'));
+      let m = $('sbModal');
+      if (!m) { m = document.createElement('div'); m.id = 'sbModal'; m.className = 'op-modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-sb=close]')) m.classList.add('hidden'); }); }
+      m.classList.remove('hidden');
+      m.innerHTML = '<div class="op-card op-tvm"><div class="op-row"><h2 class="op-h">Court ' + (k + 1) + ' scoreboard</h2><button type="button" class="op-x" data-sb="close" aria-label="Close">✕</button></div>'
+        + '<div class="op-tvm-b"><div class="op-qr-img" id="sbQr"></div><div><p class="op-note">Scan with the tablet or TV at court ' + (k + 1) + '. It opens the DinkyKong scoreboard with these names; pair the remote as usual.</p><b class="op-tvm-link">' + esc(A.map((e) => e.name).join(' & ')) + ' vs ' + esc(B.map((e) => e.name).join(' & ')) + '</b><p class="op-note sm">When the game ends on the scoreboard, the result comes back here by itself and the next game is called.</p></div></div>'
+        + '<div class="op-btns"><a class="op-btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open scoreboard here</a><button type="button" class="op-btn ghost" data-sb="close">Done</button></div></div>';
+      PBCommon.loadScript(PBCommon.LIBS.qr).then(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('sbQr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }).catch(() => {});
+    });
+  }
+
+  /* ---------- import a list (Reclub participants, a group chat…) ---------- */
+  function importList() {
+    let m = $('imModal');
+    if (!m) { m = document.createElement('div'); m.id = 'imModal'; m.className = 'op-modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-im=close]')) m.classList.add('hidden'); }); }
+    m.classList.remove('hidden');
+    m.innerHTML = '<div class="op-card op-tvm"><div class="op-row"><h2 class="op-h">Import players</h2><button type="button" class="op-x" data-im="close" aria-label="Close">✕</button></div>'
+      + '<p class="op-note">From <b>Reclub</b>: open your event → Participants → select and copy the list. Or copy a list from Messenger / Viber. Paste it below — numbers, bullets, ratings and @handles are cleaned up.</p>'
+      + '<textarea id="imText" class="op-im" rows="9" placeholder="1. Ana Cruz (3.5)\n2. Ben Lim\n• Carlo Tan @carlot"></textarea><p class="op-note sm" id="imCount"></p>'
+      + '<div class="op-btns"><button type="button" class="op-btn" id="imGo" disabled>Add players</button><button type="button" class="op-btn ghost" data-im="close">Cancel</button></div></div>';
+    const parse = () => String($('imText').value || '').split(/\r?\n|,|;/).map((l) => l.replace(/^[\s\d.)#•*·\-–—]+/, '').replace(/@\S+/g, '').replace(/\((?:host|organizer|guest|\d+(?:\.\d+)?)\)/gi, '').replace(/\b\d\.\d{1,3}\b/g, '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').replace(/\s+/g, ' ').trim()).filter((l) => l.length > 1 && !/^(participants?|going|waitlist(ed)?|joined|members?)\b/i.test(l));
+    $('imText').oninput = () => { const n = parse().length; $('imCount').textContent = n ? n + ' player' + (n > 1 ? 's' : '') + ' found' : ''; $('imGo').disabled = !n; };
+    $('imGo').onclick = () => { const list = parse(); step(() => { const n = addNames(list.join('\n'), S.phase === 'run'); toast(n + ' player' + (n === 1 ? '' : 's') + ' added'); }); m.classList.add('hidden'); };
+    setTimeout(() => $('imText').focus(), 50);
+  }
+
   /* ---------- plan limit (free: 2 courts) + online session players ---------- */
   let LIM = 2, PLIM = 16, EV = null, BRAND = false, pairing = null;
   async function loadPlan() {
@@ -319,6 +371,7 @@
     const t = (e.clipboardData || window.clipboardData).getData('text');
     if (/[\n,;]/.test(t)) { e.preventDefault(); step(() => addNames(t)); }
   });
+  $('ciImport').onclick = () => importList();
   $('ciClear').onclick = () => { if (S.line.length && confirm('Remove all ' + S.line.length + ' checked-in players?')) step(() => { S.line.forEach(forget); S.line = []; }); };
   $('opStart').onclick = () => step(() => {
     S.line.forEach((e) => { delete e.w; delete e.l; delete e.gp; delete e.mate; delete e.just; });
@@ -377,6 +430,7 @@
     if (b.dataset.act === 'call') step(() => { if (!callTo(k)) toast(over() ? 'Session time is up' : 'Not enough players waiting'); });
     if (b.dataset.act === 'pick' || b.dataset.act === 'edit') openPicker(k);
     if (b.dataset.act === 'say') { const s2 = S.slots[k]; if (s2) announce(k, groupOf(s2), true); }
+    if (b.dataset.act === 'sbd') courtScoreboard(k);
   });
   $('opShuffle').onclick = () => step(() => { S.seed = (S.seed || 1) + 13; });
   $('opVoice').onclick = () => step(() => { S.voice = S.voice === false; if (S.voice) speak('Voice calls on.'); });
@@ -501,12 +555,14 @@
     let m = $('tvModal');
     if (!m) { m = document.createElement('div'); m.id = 'tvModal'; m.className = 'op-modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-tv=close]')) m.classList.add('hidden'); if (e.target.closest('[data-tv=here]')) { m.classList.add('hidden'); tvHere(); } }); }
     m.classList.remove('hidden');
-    m.innerHTML = '<div class="op-card op-tvm"><div class="op-row"><h2 class="op-h">TV court board</h2><button type="button" class="op-x" data-tv="close" aria-label="Close">✕</button></div><div class="op-tvm-b"><div class="op-qr-img" id="tvQr"></div><div><p class="op-note">Open this on the TV, a laptop or a tablet at the courts. It updates live and calls each game out loud.</p><b class="op-tvm-link" id="tvLink">Connecting…</b><p class="op-note sm">Players who registered online also see “You’re up on Court 2” on their phones.</p></div></div>'
+    m.innerHTML = '<div class="op-card op-tvm"><div class="op-row"><h2 class="op-h">TV court board</h2><button type="button" class="op-x" data-tv="close" aria-label="Close">✕</button></div><div class="op-tvm-b"><div class="op-qr-img" id="tvQr"></div><div><p class="op-note">Open this on the TV, a laptop or a tablet at the courts. It updates live and calls each game out loud.</p><b class="op-tvm-link" id="tvLink">Connecting…</b><p class="op-note sm">Players who registered online also see “You’re up on Court 2” on their phones.</p><p class="op-note sm op-obs" id="tvObs"></p></div></div>'
       + '<div class="op-btns"><a class="op-btn" id="tvOpen" target="_blank" rel="noopener">Open TV board</a><button type="button" class="op-btn ghost" data-tv="here">Show on this screen</button></div></div>';
     ensureBoard().then((b) => {
       if (!b) { $('tvLink').textContent = 'Needs an internet connection'; return; }
       const url = location.origin + '/board.html?c=' + b.id;
       $('tvLink').textContent = url.replace(/^https?:\/\//, ''); $('tvOpen').href = url; pushNow();
+      $('tvObs').innerHTML = 'OBS overlay (Browser Source, 1920×1080): <code>' + url + '&amp;obs=1</code> <button type="button" class="op-link" id="tvObsCopy">Copy</button>';
+      $('tvObsCopy').onclick = () => { const t = url + '&obs=1'; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('OBS link copied'), () => prompt('OBS Browser Source URL:', t)); };
       PBCommon.loadScript(PBCommon.LIBS.qr).then(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('tvQr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }).catch(() => {});
     });
   };
@@ -524,6 +580,33 @@
     step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair, match: S.match || 'fair', board: S.board }); if (keep) { addNames(players.join('\n')); } });
     qrFor = ''; ensureOnline();
   };
+  function csvGames() {
+    const rows = [['Game', 'Court', 'Team A', 'Team B', 'Winner', 'Score A', 'Score B', 'Minutes']].concat((S.log || []).slice().reverse().map((m) => [m.no, m.court, m.a.join(' & '), m.b.join(' & '), m.winner === 0 ? 'A' : 'B', m.score ? m.score[0] : '', m.score ? m.score[1] : '', Math.round((m.dur || 0) / 60000)]));
+    const st = [[], ['Rank', 'Player', 'W', 'L', 'Games']].concat(standings().map((p, i) => [i + 1, p.name, p.w, p.l, p.gp]));
+    return rows.concat(st).map((r) => r.map((c) => { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\r\n');
+  }
+  function addDoneTools() {
+    if ($('doneCsv')) return;
+    const box = $('doneCopy').parentNode;
+    box.insertAdjacentHTML('beforeend', '<button class="op-btn ghost" type="button" id="doneCsv">Download CSV</button><button class="op-btn ghost" type="button" id="donePost">Post recap to Community</button>');
+    $('doneCsv').onclick = () => { const b = new Blob(['\ufeff' + csvGames()], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (S.name || 'open-play').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-results.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    $('donePost').onclick = async () => {
+      if (!window.PBAuth || !PBAuth.user) { if (confirm('Sign in to post the recap to the DinkyKong Community?')) PBAuth.signIn(location.href); return; }
+      const sb = PBAuth.client, { data: mem } = await sb.from('dk_members').select('id').eq('id', PBAuth.user.id).maybeSingle();
+      if (!mem) { toast('Create your DinkyKong profile first'); return; }
+      const rows = standings(), players = rows.length, mins = S.endedAt && S.startedAt ? Math.round((S.endedAt - S.startedAt) / 60000) : 0;
+      const ch = S.tour ? PBTour.champion(S.tour) : null;
+      let body = '🏓 ' + (S.name || 'Open play') + ' recap\n' + players + ' players · ' + (S.log || []).length + ' games · ' + S.courts + ' court' + (S.courts > 1 ? 's' : '') + (mins ? ' · ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : '') + '\n';
+      if (ch) body += '🏆 Champion: ' + tName(ch) + '\n';
+      body += '\nTop players\n' + rows.slice(0, 5).map((p, i) => ['🥇', '🥈', '🥉', '4.', '5.'][i] + ' ' + p.name + ' ' + p.w + '–' + p.l).join('\n') + '\n\nThanks for playing! Run your own open play on dinkykong.pro/play';
+      const cap = prompt('Edit the recap before posting:', body); if (cap === null) return;
+      $('donePost').disabled = true;
+      const { error } = await sb.from('dk_posts').insert({ author: PBAuth.user.id, kind: 'post', body: cap.trim().slice(0, 1000) });
+      $('donePost').disabled = false;
+      if (error) { toast(/RATE_LIMIT/.test(error.message) ? 'Too many posts — try later' : 'Could not post'); return; }
+      toast('Recap posted to the Community ✓');
+    };
+  }
   $('doneCopy').onclick = () => {
     const rows = standings();
     const ch = S.tour ? PBTour.champion(S.tour) : null;
@@ -667,7 +750,7 @@
     const team = (side, w) => '<button type="button" class="op-team t' + w + '" data-act="result" data-k="' + k + '" data-w="' + w + '">' + side.map((e) => '<span' + (e.name.length > 9 ? ' class="lg"' : '') + '>' + esc(e.name) + (e.mid ? '<em class="op-mb" title="Ranked member">★</em>' : '') + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>') + '</span>').join('') + '<i>' + (w ? 'B' : 'A') + ' won</i></button>';
     return '<article class="op-court"><header><b>COURT ' + (k + 1) + '</b><span>' + (s.label ? esc(s.label) + ' · ' : 'Game ' + s.no + ' · ') + 'to ' + S.to + ' · <time data-since="' + s.at + '">' + mmss(Date.now() - s.at) + '</time></span></header>'
       + '<div class="op-match">' + team(A, 0) + '<em>VS</em>' + team(B, 1) + '</div>'
-      + '<div class="op-court-f"><button type="button" class="op-link" data-act="result" data-k="' + k + '">Enter result</button>' + (isTour() ? '' : '<button type="button" class="op-link" data-act="edit" data-k="' + k + '">Change players</button>') + '<button type="button" class="op-link" data-act="say" data-k="' + k + '" title="Call this game out loud">🔊</button></div></article>';
+      + '<div class="op-court-f"><button type="button" class="op-link" data-act="result" data-k="' + k + '">Enter result</button>' + (isTour() ? '' : '<button type="button" class="op-link" data-act="edit" data-k="' + k + '">Change players</button>') + '<button type="button" class="op-link" data-act="say" data-k="' + k + '" title="Call this game out loud">🔊</button>' + (isTour() ? '' : '<button type="button" class="op-link" data-act="sbd" data-k="' + k + '" title="Score this game on a DinkyKong scoreboard — the result comes back here">📺 Scoreboard</button>') + '</div></article>';
   }
   function renderRun() {
     $('opCourts').dataset.n = S.courts;
@@ -712,6 +795,7 @@
       + '</tbody>';
   }
   function renderDone() {
+    addDoneTools();
     const rows = standings();
     const T = !!S.tour, ch = T ? PBTour.champion(S.tour) : null;
     $('doneChamp').classList.toggle('hidden', !ch);

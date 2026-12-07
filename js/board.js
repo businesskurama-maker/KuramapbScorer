@@ -23,6 +23,8 @@
     } catch (e) {}
   }
 
+  const OBS = P.get('obs') === '1';
+  if (OBS) { document.body.classList.add('obs'); $('tbGate').classList.add('hidden'); }
   (async () => {
     try { await PBAuth.init(); } catch (e) { $('tbGateS').textContent = 'This board needs an internet connection.'; return; }
     sb = PBAuth.client;
@@ -45,7 +47,7 @@
     const d = await load();
     if (!d) { $('tbGateS').textContent = 'Board ' + code + ' not found. Check the code on the organizer’s screen.'; $('tbCodeF').classList.remove('hidden'); return; }
     apply(d.state);
-    $('tbGateS').textContent = ''; $('tbStart').classList.remove('hidden');
+    $('tbGateS').textContent = ''; if (!OBS) $('tbStart').classList.remove('hidden');
     ch = sb.channel('board-' + code).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dk_op_boards', filter: 'id=eq.' + code }, (p) => { if (p.new && p.new.state) apply(p.new.state); }).subscribe();
     setInterval(async () => { const x = await load().catch(() => null); if (x && x.state && (!B || x.state.at > B.at)) apply(x.state); }, 20000);
   }
@@ -89,6 +91,7 @@
         + '<div class="tb-match"><div class="tb-team a">' + side(c.a) + '</div><em>VS</em><div class="tb-team b">' + side(c.b) + '</div></div></article>'
       : '<article class="tb-court free" data-k="' + k + '"><header><b>COURT ' + (k + 1) + '</b><span>OPEN</span></header><div class="tb-free">' + (B.phase === 'run' ? 'Next game coming up' : 'Waiting to start') + '</div></article>').join('');
     requestAnimationFrame(fit); setTimeout(fit, 1200);
+    if (OBS) paintObs();
     $('tbNext').innerHTML = (B.next || []).length ? B.next.map((g, i) => '<div class="tb-nx"><i>' + (i + 1) + '</i><div><b>' + g.a.map((p) => esc(p.n)).join(' & ') + '</b><em>vs</em><b>' + g.b.map((p) => esc(p.n)).join(' & ') + '</b></div></div>').join('')
       : '<p class="tb-empty">' + (B.phase === 'run' ? 'Everyone is on court.' : B.phase === 'done' ? 'Session finished — thanks for playing!' : 'Check-in is open.') + '</p>';
     const line = B.line || [];
@@ -97,8 +100,20 @@
       + (line.length > 18 ? '<li class="more">+' + (line.length - 18) + ' more</li>' : '') || '<li class="tb-empty">Nobody waiting</li>';
     $('tbStand').innerHTML = (B.stand || []).length ? '<b>TOP</b>' + B.stand.slice(0, 5).map((r, i) => '<span>' + (i + 1) + '. ' + esc(r.n) + ' <i>' + r.w + '–' + r.l + '</i></span>').join('') : '';
   }
+  // OBS: a lower third that cycles through the courts, plus an "up next" strip
+  let obsI = 0;
+  function paintObs() {
+    let el = $('obsBar'); if (!el) { el = document.createElement('div'); el.id = 'obsBar'; el.className = 'obs-bar'; document.body.appendChild(el); }
+    const on = (B.courts || []).map((c, k) => c && { c, k }).filter(Boolean);
+    const cur = on.length ? on[obsI % on.length] : null;
+    el.innerHTML = '<div class="obs-l"><img src="' + esc(B.logo || '/icons/dk-badge.webp') + '" alt=""><div><small>' + esc(B.club || 'DINKYKONG OPEN PLAY') + '</small><b>' + esc(B.name || 'Open play') + '</b></div></div>'
+      + (cur ? '<div class="obs-m"><span class="obs-court">COURT ' + (cur.k + 1) + '</span><span class="obs-a">' + cur.c.a.map((p) => esc(p.n)).join(' & ') + '</span><em>VS</em><span class="obs-b">' + cur.c.b.map((p) => esc(p.n)).join(' & ') + '</span></div>' : '<div class="obs-m"><span class="obs-a">Next games coming up</span></div>')
+      + ((B.next || [])[0] ? '<div class="obs-n"><small>UP NEXT</small><b>' + B.next[0].a.map((p) => esc(p.n)).join(' & ') + ' vs ' + B.next[0].b.map((p) => esc(p.n)).join(' & ') + '</b></div>' : '');
+  }
+  if (OBS) setInterval(() => { obsI++; if (B) paintObs(); }, 7000);
+
   // shrink long names until they fit their side
-  function fit() { document.querySelectorAll('.tb-team span').forEach((el) => { el.style.fontSize = ''; let f = parseFloat(getComputedStyle(el).fontSize), n = 0; const r = document.createRange(); r.selectNodeContents(el); const over = () => r.getBoundingClientRect().width > el.clientWidth - 2; while (over() && f > 12 && n++ < 40) { f -= 1.5; el.style.fontSize = f + 'px'; } }); }
+  function fit() { if (OBS) return; document.querySelectorAll('.tb-team span').forEach((el) => { el.style.fontSize = ''; let f = parseFloat(getComputedStyle(el).fontSize), n = 0; const r = document.createRange(); r.selectNodeContents(el); const over = () => r.getBoundingClientRect().width > el.clientWidth - 2; while (over() && f > 12 && n++ < 40) { f -= 1.5; el.style.fontSize = f + 'px'; } }); }
   window.addEventListener('resize', () => requestAnimationFrame(fit));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fit());
   setInterval(() => {
