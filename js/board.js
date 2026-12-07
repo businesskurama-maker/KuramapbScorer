@@ -80,7 +80,7 @@
     calls.forEach(([k, c]) => {
       const el = document.querySelector('.tb-court[data-k="' + k + '"]'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
       showCall(k, c);
-      if (st.voice !== false) { chime(); setTimeout(() => speak('Court ' + (k + 1) + '. ' + c.a.map((p) => sayName(p.n)).join(' and ') + ', versus, ' + c.b.map((p) => sayName(p.n)).join(' and ') + '. Please proceed to court ' + (k + 1) + '.'), 2100); }
+      if (st.voice !== false) { chime(); setTimeout(() => speak('Court ' + (k + 1) + '. ' + c.a.map((p) => sayName(p.n)).join(' and ') + ', versus, ' + c.b.map((p) => sayName(p.n)).join(' and ') + '. Please proceed to court ' + (k + 1) + '.'), 4700); }
     });
   }
   let callT = null;
