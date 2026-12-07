@@ -25,6 +25,18 @@
       "destination": "/play.html"
     },
     {
+      "source": "/coach",
+      "destination": "/coach.html"
+    },
+    {
+      "source": "/coach/",
+      "destination": "/coach.html"
+    },
+    {
+      "source": "/coach/:slug",
+      "destination": "/coach.html"
+    },
+    {
       "source": "/open-play-app",
       "destination": "/open-play-app.html"
     },

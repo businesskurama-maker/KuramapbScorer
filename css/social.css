@@ -596,3 +596,6 @@ article.hf-post .hf-ph .hf-av { width: 40px; height: 40px; }
 .hf-vb { width: 14px; height: 14px; vertical-align: -2px; margin-left: 4px; flex: none; }
 .home-learn { margin: 10px 0 0; text-align: center; font-size: 12px; letter-spacing: .06em; color: var(--ink-3); }
 .home-learn a { color: var(--ink-2); text-decoration: none; } .home-learn a:hover { color: var(--ink); text-decoration: underline; }
+
+.chooser-opt.co-opt svg { color: #facc15; }
+.chooser-opt.co-opt:hover, .chooser-opt.co-opt:focus-visible { border-color: #facc15; background: rgba(250,204,21,.08); }
