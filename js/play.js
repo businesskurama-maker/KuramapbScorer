@@ -100,6 +100,7 @@
     setBrand('#39ff14'); $('plLogo').src = DKLOGO; $('plTitle').textContent = 'Open Play'; document.title = 'Open Play · DinkyKong';
     if (!me) return signInWall();
     if (!member) return profileWall();
+    hasLog();
     if (p.get('tab') === 'plan') return viewPlan();
     if (p.get('tab') === 'log') return viewLog();
     if (p.get('new')) return viewEditor(null);
@@ -374,10 +375,13 @@
   /* =====================================================================
    *  ORGANIZER HOME  /play/
    * ===================================================================== */
-  const orgTabs = (on) => '<nav class="pl-tabs"><button type="button" data-t=""' + (on === 'home' ? ' class="on"' : '') + '>' + IC.cal + 'My sessions</button><button type="button" data-t="tab=plan"' + (on === 'plan' ? ' class="on"' : '') + '>' + IC.crown + 'Plan</button><button type="button" data-t="tab=log"' + (on === 'log' ? ' class="on"' : '') + '>' + IC.clock + 'Activity</button><a href="/openplay.html">' + IC.play + 'Run courts</a></nav>';
+  const orgTabs = (on) => '<nav class="pl-tabs"><button type="button" data-t=""' + (on === 'home' ? ' class="on"' : '') + '>' + IC.cal + 'My sessions</button><button type="button" data-t="tab=plan"' + (on === 'plan' ? ' class="on"' : '') + '>' + IC.crown + 'Plan</button>' + (OPLOG ? '<button type="button" data-t="tab=log"' + (on === 'log' ? ' class="on"' : '') + '>' + IC.clock + 'Activity</button>' : '') + '<a href="/openplay.html">' + IC.play + 'Run courts</a></nav>';
   const bindTabs = () => document.querySelectorAll('.pl-tabs [data-t]').forEach((b) => { b.onclick = () => go(b.dataset.t); });
   // finished / cancelled sessions are deleted 30 days later (dk_op_purge, daily)
+  let OPLOG = null;   // activity log + 30-day clean-up live on the server?
+  async function hasLog() { if (OPLOG === null) { try { const { error } = await sb.from('dk_op_activity').select('id', { head: true, count: 'exact' }).limit(1); OPLOG = !error; } catch (e) { OPLOG = false; } } return OPLOG; }
   function delIn(e) {
+    if (!OPLOG) return null;
     const end = new Date(e.ends_at || new Date(e.starts_at).getTime() + 6 * 3600e3).getTime();
     const base = e.status === 'cancelled' ? Math.min(end, new Date(e.updated_at || e.created_at).getTime()) : end;
     if (base > Date.now()) return null;
@@ -425,10 +429,11 @@
   }
   async function delEvent(E) {
     const live = new Date(E.ends_at || new Date(E.starts_at).getTime() + 6 * 3600e3).getTime() > Date.now() && E.status !== 'cancelled';
-    if (!confirm('Delete “' + E.title + '”?\n\n' + (live ? 'It hasn’t finished yet — players who registered lose their slot. Tell them first if they paid you.\n\n' : '') + 'The page and registrations are removed. DinkyKong players keep their history, and the session stays in your activity log.')) return;
+    if (!confirm('Delete “' + E.title + '”?\n\n' + (live ? 'It hasn’t finished yet — players who registered lose their slot. Tell them first if they paid you.\n\n' : '') + 'The page and registrations are removed.' + (OPLOG ? ' DinkyKong players keep their history, and the session stays in your activity log.' : ' This can’t be undone.'))) return;
     const { error } = await sb.from('dk_op_events').delete().eq('id', E.id); if (error) return toast(errMsg(error)); toast('Session deleted'); go('');
   }
   async function viewHome() {
+    await hasLog();
     $('plMain').innerHTML = '<div class="pl-head"><div><h1>Open Play</h1><p class="bk-muted">Create sessions, take registrations and payments, check players in.</p></div><button type="button" class="bk-btn" id="plNew">' + IC.plus + 'New session</button></div>' + orgTabs('home') + '<div id="plPlan"></div><div id="plList"><div class="bk-loading"><span></span></div></div>';
     bindTabs(); $('plNew').onclick = () => go('new=1');
     const [pl, { data: evs }] = await Promise.all([getPlan(), sb.from('dk_op_events').select('*').eq('organizer', me.id).order('starts_at', { ascending: false }).limit(100)]);
@@ -449,7 +454,7 @@
         + '<span class="pl-ev-t"><b>' + esc(e.title) + '</b><small>' + tm(e.starts_at) + (e.venue ? ' · ' + esc(e.venue) : '') + ' · ' + e.courts + ' court' + (e.courts > 1 ? 's' : '') + '</small>'
         + '<span class="pl-ev-c"><i class="pl-pill ' + st[0] + '">' + st[1] + '</i><i>' + c.in + ' / ' + e.max_players + ' in</i>' + (c.pend ? '<i class="pend">' + c.pend + ' to approve</i>' : '') + (c.wait ? '<i>' + c.wait + ' waitlist</i>' : '') + (delIn(e) != null ? '<i class="del">Auto-deletes in ' + delIn(e) + ' day' + (delIn(e) === 1 ? '' : 's') + '</i>' : '') + '</span></span><span class="pl-ev-go">›</span></button>'; };
     $('plList').innerHTML = kpis + (up.length ? '<h2 class="pl-sub">Upcoming</h2><div class="pl-evs">' + up.map(card).join('') + '</div>' : '<div class="bk-empty pl-empty"><b>No upcoming sessions</b><p>Create a session, share its link, and players register and pay you directly.</p><button type="button" class="bk-btn" id="plNew2">' + IC.plus + 'Create your first session</button></div>')
-      + (past.length ? '<h2 class="pl-sub">Past</h2><p class="pl-fine">Finished and cancelled sessions are deleted automatically 30 days later to save space. Players’ records and your activity log are kept.</p><div class="pl-evs past">' + past.slice(0, 30).map(card).join('') + '</div>' : '')
+      + (past.length ? '<h2 class="pl-sub">Past</h2>' + (OPLOG ? '<p class="pl-fine">Finished and cancelled sessions are deleted automatically 30 days later to save space. Players’ records and your activity log are kept.</p>' : '') + '<div class="pl-evs past">' + past.slice(0, 30).map(card).join('') + '</div>' : '')
       + '<div id="plArch"></div>';
     archList();
     const n2 = $('plNew2'); if (n2) n2.onclick = () => go('new=1');
