@@ -1442,3 +1442,7 @@ body.q-on .display { grid-template-rows: auto 1fr auto auto; }
 .r-home svg { width: 20px; height: 20px; }
 .r-home:active { transform: scale(.96); }
 .r-head .brand-sm { margin-right: auto; }
+/* PICKLEBALL LIVE OBS: same shape as the BASKETBALL LIVE OBS button */
+.chooser-opt.live-opt b { font-size: clamp(22px, 4.2vh, 40px); }
+.chooser-opt.live-opt b i { font-size: .42em; padding: .3em .5em .2em; margin-left: .2em; position: relative; top: -.2em; white-space: nowrap; border-radius: 6px; background: #ff2e4d; }
+@media (max-width: 520px) { .chooser-opt.live-opt b { font-size: 26px; } .chooser-opt.live-opt b i { font-size: .5em; } }
