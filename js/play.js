@@ -101,6 +101,7 @@
     if (!me) return signInWall();
     if (!member) return profileWall();
     if (p.get('tab') === 'plan') return viewPlan();
+    if (p.get('tab') === 'log') return viewLog();
     if (p.get('new')) return viewEditor(null);
     if (p.get('edit')) return viewEditor(p.get('edit'));
     if (p.get('e')) return viewManage(p.get('e'));
@@ -373,8 +374,60 @@
   /* =====================================================================
    *  ORGANIZER HOME  /play/
    * ===================================================================== */
-  const orgTabs = (on) => '<nav class="pl-tabs"><button type="button" data-t=""' + (on === 'home' ? ' class="on"' : '') + '>' + IC.cal + 'My sessions</button><button type="button" data-t="tab=plan"' + (on === 'plan' ? ' class="on"' : '') + '>' + IC.crown + 'Plan</button><a href="/openplay.html">' + IC.play + 'Run courts</a></nav>';
+  const orgTabs = (on) => '<nav class="pl-tabs"><button type="button" data-t=""' + (on === 'home' ? ' class="on"' : '') + '>' + IC.cal + 'My sessions</button><button type="button" data-t="tab=plan"' + (on === 'plan' ? ' class="on"' : '') + '>' + IC.crown + 'Plan</button><button type="button" data-t="tab=log"' + (on === 'log' ? ' class="on"' : '') + '>' + IC.clock + 'Activity</button><a href="/openplay.html">' + IC.play + 'Run courts</a></nav>';
   const bindTabs = () => document.querySelectorAll('.pl-tabs [data-t]').forEach((b) => { b.onclick = () => go(b.dataset.t); });
+  // finished / cancelled sessions are deleted 30 days later (dk_op_purge, daily)
+  function delIn(e) {
+    const end = new Date(e.ends_at || new Date(e.starts_at).getTime() + 6 * 3600e3).getTime();
+    const base = e.status === 'cancelled' ? Math.min(end, new Date(e.updated_at || e.created_at).getTime()) : end;
+    if (base > Date.now()) return null;
+    return Math.max(0, Math.ceil((base + 30 * 86400e3 - Date.now()) / 86400e3));
+  }
+  async function archList() {
+    const box = $('plArch'); if (!box) return;
+    const { data, error } = await sb.from('dk_op_event_archive').select('*').eq('organizer', me.id).order('starts_at', { ascending: false }).limit(30);
+    if (error || !data || !data.length || !$('plArch')) return;
+    box.innerHTML = '<h2 class="pl-sub">Deleted sessions · records kept</h2><div class="pl-arch">' + data.map((a) => '<div class="pl-ar"><span class="pl-ev-d"><small>' + when(a.starts_at, { month: 'short' }) + '</small><b>' + when(a.starts_at, { day: 'numeric' }) + '</b><small>' + new Date(a.starts_at).getFullYear() + '</small></span>'
+      + '<span class="pl-ev-t"><b>' + esc(a.title || 'Session') + '</b><small>' + (a.venue ? esc(a.venue) + ' · ' : '') + a.confirmed + ' players · ' + a.checked_in + ' checked in' + (Number(a.collected) ? ' · ' + peso(a.collected) + ' paid online/marked' : '') + '</small>'
+      + '<span class="pl-ev-c"><i>' + (a.reason === 'auto' ? 'Auto-deleted' : 'Deleted') + ' ' + when(a.deleted_at, { month: 'short', day: 'numeric' }) + '</i></span></span></div>').join('') + '</div>';
+  }
+  /* activity log */
+  const ACT = {
+    event_created: ['Created the session', 'g'], event_edited: ['Edited the session', ''], event_open: ['Opened registration', 'g'], event_closed: ['Closed registration', 'y'], event_cancelled: ['Cancelled the session', 'r'],
+    event_deleted: ['Deleted the session', 'r'], event_auto_deleted: ['Session auto-deleted (30 days after it ended)', 'r'],
+    player_registered: ['registered', 'g'], player_waitlisted: ['joined the waitlist', 'y'], walk_in_added: ['added as a walk-in', 'g'], player_approved: ['approved', 'g'], player_promoted: ['moved up from the waitlist', 'g'],
+    player_rejected: ['rejected', 'r'], player_cancelled: ['cancelled', 'r'], player_removed: ['removed', 'r'], marked_paid: ['marked paid', 'g'], marked_unpaid: ['marked unpaid', 'y'], checked_in: ['checked in', 'c'], check_in_undone: ['check-in undone', 'y']
+  };
+  let logEvent = '';
+  async function viewLog() {
+    $('plMain').innerHTML = '<div class="pl-head"><div><h1>Activity</h1><p class="bk-muted">Everything that happened in your sessions — kept for a year, even after a session is deleted.</p></div></div>' + orgTabs('log')
+      + '<div class="pl-logbar"><select id="lgEv" data-nocaps><option value="">All sessions</option></select></div><div id="lgList"><div class="bk-loading"></div></div>';
+    bindTabs();
+    const { data, error } = await sb.from('dk_op_activity').select('id,event_id,event_title,action,detail,created_at').eq('organizer', me.id).order('created_at', { ascending: false }).limit(400);
+    if (!$('lgList')) return;
+    if (error) { $('lgList').innerHTML = '<div class="bk-empty pl-empty"><b>Activity log is not available yet</b></div>'; return; }
+    const evs = {}; (data || []).forEach((r) => { if (r.event_id && !evs[r.event_id]) evs[r.event_id] = r.event_title || 'Session'; });
+    $('lgEv').innerHTML += Object.keys(evs).map((id) => '<option value="' + id + '"' + (id === logEvent ? ' selected' : '') + '>' + esc(evs[id]) + '</option>').join('');
+    const paint = () => {
+      const rows = (data || []).filter((r) => !logEvent || r.event_id === logEvent);
+      if (!rows.length) { $('lgList').innerHTML = '<div class="bk-empty pl-empty"><b>No activity yet</b><p>Registrations, approvals, payments, check-ins and session changes show up here.</p></div>'; return; }
+      let day = '', h = '';
+      rows.forEach((r) => {
+        const d = when(r.created_at, { weekday: 'short', month: 'short', day: 'numeric' }); if (d !== day) { day = d; h += '<h3 class="pl-lgd">' + d + '</h3>'; }
+        const a = ACT[r.action] || [r.action.replace(/_/g, ' '), ''], det = r.detail || {}, who = det.name ? '<b>' + esc(det.name) + '</b> ' : '';
+        const extra = r.action === 'event_edited' && det.changed ? ' · ' + esc(det.changed.join(', ')) : det.method && r.action !== 'marked_paid' ? ' · ' + ({ qr: 'QR payment', venue: 'pay at venue', free: 'free' }[det.method] || '') : det.ref ? ' · ref ' + esc(det.ref) : '';
+        h += '<div class="pl-lg"><i class="dot ' + a[1] + '"></i><span class="t">' + tm(r.created_at) + '</span><div><p>' + (r.action.indexOf('event_') === 0 ? a[0] : who + a[0]) + extra + '</p><small>' + esc(r.event_title || '') + '</small></div></div>';
+      });
+      $('lgList').innerHTML = h;
+    };
+    paint();
+    $('lgEv').onchange = (e) => { logEvent = e.target.value; paint(); };
+  }
+  async function delEvent(E) {
+    const live = new Date(E.ends_at || new Date(E.starts_at).getTime() + 6 * 3600e3).getTime() > Date.now() && E.status !== 'cancelled';
+    if (!confirm('Delete “' + E.title + '”?\n\n' + (live ? 'It hasn’t finished yet — players who registered lose their slot. Tell them first if they paid you.\n\n' : '') + 'The page and registrations are removed. DinkyKong players keep their history, and the session stays in your activity log.')) return;
+    const { error } = await sb.from('dk_op_events').delete().eq('id', E.id); if (error) return toast(errMsg(error)); toast('Session deleted'); go('');
+  }
   async function viewHome() {
     $('plMain').innerHTML = '<div class="pl-head"><div><h1>Open Play</h1><p class="bk-muted">Create sessions, take registrations and payments, check players in.</p></div><button type="button" class="bk-btn" id="plNew">' + IC.plus + 'New session</button></div>' + orgTabs('home') + '<div id="plPlan"></div><div id="plList"><div class="bk-loading"><span></span></div></div>';
     bindTabs(); $('plNew').onclick = () => go('new=1');
@@ -394,9 +447,11 @@
     const card = (e) => { const c = counts[e.id] || { in: 0, pend: 0, wait: 0 }; const st = eventState(e);
       return '<button type="button" class="pl-ev" data-e="' + e.id + '"><span class="pl-ev-d"><small>' + when(e.starts_at, { month: 'short' }) + '</small><b>' + when(e.starts_at, { day: 'numeric' }) + '</b><small>' + when(e.starts_at, { weekday: 'short' }) + '</small></span>'
         + '<span class="pl-ev-t"><b>' + esc(e.title) + '</b><small>' + tm(e.starts_at) + (e.venue ? ' · ' + esc(e.venue) : '') + ' · ' + e.courts + ' court' + (e.courts > 1 ? 's' : '') + '</small>'
-        + '<span class="pl-ev-c"><i class="pl-pill ' + st[0] + '">' + st[1] + '</i><i>' + c.in + ' / ' + e.max_players + ' in</i>' + (c.pend ? '<i class="pend">' + c.pend + ' to approve</i>' : '') + (c.wait ? '<i>' + c.wait + ' waitlist</i>' : '') + '</span></span><span class="pl-ev-go">›</span></button>'; };
+        + '<span class="pl-ev-c"><i class="pl-pill ' + st[0] + '">' + st[1] + '</i><i>' + c.in + ' / ' + e.max_players + ' in</i>' + (c.pend ? '<i class="pend">' + c.pend + ' to approve</i>' : '') + (c.wait ? '<i>' + c.wait + ' waitlist</i>' : '') + (delIn(e) != null ? '<i class="del">Auto-deletes in ' + delIn(e) + ' day' + (delIn(e) === 1 ? '' : 's') + '</i>' : '') + '</span></span><span class="pl-ev-go">›</span></button>'; };
     $('plList').innerHTML = kpis + (up.length ? '<h2 class="pl-sub">Upcoming</h2><div class="pl-evs">' + up.map(card).join('') + '</div>' : '<div class="bk-empty pl-empty"><b>No upcoming sessions</b><p>Create a session, share its link, and players register and pay you directly.</p><button type="button" class="bk-btn" id="plNew2">' + IC.plus + 'Create your first session</button></div>')
-      + (past.length ? '<h2 class="pl-sub">Past</h2><div class="pl-evs past">' + past.slice(0, 30).map(card).join('') + '</div>' : '');
+      + (past.length ? '<h2 class="pl-sub">Past</h2><p class="pl-fine">Finished and cancelled sessions are deleted automatically 30 days later to save space. Players’ records and your activity log are kept.</p><div class="pl-evs past">' + past.slice(0, 30).map(card).join('') + '</div>' : '')
+      + '<div id="plArch"></div>';
+    archList();
     const n2 = $('plNew2'); if (n2) n2.onclick = () => go('new=1');
     document.querySelectorAll('.pl-ev').forEach((b) => { b.onclick = () => go('e=' + b.dataset.e); });
   }
@@ -462,10 +517,7 @@
     const up = async (kind, opts, done) => { try { toast('Uploading…'); const u = await PBMedia.pickAndUpload(sb, me.id, kind, opts); if (u) { done(u); toast('Uploaded'); } } catch (e) { toast(e.message === 'Pick a photo' ? 'Pick a photo' : 'Upload failed — try another photo'); } };
     $('edLogo').onclick = () => up('op-logo', { max: 512 }, (u) => { draft.logo_url = u; $('edLogo').innerHTML = '<img src="' + esc(u) + '" alt="">'; });
     $('edQr').onclick = () => up('op-qr', { max: 900 }, (u) => { draft.pay_qr_url = u; $('edQr').innerHTML = '<img src="' + esc(u) + '" alt="">'; });
-    if (E) $('edDel').onclick = async () => {
-      if (!confirm('Delete “' + E.title + '” and all its registrations? This can’t be undone.')) return;
-      const { error } = await sb.from('dk_op_events').delete().eq('id', E.id); if (error) return toast(errMsg(error)); toast('Session deleted'); go('');
-    };
+    if (E) $('edDel').onclick = () => delEvent(E);
     $('edF').onsubmit = async (e) => {
       e.preventDefault();
       const title = $('edTitle').value.trim(); if (title.length < 2) { $('edTitle').focus(); return toast('Give the session a title'); }
@@ -510,7 +562,7 @@
     const link = location.origin + '/play/' + e.slug, st = eventState(e);
     $('plMain').innerHTML = '<div class="pl-head"><div><button type="button" class="pl-back" id="mBack">' + IC.left + 'My sessions</button><h1>' + esc(e.title) + '</h1>'
       + '<p class="bk-muted">' + dLong(e.starts_at) + ' · ' + tm(e.starts_at) + (e.ends_at ? ' – ' + tm(e.ends_at) : '') + (e.venue ? ' · ' + esc(e.venue) : '') + ' <i class="pl-pill ' + st[0] + '">' + st[1] + '</i></p></div>'
-      + '<div class="pl-head-act"><a class="bk-btn ghost sm" href="/play/' + esc(e.slug) + '" target="_blank" rel="noopener">View page</a><button type="button" class="bk-btn ghost sm" id="mEdit">' + IC.edit + 'Edit</button><a class="bk-btn sm" href="/openplay.html?event=' + e.id + '">' + IC.play + 'Run courts</a></div></div>'
+      + '<div class="pl-head-act"><a class="bk-btn ghost sm" href="/play/' + esc(e.slug) + '" target="_blank" rel="noopener">View page</a><button type="button" class="bk-btn ghost sm" id="mEdit">' + IC.edit + 'Edit</button><button type="button" class="bk-btn ghost sm danger" id="mDel">Delete</button><a class="bk-btn sm" href="/openplay.html?event=' + e.id + '">' + IC.play + 'Run courts</a></div></div>'
       + '<div class="pl-kpis" id="mKpis"></div>'
       + '<div class="pl-mgrid"><section class="bk-card"><div class="bk-card-h"><h2>Players</h2><div class="pl-filt" id="mFilt">' + [['all', 'All'], ['pending', 'To approve'], ['confirmed', 'Confirmed'], ['waitlist', 'Waitlist'], ['in', 'Checked in']].map((x) => '<button type="button" data-f="' + x[0] + '"' + (x[0] === rFilter ? ' class="on"' : '') + '>' + x[1] + '</button>').join('') + '</div></div>'
       + '<form class="pl-walk" id="mWalk" autocomplete="off"><input id="mWalkName" maxlength="40" placeholder="Add a walk-in player (checked in & paid)"><button class="bk-btn sm" type="submit">' + IC.plus + 'Add</button></form>'
@@ -520,6 +572,7 @@
       + '<section class="bk-card"><div class="bk-card-h"><h2>Check-in QR</h2></div><p class="bk-muted">Show this at the venue. Players scan it when they arrive and go straight into the queue.</p><div class="pl-ciqr" id="mCiQr"><div class="bk-loading"><span></span></div></div>'
       + '<button type="button" class="bk-btn ghost wide sm" id="mCiFull">' + IC.qr + 'Show full screen</button></section></aside></div>';
     $('mBack').onclick = () => go(''); $('mEdit').onclick = () => go('edit=' + e.id);
+    $('mDel').onclick = () => delEvent(e);
     $('mCopy').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch (x) { prompt('Copy this link:', link); } };
     $('mShare').onclick = () => shareLink(link, e.title);
     $('mInvite').onclick = () => invitationImage(e, pl);
