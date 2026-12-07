@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /owner/
+Disallow: /admin.html
+Disallow: /remote.html
+Disallow: /bb-remote.html
+Disallow: /bb-login.html
+Disallow: /venue.html
+Disallow: /vibe.html
+
+Sitemap: https://dinkykong.pro/sitemap.xml

@@ -594,3 +594,5 @@ article.hf-post .hf-ph .hf-av { width: 40px; height: 40px; }
 .dp-fine { margin: 0; font-size: 12px; color: var(--ink-3, #8a93ad); text-transform: none; letter-spacing: 0; } .dp-fine a { color: #6ea8ff; }
 .dp-wait { padding: 30px 10px; text-align: center; color: var(--ink-2, #b6bdd2); } .dp-wait.bad { color: #ff6b81; }
 .hf-vb { width: 14px; height: 14px; vertical-align: -2px; margin-left: 4px; flex: none; }
+.home-learn { margin: 10px 0 0; text-align: center; font-size: 12px; letter-spacing: .06em; color: var(--ink-3); }
+.home-learn a { color: var(--ink-2); text-decoration: none; } .home-learn a:hover { color: var(--ink); text-decoration: underline; }

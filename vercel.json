@@ -23,6 +23,18 @@
     {
       "source": "/play/:slug",
       "destination": "/play.html"
+    },
+    {
+      "source": "/open-play-app",
+      "destination": "/open-play-app.html"
+    },
+    {
+      "source": "/pickleball-scoreboard",
+      "destination": "/pickleball-scoreboard.html"
+    },
+    {
+      "source": "/court-booking-app",
+      "destination": "/court-booking-app.html"
     }
   ]
 }
