@@ -21,7 +21,7 @@
     NEED_PHONE: 'Add your mobile number', NEED_NAME: 'Add your name', NEED_REF: 'Type the reference number of your payment', NO_CLASS: 'That class is no longer available',
     COACH_OFF: 'This coach isn’t taking bookings right now', NO_COURT_PAY: 'This coach asks for payment by QR', NO_SLOT: 'That schedule is no longer available', SLOT_PAST: 'That schedule has already started',
     ALREADY: 'You already booked this schedule', FULL: 'That schedule is full', NO_PACKAGE: 'This class has no package', RATE_LIMIT: 'Too many tries — wait a little', TOO_LATE: 'Too close to the class to cancel — message the coach',
-    NOT_YET: 'You can review after your class', PENDING_EXISTS: 'You already have a payment waiting for approval', NEED_PROOF: 'Add a link or at least one photo', NOT_ALLOWED: 'Not allowed',
+    NOT_YET: 'You can review after your class', EMPTY: 'Type a message', OWN_PAGE: 'This is your own page — trainees message you here', NOT_CHECKOUT: 'This payment was already handled', PENDING_EXISTS: 'You already have a payment waiting for approval', NEED_PROOF: 'Add a link or at least one photo', NOT_ALLOWED: 'Not allowed',
     dk_coaches_slug_key: 'That link is taken — try another', dk_coaches_owner_key: 'You already have a coach page', slug_check: 'Link: lowercase letters, numbers and dashes (3–40)'
   };
   const errMsg = (e) => { const m = String((e && e.message) || e || ''); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : 'Something went wrong — check the internet connection'; };
@@ -48,6 +48,9 @@
     whistle: svg('<circle cx="8" cy="14" r="5"/><path d="M12 11h9v4h-6M8 14h.01"/>'),
     note: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
     left: svg('<path d="m15 18-6-6 6-6"/>'),
+    chat: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+    bell: svg('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'),
+    send: svg('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),
     trash: svg('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>')
   };
   const VB = '<svg class="ch-vb" viewBox="0 0 24 24" aria-label="Verified coach" role="img"><path fill="#22d3ee" d="M12 1l2.6 2.3 3.4-.5 1 3.3 3 1.7-1 3.2 1 3.2-3 1.7-1 3.3-3.4-.5L12 23l-2.6-2.3-3.4.5-1-3.3-3-1.7 1-3.2-1-3.2 3-1.7 1-3.3 3.4.5z"/><path d="M8 12l3 3 5-6" stroke="#06121a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -61,10 +64,10 @@
   const slug = (location.pathname.match(/\/coach\/([a-z0-9-]+)/) || [])[1] || P.get('s') || '';
   let sb = null, me = null, member = null, C = null;   // C = my coach row (dashboard)
   const modal = $('chModal'), sheet = $('chSheet');
-  function closeModal() { modal.classList.add('hidden'); }
+  function closeModal() { modal.classList.add('hidden'); sheet.classList.remove('ch-chat'); }
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
-  function openSheet(html) { modal.classList.remove('hidden'); sheet.innerHTML = html; sheet.scrollTop = 0; }
+  function openSheet(html) { sheet.classList.remove('ch-chat'); modal.classList.remove('hidden'); sheet.innerHTML = html; sheet.scrollTop = 0; }
   const sheetHead = (t) => '<div class="bk-sh-h"><h3>' + t + '</h3><button type="button" class="bk-x" data-close aria-label="Close">✕</button></div>';
   const setBrand = (c) => document.documentElement.style.setProperty('--brand', c || '#39ff14');
   const go = (q) => { history.pushState(null, '', '/coach/' + (q ? '?' + q : '')); route(); };
@@ -87,6 +90,7 @@
   (async () => {
     try { await PBAuth.init(); } catch (e) { $('chMain').innerHTML = '<div class="bk-empty">This page needs an internet connection.</div>'; return; }
     sb = PBAuth.client; me = PBAuth.user;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     await loadMember(); paintMe();
     PBAuth.onChange(async () => { const was = me && me.id; me = PBAuth.user; if ((me && me.id) !== was) { await loadMember(); paintMe(); route(); } });
     route();
@@ -109,8 +113,9 @@
     if (!me) return signInWall();
     if (!C) return viewStart();
     const t = p.get('tab') || 'book';
-    return ({ book: viewBookings, sched: viewSchedule, classes: viewClasses, page: viewPage, plan: viewPlan, reviews: viewReviews })[t] ? ({ book: viewBookings, sched: viewSchedule, classes: viewClasses, page: viewPage, plan: viewPlan, reviews: viewReviews })[t]() : viewBookings();
+    return (VIEWS[t] || viewBookings)(); listen();
   }
+  const VIEWS = { book: () => viewBookings(), chat: () => viewChat(), sched: () => viewSchedule(), classes: () => viewClasses(), page: () => viewPage(), plan: () => viewPlan(), reviews: () => viewReviews() };
   function signInWall() {
     $('chMain').innerHTML = '<section class="ch-intro"><span class="ch-eyebrow">For pickleball coaches</span><h1>Your coaching business,<br><em>booked online.</em></h1>'
       + '<p class="bk-muted">Your own page with your logo, contact and training mechanics. Trainees register with your link and pay you directly — by QR or at the court. You approve, schedule and keep notes on every student.</p>'
@@ -147,7 +152,7 @@
       + (c.verified ? '<span class="ch-vtag">' + VB + 'Verified coach</span>' : '')
       + '<h1>' + esc(c.tagline || ('Train with ' + c.name)) + '</h1>'
       + '<div class="pl-when">' + (rt && rt.n ? '<span>' + stars(rt.avg) + ' ' + rt.avg + ' · ' + rt.n + ' review' + (rt.n > 1 ? 's' : '') + '</span>' : '') + (c.venue ? '<span>' + IC.pin + esc(c.venue) + '</span>' : '') + (K.length ? '<span>' + IC.whistle + 'From ' + peso(Math.min.apply(null, K.map((k) => k.price))) + '</span>' : '') + '</div>'
-      + '<div class="ch-acts">' + (c.phone ? '<a class="bk-btn ghost sm" href="tel:' + esc(c.phone.replace(/[^\d+]/g, '')) + '">' + IC.phone + esc(c.phone) + '</a>' : '') + (c.email ? '<a class="bk-btn ghost sm" href="mailto:' + esc(c.email) + '">' + IC.mail + 'Email</a>' : '') + (c.fb_url ? '<a class="bk-btn ghost sm" href="' + esc(c.fb_url) + '" target="_blank" rel="noopener">' + IC.fb + 'Facebook</a>' : '') + '<button type="button" class="bk-btn ghost sm" id="chShare">' + IC.share + 'Share</button></div>'
+      + '<div class="ch-acts">' + (c.mine ? '' : '<button type="button" class="bk-btn sm" id="chAsk">' + IC.chat + 'Message coach<i class="ch-badge" id="chAskN"></i></button>') + (c.phone ? '<a class="bk-btn ghost sm" href="tel:' + esc(c.phone.replace(/[^\d+]/g, '')) + '">' + IC.phone + esc(c.phone) + '</a>' : '') + (c.email ? '<a class="bk-btn ghost sm" href="mailto:' + esc(c.email) + '">' + IC.mail + 'Email</a>' : '') + (c.fb_url ? '<a class="bk-btn ghost sm" href="' + esc(c.fb_url) + '" target="_blank" rel="noopener">' + IC.fb + 'Facebook</a>' : '') + '<button type="button" class="bk-btn ghost sm" id="chShare">' + IC.share + 'Share</button></div>'
       + '</div></section>'
       + (off ? '<div class="ch-off">' + (c.mine ? 'Your page is hidden from trainees: ' + (c.published ? 'your plan has ended. <a href="/coach/?tab=plan">Renew for ₱88 a month</a>.' : 'it’s set to private. <a href="/coach/?tab=page">Publish it</a>.') : 'This coach isn’t taking online bookings right now. Contact them directly.') + '</div>' : '')
       + (c.mine ? '<div class="ch-mine">This is your coach page. <a href="/coach/">Open your dashboard ›</a></div>' : '')
@@ -162,6 +167,7 @@
       + '<section class="bk-card" id="chSched"><div class="bk-card-h"><h2>Schedules</h2><small>' + S.length + ' upcoming</small></div>' + (S.length ? Object.keys(days).sort().map((k) => '<h3 class="ch-day">' + dLong(days[k][0].starts_at) + '</h3>' + days[k].map(slotRow).join('')).join('') : '<p class="bk-muted">No open schedules right now. Message the coach to arrange a class.</p>') + '</section>'
       + '<section class="bk-card"><div class="bk-card-h"><h2>Reviews</h2>' + (rt && rt.n ? '<small>' + stars(rt.avg) + ' ' + rt.avg + ' (' + rt.n + ')</small>' : '') + '</div>' + (R.length ? R.map((r) => '<div class="ch-rev"><div>' + stars(r.stars) + '<b>' + esc(r.name || 'Trainee') + '</b><small>' + dShort(r.created_at) + '</small></div>' + (r.body ? '<p>' + esc(r.body) + '</p>' : '') + (r.reply ? '<p class="ch-reply"><b>Coach:</b> ' + esc(r.reply) + '</p>' : '') + '</div>').join('') : '<p class="bk-muted">No reviews yet.</p>') + '</section>'
       + '</div><aside class="pl-aside">'
+      + (c.mine ? '' : '<section class="bk-card ch-askc"><div class="ch-askc-in">' + IC.chat + '<div><b>Questions before you book?</b><span>Ask ' + esc(c.name) + ' here in the app — about levels, schedules or rates.</span></div></div><button type="button" class="bk-btn wide" id="chAsk2">Message coach<i class="ch-badge" id="chAskN2"></i></button></section>')
       + '<section class="bk-card" id="chMine"></section>'
       + (mapQ(c) ? '<section class="bk-card"><div class="bk-card-h"><h2>Where the class is held</h2></div>' + (c.venue ? '<p class="ch-venue"><b>' + esc(c.venue) + '</b></p>' : '') + '<div class="bk-map"><iframe title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=' + encodeURIComponent(mapQ(c)) + '&z=16&output=embed"></iframe></div>'
         + (c.address ? '<p class="bk-loc-a">' + IC.pin + '<span>' + esc(c.address) + '</span></p>' : '') + '<a class="bk-btn wide" href="' + esc(dirUrl(c)) + '" target="_blank" rel="noopener">' + IC.nav + 'Get directions</a></section>' : '')
@@ -171,6 +177,8 @@
     paintMine();
     document.querySelectorAll('[data-slot]').forEach((b) => { b.onclick = () => { const s = S.find((x) => x.id === b.dataset.slot); openBook(kById[s.class_id], s, false); }; });
     document.querySelectorAll('[data-pack]').forEach((b) => { b.onclick = () => openBook(kById[b.dataset.pack], null, true); });
+    if ($('chAsk')) { $('chAsk').onclick = openChat; $('chAsk2').onclick = openChat; pollUnread(); }
+    if (P.get('chat') && !c.mine) openChat();
     $('chShare').onclick = () => share(location.origin + '/coach/' + c.slug, 'Train with ' + c.name + ' — book a pickleball class');
   }
   function paintMine() {
@@ -234,6 +242,44 @@
       D = await loadPublic(); paintPublic(); const mb = $('chMine'); if (mb) mb.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
   }
+  /* ---------- chat with the coach (trainee side) ---------- */
+  const CK = () => 'dk.coach.chat.' + D.coach.id;
+  const chatTok = () => { try { return localStorage.getItem(CK()) || null; } catch (e) { return null; } };
+  let chatPoll = null, unreadPoll = null;
+  async function pollUnread() {
+    clearInterval(unreadPoll);
+    const run = async () => { if (!D || !$('chAsk')) return clearInterval(unreadPoll); if (!me && !chatTok()) return; const { data } = await sb.rpc('dk_coach_chat_unread', { p_coach: D.coach.id, p_token: chatTok() }); ['chAskN', 'chAskN2'].forEach((id) => { const e = $(id); if (e) { e.textContent = data || ''; e.classList.toggle('on', !!data); } }); };
+    run(); unreadPoll = setInterval(run, 30000);
+  }
+  async function openChat() {
+    const c = D.coach; let thread = null, seen = 0;
+    openSheet('<div class="bk-sh-h ch-chat-h">' + (c.logo_url ? '<img src="' + esc(c.logo_url) + '" alt="">' : '') + '<div><h3>' + esc(c.name) + (c.verified ? ' ' + VB : '') + '</h3><small>Usually replies within the day</small></div><button type="button" class="bk-x" data-close aria-label="Close">✕</button></div>'
+      + '<div class="ch-msgs sheet" id="cmMsgs"><div class="bk-loading"><span></span></div></div><div id="cmWho"></div>'
+      + '<form class="ch-compose" id="cmF"><textarea id="cmT" rows="1" maxlength="1000" placeholder="Type your question…"></textarea><button type="submit" class="bk-btn" aria-label="Send">' + IC.send + '</button></form>');
+    sheet.classList.add('ch-chat');
+    const load = async () => {
+      const { data, error } = await sb.rpc('dk_coach_chat_get', { p_coach: c.id, p_token: chatTok() });
+      if (error || !$('cmMsgs')) return;
+      thread = data.thread; const M = data.msgs || [];
+      if (!thread) { if (!seen) { $('cmMsgs').innerHTML = '<p class="ch-msgs-empty">Send ' + esc(c.name.split(' ')[0]) + ' a message. You’ll see the reply right here' + (me ? '' : ' on this phone') + '.</p>'; seen = -1; } }
+      else if (M.length !== seen) { paintMsgs($('cmMsgs'), M); seen = M.length; }
+      $('cmWho').innerHTML = thread || me ? '' : '<div class="pl-row2 ch-who">' + f('cmName', 'Your name', (JSON.parse(localStorage.getItem('dk.coach.me') || '{}').name) || '', 'maxlength="60" autocomplete="name"') + f('cmPhone', 'Mobile number', (JSON.parse(localStorage.getItem('dk.coach.me') || '{}').phone) || '', 'maxlength="30" inputmode="tel" autocomplete="tel"') + '</div>';
+      ['chAskN', 'chAskN2'].forEach((id) => { const e = $(id); if (e) e.classList.remove('on'); });
+    };
+    await load();
+    clearInterval(chatPoll); chatPoll = setInterval(() => { if (!$('cmMsgs') || modal.classList.contains('hidden')) { clearInterval(chatPoll); sheet.classList.remove('ch-chat'); return; } load(); }, 5000);
+    composer($('cmF'), $('cmT'), async (body) => {
+      const nm = $('cmName') ? $('cmName').value.trim() : null, ph = $('cmPhone') ? $('cmPhone').value.trim() : null;
+      if ($('cmName') && !nm) { toast(ERR.NEED_NAME); return false; } if ($('cmPhone') && !ph) { toast(ERR.NEED_PHONE); return false; }
+      const { data, error } = await sb.rpc('dk_coach_chat_send', { p_coach: c.id, p_token: chatTok(), p_body: body, p_name: nm, p_phone: ph });
+      if (error) { toast(errMsg(error)); return false; }
+      try { if (data && data.token) localStorage.setItem(CK(), data.token); if (nm) localStorage.setItem('dk.coach.me', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('dk.coach.me') || '{}'), { name: nm, phone: ph }))); } catch (e) {}
+      if (!thread) { thread = { id: data.thread }; $('cmWho').innerHTML = ''; }
+      addMsg($('cmMsgs'), { mine: true, body, at: new Date().toISOString() }); seen++;
+      return true;
+    });
+    setTimeout(() => { const t = $('cmT'); if (t && window.innerWidth > 760) t.focus(); }, 50);
+  }
   async function share(url, text) {
     if (navigator.share) { try { await navigator.share({ title: text, url }); return; } catch (e) { return; } }
     try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { prompt('Copy this link:', url); }
@@ -243,16 +289,56 @@
    *  COACH DASHBOARD  /coach/
    * ===================================================================== */
   const live = () => C && C.published && (new Date(C.trial_until) > new Date() || (C.paid_until && new Date(C.paid_until).getTime() + 2 * 86400e3 > Date.now()));
-  const TABS = [['book', 'Bookings', IC.cal], ['sched', 'Schedule', IC.clock], ['classes', 'Classes', IC.whistle], ['page', 'My page', IC.edit], ['plan', 'Plan & badge', IC.crown], ['reviews', 'Reviews', IC.star]];
+  const TABS = [['book', 'Bookings', IC.cal], ['chat', 'Messages', IC.chat], ['sched', 'Schedule', IC.clock], ['classes', 'Classes', IC.whistle], ['page', 'My page', IC.edit], ['plan', 'Plan & badge', IC.crown], ['reviews', 'Reviews', IC.star]];
   function head(on, title, sub, act) {
     setBrand(C.color);
     const until = C.paid_until && new Date(C.paid_until) > new Date(C.trial_until) ? C.paid_until : C.trial_until, trial = !C.paid_until || new Date(C.trial_until) >= new Date(C.paid_until);
     const days = Math.ceil((new Date(until) - Date.now()) / 86400e3);
     return '<div class="pl-head"><div><h1>' + title + '</h1><p class="bk-muted">' + sub + '</p></div>' + (act || '<a class="bk-btn ghost" href="/coach/' + esc(C.slug) + '" target="_blank" rel="noopener">View my page</a>') + '</div>'
-      + '<nav class="pl-tabs ch-tabs">' + TABS.map((t) => '<button type="button" data-t="' + t[0] + '"' + (t[0] === on ? ' class="on"' : '') + '>' + t[2] + t[1] + '</button>').join('') + '</nav>'
+      + '<nav class="pl-tabs ch-tabs">' + TABS.map((t) => '<button type="button" data-t="' + t[0] + '"' + (t[0] === on ? ' class="on"' : '') + '>' + t[2] + t[1] + '<i class="ch-badge" id="tb_' + t[0] + '"></i></button>').join('') + '</nav>'
       + (live() ? (days <= 5 ? '<div class="ch-off">' + (trial ? 'Free trial' : 'Your plan') + ' ends in ' + Math.max(0, days) + ' day' + (days === 1 ? '' : 's') + '. <a href="/coach/?tab=plan">Renew for ₱88 a month</a>.</div>' : '') : '<div class="ch-off">Your page is hidden from trainees — ' + (C.published ? 'your plan has ended. <a href="/coach/?tab=plan">Renew for ₱88 a month</a>.' : 'it’s set to private in My page.') + '</div>');
   }
-  const bindTabs = () => document.querySelectorAll('.ch-tabs [data-t]').forEach((b) => { b.onclick = () => go(b.dataset.t === 'book' ? '' : 'tab=' + b.dataset.t); });
+  const bindTabs = () => { document.querySelectorAll('.ch-tabs [data-t]').forEach((b) => { b.onclick = () => go(b.dataset.t === 'book' ? '' : 'tab=' + b.dataset.t); }); badges(); };
+  async function badges() {
+    if (!C) return;
+    const [{ data: n }, { count }] = await Promise.all([sb.rpc('dk_coach_inbox_count'), sb.from('dk_coach_bookings').select('id', { count: 'exact', head: true }).eq('coach_id', C.id).eq('status', 'pending')]);
+    const set = (k, v) => { const e = $('tb_' + k); if (e) { e.textContent = v || ''; e.classList.toggle('on', !!v); } };
+    set('chat', +n || 0); set('book', count || 0);
+  }
+  /* live updates for the coach: new bookings and messages arrive without refreshing */
+  let chan = null, onMsg = null;
+  function listen() {
+    if (chan || !C) return;
+    chan = sb.channel('coach-' + C.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dk_coach_msgs', filter: 'coach_id=eq.' + C.id }, (p) => { const m = p.new || {}; if (onMsg && onMsg(m)) return; if (!m.from_coach) { toast('New message from a trainee'); badges(); } })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dk_coach_bookings', filter: 'coach_id=eq.' + C.id }, (p) => { const b = p.new || {}; toast('New booking · ' + (b.name || 'a trainee')); if (new URLSearchParams(location.search).get('tab') == null && !slug) viewBookings(); else badges(); })
+      .subscribe();
+  }
+  /* push alerts on this phone */
+  const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64ToU8 = (b) => { const p = '='.repeat((4 - b.length % 4) % 4), s = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+  async function paintAlerts(id) {
+    const box = $(id); if (!box) return;
+    if (!pushOK()) { box.innerHTML = '<div class="ch-alert">' + IC.bell + '<span>This browser can’t show alerts. On iPhone, add DinkyKong to the Home Screen first, then open it from there.</span></div>'; return; }
+    let reg, sub = null, on = false;
+    try { reg = await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); } catch (e) {}
+    if (sub && Notification.permission === 'granted') { const { data } = await sb.rpc('dk_coach_push_on', { p_endpoint: sub.endpoint }); on = !!data; }
+    if (!$(id)) return;
+    box.innerHTML = Notification.permission === 'denied' ? '<div class="ch-alert">' + IC.bell + '<span>Alerts are blocked for this site. Allow notifications in your browser settings, then come back.</span></div>'
+      : '<div class="ch-alert' + (on ? ' on' : '') + '">' + IC.bell + '<span><b>' + (on ? 'Alerts are on for this phone' : 'Get alerts on this phone') + '</b><small>' + (on ? 'New bookings, cancellations and trainee messages.' : 'Know right away when a trainee books, cancels or messages you.') + '</small></span><button type="button" class="bk-btn sm' + (on ? ' ghost' : '') + '" id="' + id + 'Go">' + (on ? 'Send test' : 'Turn on') + '</button></div>';
+    $(id + 'Go').onclick = async () => {
+      if (on) { reg.showNotification('New trainee · Ana Cruz', { body: 'Test alert — Private session · Sat 7:00 AM · PHP 500', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'coach-test', data: { url: '/coach/' } }); return; }
+      try {
+        $(id + 'Go').disabled = true;
+        if (await Notification.requestPermission() !== 'granted') return paintAlerts(id);
+        const s2 = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(window.PB_CONFIG.vapidPublicKey) });
+        const j = s2.toJSON();
+        const { error } = await sb.rpc('dk_coach_push_save', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+        toast(error ? errMsg(error) : 'Alerts are on for this phone');
+      } catch (err) { toast('Couldn’t turn on alerts on this device'); }
+      paintAlerts(id);
+    };
+  }
 
   /* ---------- onboarding ---------- */
   function viewStart() {
@@ -279,9 +365,9 @@
   /* ---------- bookings ---------- */
   let bFilter = 'pending';
   async function viewBookings() {
-    $('chMain').innerHTML = head('book', C.name, 'Approve trainees, track payments and keep notes on every student.') + '<div id="bkKpis" class="pl-kps"></div><section class="bk-card"><div class="bk-card-h"><h2>Bookings</h2><div class="pl-filt" id="bkFilt">'
+    $('chMain').innerHTML = head('book', C.name, 'Approve trainees, track payments and keep notes on every student.') + '<div id="bkKpis" class="pl-kps"></div><div id="alBook"></div><section class="bk-card"><div class="bk-card-h"><h2>Bookings</h2><div class="pl-filt" id="bkFilt">'
       + [['pending', 'To approve'], ['upcoming', 'Upcoming'], ['packages', 'Packages'], ['past', 'Past'], ['all', 'All']].map((x) => '<button type="button" data-f="' + x[0] + '"' + (x[0] === bFilter ? ' class="on"' : '') + '>' + x[1] + '</button>').join('') + '</div></div><div id="bkList"><div class="bk-loading"><span></span></div></div></section>';
-    bindTabs();
+    bindTabs(); paintAlerts('alBook');
     const { data, error } = await sb.from('dk_coach_bookings').select('*').eq('coach_id', C.id).order('created_at', { ascending: false }).limit(500);
     if (error) { $('bkList').innerHTML = '<p class="bk-muted">' + esc(errMsg(error)) + '</p>'; return; }
     const B = data || [], now = Date.now(), mStart = new Date(dayKey(new Date()).slice(0, 8) + '01T00:00:00+08:00').getTime();
@@ -316,7 +402,7 @@
       if (a === 'no' && !confirm('Reject ' + b.name + '’s booking?')) return;
       btn.disabled = true; patch.updated_at = new Date().toISOString();
       const { error } = await sb.from('dk_coach_bookings').update(patch).eq('id', id); if (error) { btn.disabled = false; return toast(errMsg(error)); }
-      Object.assign(b, patch); toast(a === 'ok' ? b.name + ' is confirmed' : a === 'use' ? 'Session recorded' : 'Saved'); paint();
+      Object.assign(b, patch); toast(a === 'ok' ? b.name + ' is confirmed' : a === 'use' ? 'Session recorded' : 'Saved'); paint(); badges();
     };
   }
   function openNote(b, after) {
@@ -450,16 +536,19 @@
   async function viewPlan() {
     $('chMain').innerHTML = head('plan', 'Plan & verified badge', '₱88 per month, flat. No commission on your classes.') + '<div class="bk-grid pl-grid"><div class="pl-colm" id="plL"></div><aside class="pl-aside" id="plR"></aside></div>';
     bindTabs();
-    const { data: H } = await sb.from('dk_coach_passes').select('*').eq('coach_id', C.id).order('created_at', { ascending: false }).limit(20);
+    const { data: H0 } = await sb.from('dk_coach_passes').select('*').eq('coach_id', C.id).order('created_at', { ascending: false }).limit(30); const H = (H0 || []).filter((p) => p.status !== 'checkout');
     const pend = (H || []).find((p) => p.status === 'pending');
-    const trial = !C.paid_until || new Date(C.trial_until) >= new Date(C.paid_until), until = trial ? C.trial_until : C.paid_until, active = new Date(until) > new Date();
+    const trial = !C.paid_until || new Date(C.trial_until) >= new Date(C.paid_until), until = trial ? C.trial_until : C.paid_until, active = new Date(until) > new Date(), grace = !active && !trial && new Date(until).getTime() + 2 * 86400e3 > Date.now();
     let months = 1;
-    $('plL').innerHTML = '<section class="bk-card"><div class="pl-plan-now"><span class="pl-plan-ic">' + IC.crown + '</span><div><small>Your plan</small><b>' + (active ? (trial ? 'Free trial' : 'Coach plan') + ' · until ' + dShort(until) : 'Expired ' + dShort(until)) + '</b><span>' + (active ? 'Your page is live and trainees can book.' : 'Your page is hidden until you renew.') + '</span></div></div></section>'
+    $('plL').innerHTML = '<section class="bk-card"><div class="pl-plan-now"><span class="pl-plan-ic">' + IC.crown + '</span><div><small>Your plan</small><b>' + (active ? (trial ? 'Free trial' : 'Coach plan') + ' · until ' + dShort(until) : (grace ? 'Grace period · ended ' : 'Expired ') + dShort(until)) + '</b><span>' + (active ? 'Your page is live and trainees can book.' : grace ? 'Trainees can still book until ' + dShort(new Date(new Date(until).getTime() + 2 * 86400e3)) + '. Renew to keep your page open.' : 'Your page is hidden until you renew.') + '</span></div></div></section>'
       + '<section class="bk-card"><div class="bk-card-h"><h2>Renew</h2></div>' + (pend ? '<div class="pl-me pend"><b>Payment waiting for approval</b><span>' + pend.months + ' month' + (pend.months > 1 ? 's' : '') + ' · ' + peso(pend.amount) + ' · Ref ' + esc(pend.reference) + '</span><p>DinkyKong approves it shortly — your plan extends automatically.</p></div>'
         : '<div class="ch-months" id="plM">' + [1, 3, 6, 12].map((m) => '<button type="button" data-m="' + m + '"' + (m === 1 ? ' class="on"' : '') + '><b>' + m + ' month' + (m > 1 ? 's' : '') + '</b><span>' + peso(88 * m) + '</span></button>').join('') + '</div>'
-        + '<div class="bk-qr"><img src="/icons/instapay-qr.png" alt="DinkyKong InstaPay QR"><div class="bk-qr-t"><small>Scan with GCash, Maya or any bank app</small><b id="plAmt">' + peso(88) + '</b><span>Pay exactly this amount to DinkyKong</span></div></div>'
-        + '<form class="bk-form" id="plF">' + f('plRef', 'Reference number', '', 'maxlength="40" inputmode="numeric" placeholder="From your payment receipt" required') + '<button type="submit" class="bk-btn wide">Send payment for approval</button></form>') + '</section>'
-      + ((H || []).length ? '<section class="bk-card"><div class="bk-card-h"><h2>History</h2></div>' + H.map((p) => '<div class="ch-hist"><span>' + dShort(p.created_at) + ' · ' + p.months + ' mo · ' + peso(p.amount) + '</span><i class="pl-pill ' + ({ approved: 'ok', pending: 'pend', rejected: 'bad' })[p.status] + '">' + p.status + '</i></div>').join('') + '</section>' : '');
+        + '<div class="ch-seg ch-paym" id="plMeth"><button type="button" data-k="qr" class="on">' + IC.qr + 'QR Ph</button><button type="button" data-k="paypal"><b class="ch-pp">Pay<i>Pal</i></b></button></div>'
+        + '<div id="plQr"><div class="bk-qr"><img src="/icons/instapay-qr.png" alt="DinkyKong QR Ph"><div class="bk-qr-t"><small>QR Ph · scan with GCash, Maya or any bank app</small><b id="plAmt">' + peso(88) + '</b><span>Pay exactly this amount to DinkyKong</span></div></div>'
+        + '<form class="bk-form" id="plF">' + f('plRef', 'Reference number', '', 'maxlength="40" inputmode="numeric" placeholder="From your payment receipt" required') + '<button type="submit" class="bk-btn wide">Send payment for approval</button><p class="bk-fine">DinkyKong checks QR Ph payments within a few hours (8 AM – 10 PM). Your page stays open while we check.</p></form></div>'
+        + '<div id="plPp" class="hidden"><p class="bk-muted">Pay <b id="plAmt2">' + peso(88) + '</b> with your PayPal account or a debit / credit card. Your plan extends right after PayPal confirms — no waiting.</p><div id="plPpBtn" class="ch-ppbtn"></div></div>') + '</section>'
+      + '<section class="bk-card"><ul class="bk-info ch-info"><li>' + IC.cal + '<span><b>₱88 per month</b>, flat. No commission on your classes — trainees pay you directly.</span></li><li>' + IC.clock + '<span>After your paid date you have a <b>2-day grace period</b>. Renew within it and your next month continues from the old date. After that, your page stops taking bookings until you renew.</span></li></ul></section>'
+      + ((H || []).length ? '<section class="bk-card"><div class="bk-card-h"><h2>History</h2></div>' + H.map((p) => '<div class="ch-hist"><span>' + dShort(p.created_at) + ' · ' + p.months + ' mo · ' + peso(p.amount) + ' · ' + (p.method === 'paypal' ? 'PayPal' : 'QR Ph') + '</span><i class="pl-pill ' + ({ approved: 'ok', pending: 'pend', rejected: 'bad' })[p.status] + '">' + p.status + '</i></div>').join('') + '</section>' : '');
     const req = C.verify_requested_at && !C.verified;
     $('plR').innerHTML = '<section class="bk-card"><div class="bk-card-h"><h2>Verified coach badge</h2></div>' + (C.verified ? '<div class="pl-me ok"><b>' + VB + ' You’re a verified coach</b><span>The badge shows on your page and in search.</span></div>'
       : '<p class="bk-muted">Anyone can coach on DinkyKong. Known coaches get the blue badge — send simple proof: your Facebook page, a portfolio, or photos of past sessions.</p>'
@@ -467,7 +556,8 @@
         + '<form class="bk-form" id="vfF">' + ta('vfNote', 'Links or details', C.verify_note || C.fb_url || '', 'maxlength="600" rows="3" placeholder="Facebook page, portfolio link, clubs you coach for…"')
         + '<div class="bk-f"><span>Photos of your sessions (up to 6)</span><div class="ch-proofs" id="vfImgs"></div><button type="button" class="bk-btn ghost sm" id="vfAdd">' + IC.img + 'Add photo</button></div>'
         + '<button type="submit" class="bk-btn wide">' + (req ? 'Update request' : 'Request verified badge') + '</button></form>') + '</section>';
-    const mb = $('plM'); if (mb) mb.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; months = +b.dataset.m; mb.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('plAmt').textContent = peso(88 * months); };
+    const mb = $('plM'); if (mb) mb.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; months = +b.dataset.m; mb.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('plAmt').textContent = peso(88 * months); $('plAmt2').textContent = peso(88 * months); };
+    const mm = $('plMeth'); if (mm) mm.onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; mm.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('plQr').classList.toggle('hidden', b.dataset.k !== 'qr'); $('plPp').classList.toggle('hidden', b.dataset.k !== 'paypal'); if (b.dataset.k === 'paypal') mountPayPal(() => months); };
     const pf = $('plF'); if (pf) pf.onsubmit = async (e) => { e.preventDefault(); const r = $('plRef').value.trim(); if (!r) return toast(ERR.NEED_REF); const { error } = await sb.rpc('dk_coach_pass_buy', { p_months: months, p_ref: r }); if (error) return toast(errMsg(error)); toast('Payment sent — DinkyKong will approve it shortly'); viewPlan(); };
     if (!C.verified) {
       const imgs = (C.verify_images || []).slice();
@@ -477,6 +567,102 @@
       $('vfAdd').onclick = async () => { try { const u = await PBMedia.pickAndUpload(sb, me.id, 'coach-proof', { max: 1400 }); if (u) { imgs.push(u); paintImgs(); } } catch (e) { toast('Couldn’t upload that photo'); } };
       $('vfF').onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.rpc('dk_coach_verify_request', { p_note: $('vfNote').value.trim(), p_images: imgs }); if (error) return toast(errMsg(error)); await loadMember(); toast('Request sent — DinkyKong will review it'); viewPlan(); };
     }
+  }
+
+  const PP_API = 'https://pixel8-photobooth.vercel.app/api/';
+  let ppCfg = null;
+  async function mountPayPal(getMonths) {
+    const box = $('plPpBtn'); if (!box || box.dataset.on) return;
+    box.dataset.on = '1'; box.innerHTML = '<div class="bk-loading"><span></span></div>';
+    const fail = (t) => { if ($('plPpBtn')) $('plPpBtn').innerHTML = '<p class="bk-muted">' + t + '</p>'; };
+    try {
+      if (!ppCfg) ppCfg = await (await fetch(PP_API + 'paypal-config')).json();
+      if (!ppCfg.enabled) return fail('PayPal isn’t available right now. Please use QR Ph.');
+      if (!window.paypal) await PBCommon.loadScript(['https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(ppCfg.clientId) + '&currency=PHP&intent=capture&components=buttons']);
+    } catch (e) { return fail('Couldn’t load PayPal. Check the internet connection or use QR Ph.'); }
+    if (!$('plPpBtn')) return;
+    box.innerHTML = '';
+    let pay = null;
+    const post = async (path, body) => { const r = await fetch(PP_API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'PayPal error'); return j; };
+    window.paypal.Buttons({
+      style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay', height: 45 },
+      createOrder: async () => {
+        const { data, error } = await sb.rpc('dk_coach_checkout', { p_months: getMonths() });
+        if (error) { toast(errMsg(error)); throw error; }
+        pay = data;
+        return (await post('dk-create', { payment: data.id, amount: data.amount, label: 'Coach plan · ' + data.months + ' month' + (data.months > 1 ? 's' : '') + ' · ' + C.name })).id;
+      },
+      onApprove: async (d) => {
+        toast('Confirming your payment…');
+        try {
+          const c = await post('dk-capture', { orderID: d.orderID });
+          const { data, error } = await sb.functions.invoke('coach-paypal', { body: { payment: pay.id, capture: c.captureId } });
+          if (error || !data || !data.ok) throw new Error((data && data.error) || 'Could not apply the payment');
+          await loadMember();
+          openSheet('<div class="bk-done"><div class="bk-done-ic">✓</div><h3>Payment received</h3><p>Thank you! Your coach page is paid until <b>' + dShort(C.paid_until) + '</b>.</p><button type="button" class="bk-btn wide" data-close>Done</button></div>');
+          viewPlan();
+        } catch (e) {
+          openSheet(sheetHead('We couldn’t confirm it yet') + '<p class="bk-muted">' + esc(e.message) + '</p><p class="bk-muted">If PayPal took the money, message DinkyKong with your PayPal receipt and we’ll apply it by hand.</p><button type="button" class="bk-btn wide" data-close>OK</button>');
+          viewPlan();
+        }
+      },
+      onCancel: () => toast('PayPal payment cancelled'),
+      onError: () => toast('PayPal had a problem — try again or use QR Ph')
+    }).render(box).catch(() => fail('Couldn’t show PayPal. Use QR Ph instead.'));
+  }
+
+  /* ---------- messages (coach side) ---------- */
+  let curT = null;
+  async function viewChat() {
+    const want = new URLSearchParams(location.search).get('t');
+    $('chMain').innerHTML = head('chat', 'Messages', 'Trainees and aspiring trainees ask you here — from your coach page.') + '<div id="alChat"></div><div class="ch-inbox" id="cxBox"><aside class="ch-threads" id="cxList"><div class="bk-loading"><span></span></div></aside><section class="ch-conv" id="cxConv"></section></div>';
+    bindTabs(); paintAlerts('alChat');
+    const { data } = await sb.from('dk_coach_threads').select('*').eq('coach_id', C.id).order('last_at', { ascending: false }).limit(200);
+    const T = data || [];
+    const paintList = () => { $('cxList').innerHTML = T.length ? T.map((t) => '<button type="button" class="ch-th' + (curT && curT.id === t.id ? ' on' : '') + '" data-id="' + t.id + '"><span class="ch-th-av">' + esc((t.name || '?').slice(0, 1).toUpperCase()) + '</span><span class="ch-th-m"><b>' + esc(t.name) + '</b><small>' + esc(t.last_body || '') + '</small></span><span class="ch-th-r"><small>' + ago(t.last_at) + '</small>' + (t.coach_unread ? '<i>' + t.coach_unread + '</i>' : '') + '</span></button>').join('')
+      : '<div class="bk-empty pl-empty"><b>No messages yet</b><p>Trainees tap “Message coach” on <a href="/coach/' + esc(C.slug) + '" target="_blank" rel="noopener">your page</a>. Their questions land here.</p></div>'; };
+    $('cxList').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) openT(T.find((t) => t.id === b.dataset.id)); };
+    async function openT(t) {
+      if (!t) return; curT = t; t.coach_unread = 0; paintList(); $('cxBox').classList.add('open');
+      $('cxConv').innerHTML = '<div class="ch-conv-h"><button type="button" class="bk-x ch-back" id="cxBack" aria-label="Back">' + IC.left + '</button><div><b>' + esc(t.name) + '</b><small>' + (t.phone ? '<a href="tel:' + esc(t.phone.replace(/[^\d+]/g, '')) + '">' + esc(t.phone) + '</a>' : (t.member_id ? 'DinkyKong member' : '')) + '</small></div></div><div class="ch-msgs" id="cxMsgs"><div class="bk-loading"><span></span></div></div>'
+        + '<form class="ch-compose" id="cxF"><textarea id="cxT" rows="1" maxlength="1000" placeholder="Reply to ' + esc(t.name.split(' ')[0]) + '…"></textarea><button type="submit" class="bk-btn" aria-label="Send">' + IC.send + '</button></form>';
+      $('cxBack').onclick = () => { $('cxBox').classList.remove('open'); curT = null; paintList(); };
+      const { data: M } = await sb.from('dk_coach_msgs').select('id,from_coach,body,created_at').eq('thread_id', t.id).order('id', { ascending: true }).limit(300);
+      if (!curT || curT.id !== t.id) return;
+      paintMsgs($('cxMsgs'), (M || []).map((m) => ({ id: m.id, mine: m.from_coach, body: m.body, at: m.created_at })));
+      sb.rpc('dk_coach_chat_seen', { p_thread: t.id }).then(() => badges());
+      composer($('cxF'), $('cxT'), async (body) => { const { error } = await sb.rpc('dk_coach_chat_reply', { p_thread: t.id, p_body: body }); if (error) { toast(errMsg(error)); return false; } addMsg($('cxMsgs'), { mine: true, body, at: new Date().toISOString() }); t.last_body = body; t.last_at = new Date().toISOString(); paintList(); return true; });
+    }
+    onMsg = (m) => {
+      if (!$('cxList')) { onMsg = null; return false; }
+      const t = T.find((x) => x.id === m.thread_id);
+      if (m.from_coach) return true;
+      if (!t) { viewChat(); return true; }
+      t.last_body = m.body; t.last_at = m.created_at;
+      if (curT && curT.id === t.id) { addMsg($('cxMsgs'), { mine: false, body: m.body, at: m.created_at }); sb.rpc('dk_coach_chat_seen', { p_thread: t.id }); }
+      else { t.coach_unread = (t.coach_unread || 0) + 1; toast('New message from ' + t.name); badges(); }
+      T.sort((a, b) => new Date(b.last_at) - new Date(a.last_at)); paintList(); return true;
+    };
+    paintList();
+    const first = T.find((t) => t.id === want) || (window.innerWidth > 760 ? T[0] : null);
+    if (first) openT(first);
+  }
+  const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : dShort(d); };
+  function paintMsgs(box, M) {
+    box.innerHTML = M.length ? '' : '<p class="ch-msgs-empty">No messages yet. Say hi 👋</p>';
+    M.forEach((m) => addMsg(box, m, true)); box.scrollTop = box.scrollHeight;
+  }
+  function addMsg(box, m, quiet) {
+    if (!box) return; const em = box.querySelector('.ch-msgs-empty'); if (em) em.remove();
+    const d = document.createElement('div'); d.className = 'ch-msg' + (m.mine ? ' me' : '');
+    d.innerHTML = '<p>' + esc(m.body).replace(/\n/g, '<br>') + '</p><small>' + tm(m.at) + ' · ' + dShort(m.at) + '</small>';
+    box.appendChild(d); if (!quiet) box.scrollTop = box.scrollHeight;
+  }
+  function composer(form, tx, send) {
+    const grow = () => { tx.style.height = 'auto'; tx.style.height = Math.min(140, tx.scrollHeight) + 'px'; };
+    tx.oninput = grow;
+    tx.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 760) { e.preventDefault(); form.requestSubmit(); } };
+    form.onsubmit = async (e) => { e.preventDefault(); const v = tx.value.trim(); if (!v) return; const btn = form.querySelector('button[type=submit]'); btn.disabled = true; const ok = await send(v); btn.disabled = false; if (ok) { tx.value = ''; grow(); tx.focus(); } };
   }
 
   /* ---------- reviews ---------- */
