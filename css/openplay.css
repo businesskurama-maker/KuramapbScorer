@@ -204,3 +204,15 @@ a.op-btn { display: inline-flex; align-items: center; justify-content: center; t
 .op-im { width: 100%; min-height: 180px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25); color: var(--ink); padding: 12px; font: 500 15px var(--font-ui); resize: vertical; text-transform: none !important; }
 .op-obs code { font-size: 11px; word-break: break-all; color: var(--ink); }
 .op-court-f { flex-wrap: wrap; }
+/* "Make it yours": club personalization on the setup screen */
+.op-club-off, .op-club-on { display: flex; gap: 12px; padding: 14px 16px; border-radius: 16px; margin: 4px 0 8px; }
+.op-club-off { flex-direction: column; border: 1px dashed rgba(57,255,20,.45); background: rgba(57,255,20,.05); }
+.op-club-off b { font: 700 16px var(--font-ui); color: var(--ball); letter-spacing: .04em; }
+.op-club-off > span { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; } .op-club-off > span b { font-size: 13.5px; }
+.op-club-on { align-items: center; flex-wrap: wrap; border: 1px solid rgba(57,255,20,.4); background: rgba(57,255,20,.07); }
+.op-club-on img { width: 54px; height: 54px; border-radius: 14px; object-fit: contain; background: #0b1020; }
+.op-club-on > div:nth-child(2), .op-club-on > div:first-child:not(.op-club-a) { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
+.op-club-on small { font: 700 12px var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ball); } .op-club-on b { font: 700 17px var(--font-ui); } .op-club-on span { font-size: 12.5px; color: var(--ink-2); }
+.op-club-a { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.op-club-a select { height: 42px; flex: 1; min-width: 180px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.3); color: var(--ink); padding: 0 10px; font: 600 14px var(--font-ui); text-transform: none; }
+.op-club-a .op-btn { min-height: 42px; font-size: 12px; }

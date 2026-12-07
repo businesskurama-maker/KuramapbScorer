@@ -314,7 +314,7 @@
     if (!PBAuth.user) { LIM = 2; PLIM = 16; planNote(false); render(); return; }
     try { const { data } = await PBAuth.client.rpc('dk_op_plan'); LIM = data ? (data.courts || MAXC) : 2; PLIM = data ? data.players : 16; BRAND = !!(data && data.branding); } catch (e) { LIM = 2; PLIM = 16; }
     if (S.phase === 'setup' && S.courts > LIM) { S.courts = LIM; save(); }
-    planNote(false); render();
+    planNote(false); render(); if (EV) paintClub();
   }
   function planNote(show) {
     let n = $('sPlanNote');
@@ -323,13 +323,38 @@
     n.classList.toggle('hidden', !n.innerHTML); if (show) n.classList.add('flash');
   }
   async function loadEvent() {
-    const id = new URLSearchParams(location.search).get('event'); if (!id || !PBAuth.user) return;
+    const id = new URLSearchParams(location.search).get('event') || S.eventId; if (!PBAuth.user) { paintClub(); return; } if (!id) { paintClub(); return; }
     const sb = PBAuth.client;
     const [{ data: ev }, { data: regs }] = await Promise.all([sb.from('dk_op_events').select('id,title,courts,slug,organizer,club,logo_url,color').eq('id', id).maybeSingle(), sb.from('dk_op_regs').select('id,member_id,name,status,checked_in_at').eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false })]);
-    if (!ev || ev.organizer !== PBAuth.user.id) return;
+    if (!ev || ev.organizer !== PBAuth.user.id) { if (S.eventId) { S.eventId = null; save(); } paintClub(); return; }
     EV = { ev, regs: regs || [] };
+    if (S.eventId !== ev.id) { S.eventId = ev.id; save(); }
     if (S.phase === 'setup') { if (!S.name) S.name = ev.title.slice(0, 40); if (S.courts !== Math.min(ev.courts, LIM, MAXC)) S.courts = Math.min(ev.courts, LIM, MAXC); save(); render(); }
-    paintEvent();
+    paintEvent(); paintClub();
+  }
+  // "Your club" box on the setup screen: personalize = an online session (logo, club name, colours, contact, registration)
+  let myEvents = null;
+  async function paintClub() {
+    const box = $('opClub'); if (!box) return;
+    const ev = EV && EV.ev;
+    const brand = document.querySelector('.op-brand');
+    if (ev && BRAND && brand) { brand.querySelector('img').src = ev.logo_url || 'icons/dinkykong-logo.png'; brand.querySelector('span').innerHTML = esc(ev.club || 'OPEN PLAY') + ' <b>OPEN PLAY</b>'; }
+    if (ev) {
+      box.innerHTML = '<div class="op-club-on">' + (BRAND && ev.logo_url ? '<img src="' + esc(ev.logo_url) + '" alt="">' : '') + '<div><small>' + esc((BRAND && ev.club) || 'Online session') + '</small><b>' + esc(ev.title) + '</b>'
+        + (BRAND ? '' : '<span>Free plan: your logo and club name show with a trial or pass.</span>') + '</div>'
+        + '<div class="op-club-a"><a class="op-link" href="/play/?edit=' + ev.id + '">Edit logo & invitation</a><a class="op-link" href="/play/?e=' + ev.id + '">Registrations</a><button type="button" class="op-link" id="clubOff">Unlink</button></div></div>';
+      $('clubOff').onclick = () => { if (!confirm('Unlink this online session from the courts screen?')) return; S.eventId = null; EV = null; save(); const u = new URL(location.href); u.searchParams.delete('event'); history.replaceState(null, '', u.pathname + u.search); const b2 = $('evBox'); if (b2) b2.remove(); const br = document.querySelector('.op-brand'); if (br) { br.querySelector('img').src = 'icons/dinkykong-logo.png'; br.querySelector('span').innerHTML = 'DINKYKONG <b>OPEN PLAY</b>'; } paintClub(); };
+      return;
+    }
+    if (!window.PBAuth || !PBAuth.user) {
+      box.innerHTML = '<div class="op-club-off"><b>Make it yours</b><span>Add your club logo, name and contact, and let players register and pay online.</span><button type="button" class="op-btn" id="clubSign">Sign in to personalize</button></div>';
+      $('clubSign').onclick = () => PBAuth.signIn(location.pathname + location.search); return;
+    }
+    if (!myEvents) { try { const { data } = await PBAuth.client.from('dk_op_events').select('id,title,starts_at').eq('organizer', PBAuth.user.id).gte('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString()).order('starts_at').limit(20); myEvents = data || []; } catch (e) { myEvents = []; } }
+    box.innerHTML = '<div class="op-club-off"><b>Make it yours</b><span>Your club logo, name, colours and contact number go on an <b>online session</b>: its invitation page, the TV court board and the stream overlay. Players can register and pay there too.</span>'
+      + '<div class="op-club-a">' + (myEvents.length ? '<select id="clubPick" data-nocaps><option value="">Use one of my sessions…</option>' + myEvents.map((e) => '<option value="' + e.id + '">' + esc(e.title) + ' · ' + new Date(e.starts_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' }) + '</option>').join('') + '</select>' : '')
+      + '<a class="op-btn" href="/play/?new=1">' + (myEvents.length ? 'New session' : 'Create a session with my club') + '</a></div></div>';
+    const pk2 = $('clubPick'); if (pk2) pk2.onchange = () => { if (!pk2.value) return; const u = new URL(location.href); u.searchParams.set('event', pk2.value); history.replaceState(null, '', u.pathname + u.search); loadEvent(); };
   }
   function paintEvent() {
     if (!EV) return;
@@ -577,7 +602,7 @@
   $('doneNew').onclick = () => {
     const players = standings().map((p) => p.name);
     const keep = confirm('Start a new session with the same ' + players.length + ' players checked in?');
-    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair, match: S.match || 'fair', board: S.board }); if (keep) { addNames(players.join('\n')); } });
+    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair, match: S.match || 'fair', board: S.board, eventId: S.eventId }); if (keep) { addNames(players.join('\n')); } });
     qrFor = ''; ensureOnline();
   };
   function csvGames() {
@@ -821,7 +846,7 @@
   if (S.phase === 'run' && S.slots.length !== S.courts) setCourts(S.courts);
   render();
   ensureOnline();
-  if (window.PBAuth && PBAuth.enabled) PBAuth.init().then(() => { const mine = () => { if (S.on && !S.on.host && PBAuth.user) PBRank.claim(S.on.code).then(poll).catch(() => {}); }; mine(); PBAuth.onChange(() => { mine(); poll(); loadPlan(); }); loadPlan(); loadEvent(); }).catch(() => {});
+  if (window.PBAuth && PBAuth.enabled) PBAuth.init().then(() => { const mine = () => { if (S.on && !S.on.host && PBAuth.user) PBRank.claim(S.on.code).then(poll).catch(() => {}); }; mine(); PBAuth.onChange(() => { mine(); poll(); loadPlan(); myEvents = null; loadEvent(); }); loadPlan(); loadEvent(); }).catch(() => {});
   PBCommon.keepAwake && PBCommon.keepAwake();
   setInterval(() => { if (S.phase === 'run' && !document.hidden) pushSoon(); }, 60000);
   PBCommon.registerSW && PBCommon.registerSW();
