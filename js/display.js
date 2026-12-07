@@ -260,7 +260,10 @@
     const def = (n) => !String(n || '').trim() || /^TEAM [AB]$/i.test(String(n).trim());
     const pl = (t) => ((s.players || [])[t] || []).filter(Boolean).slice(0, s.mode === 'singles' ? 1 : 2);
     if (def(s.names[0]) && def(s.names[1]) && !pl(0).length && !pl(1).length) return;
-    const side = (t) => (def(s.names[t]) ? (t ? 'Team B' : 'Team A') : tc(s.names[t])) + (pl(t).length ? ', ' + pl(t).map(tc).join(' and ') : '');
+    // a team name made from its players' names ("ARCHIE & NIKKA") would repeat them — then only the players are called
+    const words = (x) => String(x || '').toLowerCase().split(/[^a-z0-9ñ]+/).filter((w) => w && w !== 'and');
+    const fromPlayers = (t) => { const w = words(s.names[t]), pw = words(pl(t).join(' ')); return pl(t).length > 0 && w.length > 0 && w.every((x) => pw.includes(x)); };
+    const side = (t) => pl(t).length && (def(s.names[t]) || fromPlayers(t)) ? pl(t).map(tc).join(' and ') : (def(s.names[t]) ? (t ? 'Team B' : 'Team A') : tc(s.names[t])) + (pl(t).length ? ', ' + pl(t).map(tc).join(' and ') : '');
     PBVoice.say([{ horn: true }, { tts: side(0) + ', versus, ' + side(1) + '. Let\'s play!', rate: .9 }]);
   }
   function announce(ev) {
