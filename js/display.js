@@ -242,7 +242,7 @@
     $('qCall').classList.remove('hidden'); clearTimeout(qCallT); qCallT = setTimeout(() => $('qCall').classList.add('hidden'), 9000);
     if (!window.PBVoice || s.voice === 0) return;
     const say = (t) => q.kind === 'teams' ? tc(s.names[t]) : pl(t).map(tc).join(' and ');
-    PBVoice.say([{ chime: true }, { tts: 'Now playing, game ' + (q.games || 1) + '. ' + say(0) + ', versus, ' + say(1) + '. Please go to the court.', rate: .9 }]);
+    PBVoice.say([{ horn: true }, { tts: 'Now playing, game ' + (q.games || 1) + '. ' + say(0) + ', versus, ' + say(1) + '. Please go to the court.', rate: .9 }]);
   }
   function queueDone() {
     const st = (E.publicState(state).queue || {}).standings || [];
@@ -261,7 +261,7 @@
     const pl = (t) => ((s.players || [])[t] || []).filter(Boolean).slice(0, s.mode === 'singles' ? 1 : 2);
     if (def(s.names[0]) && def(s.names[1]) && !pl(0).length && !pl(1).length) return;
     const side = (t) => (def(s.names[t]) ? (t ? 'Team B' : 'Team A') : tc(s.names[t])) + (pl(t).length ? ', ' + pl(t).map(tc).join(' and ') : '');
-    PBVoice.say([{ chime: true }, { tts: side(0) + ', versus, ' + side(1) + '. Let\'s play!', rate: .9 }]);
+    PBVoice.say([{ horn: true }, { tts: side(0) + ', versus, ' + side(1) + '. Let\'s play!', rate: .9 }]);
   }
   function announce(ev) {
     if (!window.PBVoice || state.settings.voice === 0) return;

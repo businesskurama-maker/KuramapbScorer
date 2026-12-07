@@ -535,7 +535,7 @@
     if (window.PBVoice && liveVoice()) {
       // <team name>, <members>, court <n>, for each team
       const txt = sayTeam(k.names[0], k.pl[0]) + ', court ' + k.court + '. ' + sayTeam(k.names[1], k.pl[1]) + ', court ' + k.court + '.';
-      try { await PBVoice.say([{ chime: true }, { tts: txt, rate: .88 }]); } catch (e) {}
+      try { await PBVoice.say([{ horn: true }, { tts: txt, rate: .88 }]); } catch (e) {}
     }
     await new Promise((r) => setTimeout(r, Math.max(1800, 7000 - (Date.now() - t0))));
     nextCall();

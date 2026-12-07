@@ -19,7 +19,13 @@
       const vs = speechSynthesis.getVoices(), v = vs.find((x) => /^en[-_](US|GB|PH|AU)/i.test(x.lang) && /female|samantha|zira|google/i.test(x.name)) || vs.find((x) => /^en/i.test(x.lang)); if (v) u.voice = v;
       speechSynthesis.speak(u); } catch (e) {}
   }
+  // air horn before each new game is called (falls back to the two-tone chime if the clip can't play)
+  const horn = new Audio('/sounds/airhorn.mp3'); horn.preload = 'auto';
   function chime() {
+    try { horn.currentTime = 0; const p = horn.play(); if (p && p.catch) p.catch(() => ding()); return; } catch (e) {}
+    ding();
+  }
+  function ding() {
     try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const a = chime.ctx || (chime.ctx = new A()); const t = a.currentTime;
       [660, 880].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t + i * 0.18); g.gain.exponentialRampToValueAtTime(0.25, t + i * 0.18 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.18 + 0.5); o.connect(g).connect(a.destination); o.start(t + i * 0.18); o.stop(t + i * 0.18 + 0.55); });
     } catch (e) {}
@@ -35,7 +41,7 @@
   })();
   $('tbCodeF').onsubmit = (e) => { e.preventDefault(); code = $('tbCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return; history.replaceState(null, '', '?c=' + code); $('tbCodeF').classList.add('hidden'); connect(); };
   $('tbStart').onclick = () => {
-    voiceOn = true; chime(); speak('Voice calls are on.');
+    voiceOn = true; ding(); speak('Voice calls are on.');
     $('tbGate').classList.add('hidden');
     try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
@@ -74,7 +80,7 @@
     calls.forEach(([k, c]) => {
       const el = document.querySelector('.tb-court[data-k="' + k + '"]'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
       showCall(k, c);
-      if (st.voice !== false) { chime(); setTimeout(() => speak('Court ' + (k + 1) + '. ' + c.a.map((p) => sayName(p.n)).join(' and ') + ', versus, ' + c.b.map((p) => sayName(p.n)).join(' and ') + '. Please proceed to court ' + (k + 1) + '.'), 900); }
+      if (st.voice !== false) { chime(); setTimeout(() => speak('Court ' + (k + 1) + '. ' + c.a.map((p) => sayName(p.n)).join(' and ') + ', versus, ' + c.b.map((p) => sayName(p.n)).join(' and ') + '. Please proceed to court ' + (k + 1) + '.'), 2100); }
     });
   }
   let callT = null;

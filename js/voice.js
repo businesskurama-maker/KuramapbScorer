@@ -22,6 +22,13 @@
       .then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((b) => (bufs[k] = b)).catch(() => null).then((b) => { if (!b) delete pending[k]; return b; }));
   }
   const AC = window.AudioContext || window.webkitAudioContext;
+  // air horn played before a new match is called (shared by every voice pack)
+  let hornBuf = null, hornP = null;
+  function loadHorn() {
+    if (hornBuf) return Promise.resolve(hornBuf); if (hornP) return hornP; if (!ensureCtx()) return Promise.resolve(null);
+    return (hornP = fetch('/sounds/airhorn.mp3').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((b) => (hornBuf = b)).catch(() => { hornP = null; return null; }));
+  }
   let ctx = null, out = null, bufs = {}, loading = null, gen = 0, active = [];
   const listeners = [];
   // extra push for the calls players must hear across the court
@@ -137,6 +144,10 @@
         const src = ctx.createBufferSource(); src.buffer = b; src.connect(dest(it)); src.start(t); active.push(src);
         t += b.duration + .12;
       } else if (it.gap) t += it.gap;
+      else if (it.horn) {   // air horn before a new match
+        const hb = await loadHorn(); if (my !== gen) return;
+        if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .9; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
+      }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);
         [[1046.5, 0], [784, .32]].forEach(([f, d]) => {
