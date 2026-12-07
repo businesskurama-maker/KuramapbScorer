@@ -198,3 +198,14 @@
 .pl-lc { display: flex; gap: 10px; align-items: center; font-size: 13.5px; padding: 6px 0; border-top: 1px solid var(--line); }
 .pl-lc b { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); font-size: 12px; flex: none; }
 .pl-lc em { font-style: normal; color: var(--ink-3); } .pl-lc .free { color: var(--ink-3); }
+
+/* DK avatar picker + faces on live courts */
+.pl-avp { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.pl-avp button { aspect-ratio: 1; padding: 0; border-radius: 50%; border: 3px solid transparent; background: none; cursor: pointer; transition: transform .15s, border-color .15s; }
+.pl-avp button img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.pl-avp button.on { border-color: var(--brand); transform: scale(1.08); }
+@media (max-width: 420px) { .pl-avp { grid-template-columns: repeat(3, 1fr); padding: 0 12%; } }
+.pl-fs { display: inline-flex; font-style: normal; vertical-align: middle; margin-right: 4px; }
+.pl-fs img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #0b1124; }
+.pl-fs img + img { margin-left: -6px; }
+.pl-up .pl-fs img { width: 26px; height: 26px; }

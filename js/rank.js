@@ -23,7 +23,7 @@
   const ERR = {
     NOT_SIGNED_IN: 'Sign in first', NOT_MEMBER: 'Create your DinkyKong player profile first', NO_SESSION: 'That code has ended or is not valid',
     SESSION_DONE: 'That session has ended', HAS_HOST: 'This session already has a host', FULL: 'This session is full', NOT_HOST: 'Only the host can do that',
-    NO_HOST: 'No host yet', SLOT_TAKEN: 'Another player already took that spot', BAD_SLOT: 'That spot is not in this game', CONSENT_REQUIRED: 'Please agree to ranked recording to join', RATE_LIMIT: 'Too many sessions right now — try again in a minute', OFFLINE: 'No internet connection'
+    NO_HOST: 'No host yet', SLOT_TAKEN: 'Another player already took that spot', BAD_SLOT: 'That spot is not in this game', CONSENT_REQUIRED: 'Please agree to ranked recording to join', RATE_LIMIT: 'Too many sessions right now — try again in a minute', OFFLINE: 'No internet connection', NAME_REQUIRED: 'Type your name first', BAD_AVATAR: 'Pick an avatar', MEMBERS_ONLY: 'This game is for DinkyKong members — sign in to join'
   };
   const msg = (e) => ERR[e && e.code] || ERR[e && e.message] || 'Something went wrong — check the internet connection';
 
@@ -116,6 +116,11 @@
     record: (id, sec, ext, kind, a, b, winner, sa, sb, games, scoring) => rpc('dk_op_record', { p_id: id, p_secret: sec || null, p_ext: String(ext), p_kind: kind === 'S' ? 'S' : 'D', p_a: a || [], p_b: b || [], p_winner: winner, p_sa: sa == null || sa === '' ? null : +sa, p_sb: sb == null || sb === '' ? null : +sb, p_games: Array.isArray(games) && games.length ? games : null, p_scoring: scoring || null }),
     unrecord: (id, sec, ext) => rpc('dk_op_unrecord', { p_id: id, p_secret: sec || null, p_ext: String(ext) }),
     end: (id, sec) => rpc('dk_op_end', { p_id: id, p_secret: sec || null }),
+    // quick join without a DinkyKong account: a name + one of the 6 DK avatars (per-device token)
+    guestToken: () => { try { let t = localStorage.getItem('dk.op.gtok'); if (!t) { t = secret(); localStorage.setItem('dk.op.gtok', t); } return t; } catch (e) { return secret(); } },
+    guestJoin: (code, name, av) => rpc('dk_op_guest_join', { p_code: code, p_name: name, p_av: av, p_token: window.PBRank.guestToken() }),
+    guestLeave: (code) => rpc('dk_op_guest_leave', { p_code: code, p_token: window.PBRank.guestToken() }),
+    AVATARS: [1, 2, 3, 4, 5, 6].map((n) => '/icons/av/av' + n + '.webp'),
     rankOf: (member, kind) => rpc('dk_rank_of', { p_member: member, p_kind: kind })
   };
 })();

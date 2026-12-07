@@ -1,10 +1,10 @@
 /* Kurama Pickleball Scorer service worker: app shell offline, CDN libs + fonts cached on first use. */
-const VERSION = 'aopb-v204';
+const VERSION = 'aopb-v205';
 const SHELL = [
   './', './index.html', './book.html', './venue.html', './play.html', './js/play.js', './css/play.css', './board.html', './js/board.js', './css/board.css', './js/book.js', './js/venue.js', './js/media.js', './css/book.css', './css/venue.css', './openplay.html', './js/opmatch.js', './js/openplay.js', './css/openplay.css', './js/rank.js', './css/rank.css', './icons/courts/yepjo.webp', './icons/dupr.webp', './icons/dk-badge.webp', './display.html', './remote.html',
   './admin.html', './live.html', './obs.html', './js/live.js', './js/strip.js', './js/tour.js', './css/live.css', './css/strip.css', './owner/', './owner/index.html', './css/app.css', './css/social.css', './js/social.js', './js/config.js', './js/auth.js', './js/admin.js', './js/common.js', './js/engine.js', './js/dupr.js', './dupr.html', './js/link.js', './js/display.js', './js/voice.js', './js/remote.js', './basketball.html', './bb-login.html', './bb-remote.html', './bb-obs.html', './bb-board.html', './js/bb-core.js', './js/bb-remote.js', './js/bb-obs.js', './js/bb-portal.js', './css/bb.css',
   './manifest.webmanifest', './owner/manifest.webmanifest', './icons/admin-192.png', './icons/admin-512.png', './privacy.html', './terms.html',
-  './icons/kurama-mark.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './icons/instapay-qr.png', './icons/dinkykong-logo.png', './icons/dk-anim.webm', './icons/dk-anim.webp'
+  './icons/kurama-mark.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './icons/instapay-qr.png', './icons/dinkykong-logo.png', './icons/dk-anim.webm', './icons/dk-anim.webp', './icons/av/av1.webp', './icons/av/av2.webp', './icons/av/av3.webp', './icons/av/av4.webp', './icons/av/av5.webp', './icons/av/av6.webp'
 ];
 const VOICE = Array.from({ length: 31 }, (_, n) => 'n' + n).concat(['g2', 'g3', 'g4', 'g5', 'sideout', 'second', 'game', 'match', 'winsgame', 'winsmatch', 'teama', 'teamb', 'servesfirst', 'pfs', 'wg_a', 'wg_b', 'wm_a', 'wm_b', 'sf_a', 'sf_b', 'timeout', 'timein', 'toss', 'to_a', 'to_b', 'gp', 'mp', 'call_out', 'call_point', 'call_kitchen']).map((k) => './sounds/voice/' + k + '.mp3');
 // The PeerJS library (phone link) is kept too, so a scoreboard opened offline can still pair over a local hotspot later

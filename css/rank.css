@@ -90,3 +90,29 @@ label.tw-rank small { color: #aab3cc; font-size: 12.5px; line-height: 1.4; }
 .rk-start span { color: #aab3cc; font-size: 12px; line-height: 1.35; }
 .rk-bar-slots .rk-me { margin-left: auto; min-width: 0; min-height: 28px; padding: 0 10px; border-radius: 999px; background: #ffd400; color: #1a1400; font: 700 11px var(--font-ui); letter-spacing: .04em; }
 .rk-bar-hint { font-size: 11.5px; color: #aab3cc; }
+
+/* quick join (no DinkyKong account): name + DK avatar */
+.gj { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.gj-h { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px; background: linear-gradient(135deg, rgba(255,212,0,.12), rgba(57,255,20,.06)); border: 1px solid rgba(255,212,0,.25); }
+.gj-h img { width: 46px; height: 46px; border-radius: 12px; object-fit: contain; }
+.gj-h small { display: block; font: 800 10.5px var(--font-ui, system-ui); letter-spacing: .18em; color: #ffd400; }
+.gj-h b { display: block; font: 400 24px/1.05 var(--font-score, sans-serif); letter-spacing: .04em; color: #fff; }
+.gj-h span { font-size: 12px; color: #aab3d6; }
+.gj-l { display: flex; flex-direction: column; gap: 6px; font: 700 12px var(--font-ui, system-ui); letter-spacing: .1em; text-transform: uppercase; color: #aab3d6; }
+.gj-l input { font: 600 18px var(--font-ui, system-ui); padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: #fff; text-transform: none; letter-spacing: 0; }
+.gj-av { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border-radius: 16px; }
+.gj-av button { aspect-ratio: 1; padding: 0; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: transform .15s, border-color .15s; }
+.gj-av button img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.gj-av button.on { border-color: #39ff14; transform: scale(1.06); box-shadow: 0 0 0 4px rgba(57,255,20,.18); }
+.gj-av.flash { animation: gjFlash .45s 2; }
+@keyframes gjFlash { 50% { box-shadow: 0 0 0 3px #ffd400; } }
+.gj-go { width: 100%; font-size: 17px; padding: 14px; }
+.gj-f { margin: 0; font-size: 13px; color: #aab3d6; text-align: center; }
+.gj-link { background: none; border: 0; padding: 0; color: #ffd400; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.gj-ok { align-items: center; text-align: center; }
+.gj-ok .gj-h { align-self: stretch; text-align: left; }
+.gj-me { width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 0 0 4px #39ff14, 0 10px 30px rgba(0,0,0,.4); margin-top: 6px; }
+.gj-ok h3 { margin: 0; font: 400 32px/1 var(--font-score, sans-serif); letter-spacing: .05em; color: #fff; }
+.gj-ok p { margin: 0; font-size: 14px; line-height: 1.5; color: #cfd6f5; }
+.gj-leave { font-size: 13px; color: #ff9b8f; }
+.gj-h { padding-right: 54px; }

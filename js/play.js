@@ -70,7 +70,9 @@
   const addToken = (t) => { try { const a = tokens().filter((x) => x !== t); a.unshift(t); localStorage.setItem('dk.op.tokens', JSON.stringify(a.slice(0, 40))); } catch (e) {} };
   const qrLib = () => PBCommon.loadScript(PBCommon.LIBS.qr);
   const qrSvg = (text) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); };
-  const avatar = (p) => p && p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="" referrerpolicy="no-referrer">' : '<i>' + esc(((p && p.name) || '?').trim().slice(0, 1).toUpperCase()) + '</i>';
+  // members show their profile photo; everyone else the DK avatar they picked (or one given by name)
+  const dkAv = (p) => '/icons/av/av' + ((p && p.av >= 1 && p.av <= 6) ? p.av : ((String((p && p.name) || '').length % 6) + 1)) + '.webp';
+  const avatar = (p) => '<img src="' + esc(p && p.avatar_url ? p.avatar_url : dkAv(p)) + '" alt="" referrerpolicy="no-referrer">';
 
   /* ---------- boot ---------- */
   (async () => {
@@ -242,15 +244,15 @@
     if (!LB || !D) return;
     const st = LB.state, aside = document.querySelector('.pl-aside'); if (!aside) return;
     let box = $('plLive'); if (!box) { box = document.createElement('section'); box.id = 'plLive'; box.className = 'bk-card pl-live'; aside.prepend(box); }
-    const ms = myStatus(st), names = (side) => side.map((p) => esc(p.n)).join(' & ');
+    const ms = myStatus(st), names = (side) => side.map((p) => esc(p.n)).join(' & '), fc = (side) => '<i class="pl-fs">' + side.map((p) => p.a ? '<img src="' + esc(p.a) + '" alt="">' : '').join('') + '</i>';
     let me2 = '';
-    if (ms && ms.t === 'court') me2 = '<div class="pl-up go"><small>YOU’RE UP!</small><b>Court ' + (ms.k + 1) + '</b><span>' + names(ms.c.a) + ' <em>vs</em> ' + names(ms.c.b) + '</span></div>';
+    if (ms && ms.t === 'court') me2 = '<div class="pl-up go"><small>YOU’RE UP!</small><b>Court ' + (ms.k + 1) + '</b><span>' + fc(ms.c.a) + names(ms.c.a) + ' <em>vs</em> ' + fc(ms.c.b) + names(ms.c.b) + '</span></div>';
     else if (ms && ms.t === 'next') me2 = '<div class="pl-up soon"><small>' + (ms.i === 0 ? 'GET READY — YOU’RE NEXT' : 'COMING UP · GAME ' + (ms.i + 1)) + '</small><span>' + names(ms.g.a) + ' <em>vs</em> ' + names(ms.g.b) + '</span></div>';
     else if (ms && ms.t === 'line') me2 = '<div class="pl-up wait"><small>IN LINE</small><b>#' + (ms.pos + 1) + '</b><span>' + (ms.p.g || 0) + ' game' + (ms.p.g === 1 ? '' : 's') + ' played' + (ms.p.s ? ' · waiting ' + Math.max(0, Math.round((Date.now() - ms.p.s) / 60000)) + ' min' : '') + '</span></div>';
     else if (ms && ms.t === 'rest') me2 = '<div class="pl-up wait"><small>SITTING OUT</small><span>Tell the organizer when you’re ready to play again.</span></div>';
     const can = 'Notification' in window && Notification.permission === 'default';
     box.innerHTML = '<div class="bk-card-h"><h2><i class="pl-dot"></i>Live courts</h2><a href="/board.html?c=' + esc(LB.id) + '" target="_blank" rel="noopener">Court board ›</a></div>' + me2
-      + (st.courts || []).map((c, k) => '<div class="pl-lc"><b>' + (k + 1) + '</b>' + (c ? '<span>' + names(c.a) + ' <em>vs</em> ' + names(c.b) + '</span>' : '<span class="free">Open</span>') + '</div>').join('')
+      + (st.courts || []).map((c, k) => '<div class="pl-lc"><b>' + (k + 1) + '</b>' + (c ? '<span>' + fc(c.a) + names(c.a) + ' <em>vs</em> ' + fc(c.b) + names(c.b) + '</span>' : '<span class="free">Open</span>') + '</div>').join('')
       + (ms && can ? '<button type="button" class="bk-btn ghost wide sm" id="plNotif">🔔 Alert me when I’m up</button>' : '');
     const nb = $('plNotif'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => paintLive());
     const key = ms ? ms.key : '';
@@ -281,10 +283,12 @@
     const hasQr = !!(E.pay_qr_url || E.pay_number);
     let method = fee ? (hasQr ? 'qr' : 'venue') : 'free';
     const nm = (member && member.name) || '';
+    let pickAv = 0; try { pickAv = +(JSON.parse(localStorage.getItem('dk.op.guest')) || {}).av || 0; } catch (e) {}
     openSheet('reg', sheetHead(full ? 'Join the waitlist' : 'Register') + '<form class="bk-form" id="plRf">'
       + '<div class="bk-sh-sum"><div><b>' + esc(E.title) + '</b><span>' + dShort(E.starts_at) + ' · ' + tm(E.starts_at) + '</span></div><strong>' + (fee ? peso(E.fee) : 'Free') + '</strong></div>'
       + (me ? '' : '<p class="pl-signin-hint">Have a DinkyKong account? <button type="button" class="bk-link" id="plRfSign">Sign in</button> to keep your games and ratings. Or register as a guest:</p>')
       + '<label class="bk-f"><span>Name</span><input id="rfName" maxlength="40" required value="' + esc(nm) + '" autocomplete="name"></label>'
+      + (me ? '' : '<div class="bk-f"><span>Pick your avatar</span><div class="pl-avp" id="rfAv">' + [1, 2, 3, 4, 5, 6].map((n) => '<button type="button" data-av="' + n + '"' + (n === pickAv ? ' class="on"' : '') + ' aria-label="Avatar ' + n + '"><img src="/icons/av/av' + n + '.webp" alt=""></button>').join('') + '</div></div>')
       + (me ? '' : '<label class="bk-f"><span>Mobile number</span><input id="rfPhone" maxlength="30" required inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></label>')
       + (fee && !full ? '<fieldset class="bk-pay"><legend>Payment</legend>'
         + (hasQr ? '<label class="bk-po"><input type="radio" name="rfPay" value="qr"' + (method === 'qr' ? ' checked' : '') + '><span><b>Pay now by QR</b><small>GCash, Maya or any bank app — then type the reference</small></span></label>' : '')
@@ -296,6 +300,7 @@
       + '<button type="submit" class="bk-btn wide" id="rfGo">' + (full ? 'Join waitlist' : fee ? 'Register' : 'Register — it’s free') + '</button>'
       + '<p class="bk-fine">Your name shows on the players list. Your number is shared only with the organizer.</p></form>');
     if (!me) $('plRfSign').onclick = () => PBAuth.signIn(location.pathname + location.search);
+    if (!me) $('rfAv').onclick = (e) => { const t = e.target.closest('button[data-av]'); if (!t) return; pickAv = +t.dataset.av; $('rfAv').querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === t)); };
     sheet.querySelectorAll('input[name="rfPay"]').forEach((r) => { r.onchange = () => { method = r.value; $('rfQr').classList.toggle('hidden', method !== 'qr'); }; });
     $('plRf').onsubmit = async (e) => {
       e.preventDefault();
@@ -304,8 +309,12 @@
       const m = full ? (E.allow_venue_pay || !hasQr ? 'venue' : 'qr') : method;
       const ref = m === 'qr' && !full ? $('rfRef').value.trim() : null;
       if (m === 'qr' && !full && !ref) return toast(ERR.NEED_REF);
+      if (!me && !pickAv) { toast('Pick your avatar'); return; }
       $('rfGo').disabled = true;
-      const { data, error } = await sb.rpc('dk_op_register', { p_event: E.id, p_name: name, p_phone: phone, p_method: full && m === 'qr' ? (E.allow_venue_pay ? 'venue' : 'qr') : m, p_ref: ref || (full && m === 'qr' ? 'WAITLIST' : null) });
+      const args = { p_event: E.id, p_name: name, p_phone: phone, p_method: full && m === 'qr' ? (E.allow_venue_pay ? 'venue' : 'qr') : m, p_ref: ref || (full && m === 'qr' ? 'WAITLIST' : null) };
+      let { data, error } = await sb.rpc('dk_op_register', me ? args : Object.assign({ p_av: pickAv }, args));
+      if (error && !me && /p_av|function|PGRST202/i.test((error.message || '') + (error.code || ''))) ({ data, error } = await sb.rpc('dk_op_register', args));
+      if (!me && pickAv) { try { localStorage.setItem('dk.op.guest', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('dk.op.guest') || '{}'), { name, av: pickAv }))); } catch (e) {} }
       $('rfGo').disabled = false;
       if (error) return toast(errMsg(error));
       if (data && data.token) addToken(data.token);
@@ -505,7 +514,7 @@
   }
   async function loadRegs() {
     if (!M) return;
-    const { data } = await sb.from('dk_op_regs').select('id,member_id,name,phone,status,method,pay_ref,paid,checked_in_at,created_at').eq('event_id', M.id).order('created_at');
+    const { data } = await sb.from('dk_op_regs').select('*').eq('event_id', M.id).order('created_at');
     regs = data || [];
     const mids = regs.map((r) => r.member_id).filter(Boolean);
     if (mids.length) { const { data: ms } = await sb.from('dk_members').select('id,handle,avatar_url').in('id', mids); const by = {}; (ms || []).forEach((m) => { by[m.id] = m; }); regs.forEach((r) => { r.m = by[r.member_id] || null; }); }
@@ -520,7 +529,7 @@
     const list = regs.filter((r) => rFilter === 'all' ? !['cancelled', 'rejected'].includes(r.status) : rFilter === 'in' ? r.checked_in_at && r.status === 'confirmed' : r.status === rFilter);
     const pill = (r) => r.status === 'confirmed' ? (r.checked_in_at ? '<i class="pl-pill live">Checked in</i>' : '<i class="pl-pill ok">Confirmed</i>') : r.status === 'pending' ? '<i class="pl-pill pend">To approve</i>' : r.status === 'waitlist' ? '<i class="pl-pill wait">Waitlist</i>' : '<i class="pl-pill bad">' + r.status + '</i>';
     const pay = (r) => r.method === 'qr' ? 'QR · ref <b>' + esc(r.pay_ref || '') + '</b>' : r.method === 'venue' ? 'Pays at venue' : r.method === 'walkin' ? 'Walk-in' : 'Free';
-    $('mRegs').innerHTML = list.length ? '<div class="pl-regs">' + list.map((r) => '<div class="pl-r" data-id="' + r.id + '"><span class="pl-av">' + avatar(r.m ? { name: r.name, avatar_url: r.m.avatar_url } : { name: r.name }) + '</span>'
+    $('mRegs').innerHTML = list.length ? '<div class="pl-regs">' + list.map((r) => '<div class="pl-r" data-id="' + r.id + '"><span class="pl-av">' + avatar(r.m ? { name: r.name, avatar_url: r.m.avatar_url } : { name: r.name, av: r.av }) + '</span>'
       + '<div class="pl-r-t"><b>' + esc(r.name) + '</b><small>' + (r.m ? '@' + esc(r.m.handle) : 'Guest' + (r.phone ? ' · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '')) + ' · ' + pay(r) + (r.paid ? ' · <em>paid</em>' : '') + '</small></div>'
       + pill(r) + '<div class="pl-r-a">'
       + (r.status === 'pending' ? '<button type="button" class="bk-btn sm" data-a="' + (Number(M.fee) > 0 ? 'paid' : 'approve') + '">' + (Number(M.fee) > 0 && r.method === 'qr' ? 'Paid · approve' : Number(M.fee) > 0 ? 'Approve' : 'Approve') + '</button><button type="button" class="bk-btn ghost sm" data-a="reject" title="Reject">' + IC.x + '</button>' : '')

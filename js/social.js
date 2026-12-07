@@ -231,12 +231,56 @@
   async function act(x) {
     if (!x) { toast('That is not a DinkyKong QR'); return; }
     if (x.url) { location.href = x.url; return; }
+    if (!member && x.join && !x.slot && !x.member) { guestJoin(x); return; }
     if (!member) { setPending(x); needMember(); toast(me ? 'Create your player profile, then you will be checked in' : 'Sign in, then you will be checked in'); return; }
     setPending(null);
     try {
       if (x.host) { const r = await PBRank.claim(x.host); toast('You are hosting ' + (r && r.name ? r.name : 'this open play') + ' — games now count for ranking'); }
       else consent(x);
     } catch (e) { toast(PBRank.msg(e)); }
+  }
+  // not a full DinkyKong member yet: join an open play with a name + one of the 6 DK avatars
+  async function guestJoin(x) {
+    let info = null;
+    try { info = await PBRank.peek(x.join); } catch (e) {}
+    if (!info) { toast('That code has ended or is not valid'); return; }
+    if (info.status !== 'open') { toast('That session has ended'); return; }
+    if (info.kind !== 'open') { setPending(x); needMember(); toast('Sign in to join this ranked match'); return; }
+    const G = 'dk.op.guest'; let saved = {}; try { saved = JSON.parse(localStorage.getItem(G)) || {}; } catch (e) {}
+    let av = saved.av || 0;
+    const nm0 = saved.name || (me && me.user_metadata && me.user_metadata.full_name ? String(me.user_metadata.full_name).split(' ')[0] : '');
+    const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
+    const title = '<div class="gj-h"><img src="icons/dinkykong-logo.png" alt=""><div><small>OPEN PLAY</small><b>' + esc(info.name || 'Open play') + '</b>' + (info.host ? '<span>host @' + esc(info.host.handle) + '</span>' : '') + '</div></div>';
+    const form = () => {
+      b.innerHTML = '<form class="gj" id="gjForm">' + title
+        + '<label class="gj-l">Your name<input id="gjName" data-nocaps maxlength="24" autocomplete="given-name" placeholder="e.g. Marco" value="' + esc(nm0) + '" required></label>'
+        + '<div class="gj-l">Pick your avatar</div><div class="gj-av">' + PBRank.AVATARS.map((u, i) => '<button type="button" data-av="' + (i + 1) + '"' + (av === i + 1 ? ' class="on"' : '') + ' aria-label="Avatar ' + (i + 1) + '"><img src="' + u + '" alt=""></button>').join('') + '</div>'
+        + '<button class="hm-btn gj-go" id="gjGo" type="submit">Join the line</button>'
+        + '<p class="gj-f">Have a DinkyKong account? <button type="button" class="gj-link" id="gjSign">' + (me ? 'Make my player profile' : 'Sign in') + '</button> to use your own photo and get ranked.</p></form>';
+      b.querySelector('.gj-av').onclick = (e) => { const t = e.target.closest('button[data-av]'); if (!t) return; av = +t.dataset.av; b.querySelectorAll('.gj-av button').forEach((y) => y.classList.toggle('on', y === t)); };
+      $('gjSign').onclick = () => { closeSheet(); setPending(Object.assign({ member: 1 }, x)); needMember(); };
+      $('gjForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const name = $('gjName').value.trim();
+        if (!name) { $('gjName').focus(); return; }
+        if (!av) { toast('Pick your avatar'); b.querySelector('.gj-av').classList.add('flash'); setTimeout(() => b.querySelector('.gj-av').classList.remove('flash'), 900); return; }
+        $('gjGo').disabled = true;
+        try {
+          const r = await PBRank.guestJoin(x.join, name, av);
+          try { localStorage.setItem(G, JSON.stringify({ name, av })); } catch (e2) {}
+          done(r);
+        } catch (err) { $('gjGo').disabled = false; toast(PBRank.msg(err)); }
+      };
+    };
+    const done = (r) => {
+      b.innerHTML = '<div class="gj gj-ok">' + title + '<img class="gj-me" src="' + PBRank.AVATARS[(r.av || av) - 1] + '" alt=""><h3>' + esc(r.name) + '</h3><p>You’re checked in. Watch the court screen — your name and avatar show up when you’re called to a court.</p>'
+        + '<div class="hm-row"><button type="button" class="hm-btn" id="gjOk">Done</button><button type="button" class="hm-btn ghost" id="gjEdit">Change name / avatar</button></div>'
+        + '<button type="button" class="gj-link gj-leave" id="gjLeave">Leave this open play</button></div>';
+      $('gjOk').onclick = () => closeSheet();
+      $('gjEdit').onclick = form;
+      $('gjLeave').onclick = async () => { if (!confirm('Leave this open play?')) return; try { await PBRank.guestLeave(x.join); } catch (e) {} closeSheet(); toast('You left the open play'); };
+    };
+    form();
   }
   // every ranked check-in needs the player's own OK that the game will be recorded
   async function consent(x) {

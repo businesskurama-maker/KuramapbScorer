@@ -9,7 +9,9 @@
   let sb = null, B = null, seen = {}, first = true, voiceOn = false, ch = null;
   const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const nm = (p) => p.n;
-  const side = (arr) => arr.map((p) => '<span>' + esc(nm(p)) + '</span>').join('');
+  const av = (p, c) => p && p.a ? '<img class="tb-av' + (c ? ' ' + c : '') + '" src="' + esc(p.a) + '" alt="" onerror="this.remove()">' : '';
+  const side = (arr) => arr.map((p) => '<span>' + av(p) + esc(nm(p)) + '</span>').join('');
+  const faces = (arr) => '<i class="tb-fs">' + arr.map((p) => av(p)).join('') + '</i>';
   const sayName = (n) => String(n || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
   function speak(t) {
@@ -78,7 +80,7 @@
   let callT = null;
   function showCall(k, c) {
     const el = $('tbCall');
-    el.innerHTML = '<small>NOW CALLING</small><b>COURT ' + (k + 1) + '</b><div><span>' + c.a.map((p) => esc(p.n)).join(' & ') + '</span><em>vs</em><span>' + c.b.map((p) => esc(p.n)).join(' & ') + '</span></div>';
+    el.innerHTML = '<small>NOW CALLING</small><b>COURT ' + (k + 1) + '</b><div><span>' + faces(c.a) + c.a.map((p) => esc(p.n)).join(' & ') + '</span><em>vs</em><span>' + faces(c.b) + c.b.map((p) => esc(p.n)).join(' & ') + '</span></div>';
     el.classList.remove('hidden', 'go'); void el.offsetWidth; el.classList.add('go');
     clearTimeout(callT); callT = setTimeout(() => el.classList.add('hidden'), 9000);
   }
@@ -92,11 +94,11 @@
       : '<article class="tb-court free" data-k="' + k + '"><header><b>COURT ' + (k + 1) + '</b><span>OPEN</span></header><div class="tb-free">' + (B.phase === 'run' ? 'Next game coming up' : 'Waiting to start') + '</div></article>').join('');
     requestAnimationFrame(fit); setTimeout(fit, 1200);
     if (OBS) paintObs();
-    $('tbNext').innerHTML = (B.next || []).length ? B.next.map((g, i) => '<div class="tb-nx"><i>' + (i + 1) + '</i><div><b>' + g.a.map((p) => esc(p.n)).join(' & ') + '</b><em>vs</em><b>' + g.b.map((p) => esc(p.n)).join(' & ') + '</b></div></div>').join('')
+    $('tbNext').innerHTML = (B.next || []).length ? B.next.map((g, i) => '<div class="tb-nx"><i>' + (i + 1) + '</i><div><b>' + faces(g.a) + g.a.map((p) => esc(p.n)).join(' & ') + '</b><em>vs</em><b>' + faces(g.b) + g.b.map((p) => esc(p.n)).join(' & ') + '</b></div></div>').join('')
       : '<p class="tb-empty">' + (B.phase === 'run' ? 'Everyone is on court.' : B.phase === 'done' ? 'Session finished — thanks for playing!' : 'Check-in is open.') + '</p>';
     const line = B.line || [];
     $('tbWaitN').textContent = line.length ? line.length : '';
-    $('tbLine').innerHTML = line.slice(0, 18).map((p, i) => '<li><i>' + (i + 1) + '</i><b>' + esc(p.n) + '</b>' + (p.s ? '<small data-since="' + p.s + '">' + Math.max(0, Math.round((Date.now() - p.s) / 60000)) + 'm</small>' : '') + '</li>').join('')
+    $('tbLine').innerHTML = line.slice(0, 18).map((p, i) => '<li><i>' + (i + 1) + '</i>' + av(p) + '<b>' + esc(p.n) + '</b>' + (p.s ? '<small data-since="' + p.s + '">' + Math.max(0, Math.round((Date.now() - p.s) / 60000)) + 'm</small>' : '') + '</li>').join('')
       + (line.length > 18 ? '<li class="more">+' + (line.length - 18) + ' more</li>' : '') || '<li class="tb-empty">Nobody waiting</li>';
     $('tbStand').innerHTML = (B.stand || []).length ? '<b>TOP</b>' + B.stand.slice(0, 5).map((r, i) => '<span>' + (i + 1) + '. ' + esc(r.n) + ' <i>' + r.w + '–' + r.l + '</i></span>').join('') : '';
   }
@@ -107,7 +109,7 @@
     const on = (B.courts || []).map((c, k) => c && { c, k }).filter(Boolean);
     const cur = on.length ? on[obsI % on.length] : null;
     el.innerHTML = '<div class="obs-l"><img src="' + esc(B.logo || '/icons/dk-badge.webp') + '" alt=""><div><small>' + esc(B.club || 'DINKYKONG OPEN PLAY') + '</small><b>' + esc(B.name || 'Open play') + '</b></div></div>'
-      + (cur ? '<div class="obs-m"><span class="obs-court">COURT ' + (cur.k + 1) + '</span><span class="obs-a">' + cur.c.a.map((p) => esc(p.n)).join(' & ') + '</span><em>VS</em><span class="obs-b">' + cur.c.b.map((p) => esc(p.n)).join(' & ') + '</span></div>' : '<div class="obs-m"><span class="obs-a">Next games coming up</span></div>')
+      + (cur ? '<div class="obs-m"><span class="obs-court">COURT ' + (cur.k + 1) + '</span><span class="obs-a">' + faces(cur.c.a) + cur.c.a.map((p) => esc(p.n)).join(' & ') + '</span><em>VS</em><span class="obs-b">' + faces(cur.c.b) + cur.c.b.map((p) => esc(p.n)).join(' & ') + '</span></div>' : '<div class="obs-m"><span class="obs-a">Next games coming up</span></div>')
       + ((B.next || [])[0] ? '<div class="obs-n"><small>UP NEXT</small><b>' + B.next[0].a.map((p) => esc(p.n)).join(' & ') + ' vs ' + B.next[0].b.map((p) => esc(p.n)).join(' & ') + '</b></div>' : '');
   }
   if (OBS) setInterval(() => { obsI++; if (B) paintObs(); }, 7000);

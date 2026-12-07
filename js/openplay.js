@@ -52,7 +52,7 @@
     list.forEach((n) => {
       if (have.has(n)) { dup++; return; }
       if (total() >= Math.min(MAXP, PLIM)) return;
-      const e = { id: 'p' + (++S.seq), name: n }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
+      const e = { id: 'p' + (++S.seq), name: n, av: nextAv() }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
       S.line.push(e); have.add(n); added++;
     });
     if (late && S.phase === 'run') { reorder(); fillCourts(); }
@@ -61,24 +61,45 @@
     return added;
   }
 
-  // a DinkyKong member who checked in by QR (or the host's own profile)
-  const everyone = () => S.line.concat(S.rest, ...S.slots.map((s) => (s ? s.group : [])));
-  function addMember(p) {
-    if (!p || !p.id || (S.gone || []).indexOf(p.id) >= 0) return false;
+  // avatars: members show their profile photo; everyone else one of the 6 DK avatars
+  function nextAv() { S.avn = ((S.avn || Math.floor(Math.random() * 6)) % 6) + 1; return S.avn; }
+  const avUrl = (e) => (e && e.pic) || '/icons/av/av' + ((e && e.av) || (((e && e.name ? e.name.length : 0) % 6) + 1)) + '.webp';
+  const face = (e, c) => '<img class="op-av' + (c ? ' ' + c : '') + '" src="' + esc(avUrl(e)) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icons/av/av1.webp\'">';
+  // a guest who scanned the check-in QR and picked a name + avatar on their phone
+  function addGuest(g) {
+    if (!g || !g.id || (S.gone || []).indexOf('g:' + g.id) >= 0) return false;
     const all = everyone();
-    if (all.some((e) => e.mid === p.id)) { all.forEach((e) => { if (e.mid === p.id) e.rt = S.mode === 'singles' ? p.rs : p.rd; }); return false; }
+    const had = all.find((e) => e.gid === g.id);
+    if (had) { if (had.av !== g.av) { had.av = g.av; return true; } return false; }
     if (S.phase === 'done' || total() >= Math.min(MAXP, PLIM)) return false;
-    const nm = clean(p.name || p.handle);
-    const guest = all.find((e) => !e.mid && e.name === nm);
-    if (guest) { guest.mid = p.id; guest.rt = S.mode === 'singles' ? p.rs : p.rd; return true; }
+    const nm = clean(g.name); if (!nm) return false;
+    const typed = all.find((e) => !e.mid && !e.gid && e.name === nm);
+    if (typed) { typed.gid = g.id; typed.av = g.av; return true; }
     let name = nm; let n = 2; while (all.some((e) => e.name === name)) name = (nm.slice(0, 13) + ' ' + n++).slice(0, 16);
-    const e = { id: 'p' + (++S.seq), name, mid: p.id, rt: S.mode === 'singles' ? p.rs : p.rd }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
+    const e = { id: 'p' + (++S.seq), name, gid: g.id, av: g.av }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
     S.line.push(e);
     if (S.phase === 'run') { reorder(); fillCourts(); }
     toast(name + ' checked in');
     return true;
   }
-  function forget(e) { if (e && e.mid) { S.gone = (S.gone || []).concat(e.mid); if (S.on) PBRank.remove(S.on.id, S.on.secret, e.mid).catch(() => {}); } }
+  // a DinkyKong member who checked in by QR (or the host's own profile)
+  const everyone = () => S.line.concat(S.rest, ...S.slots.map((s) => (s ? s.group : [])));
+  function addMember(p) {
+    if (!p || !p.id || (S.gone || []).indexOf(p.id) >= 0) return false;
+    const all = everyone();
+    if (all.some((e) => e.mid === p.id)) { let ch = false; all.forEach((e) => { if (e.mid === p.id) { e.rt = S.mode === 'singles' ? p.rs : p.rd; if (p.avatar && e.pic !== p.avatar) { e.pic = p.avatar; ch = true; } } }); return ch; }
+    if (S.phase === 'done' || total() >= Math.min(MAXP, PLIM)) return false;
+    const nm = clean(p.name || p.handle);
+    const guest = all.find((e) => !e.mid && e.name === nm);
+    if (guest) { guest.mid = p.id; guest.rt = S.mode === 'singles' ? p.rs : p.rd; if (p.avatar) guest.pic = p.avatar; return true; }
+    let name = nm; let n = 2; while (all.some((e) => e.name === name)) name = (nm.slice(0, 13) + ' ' + n++).slice(0, 16);
+    const e = { id: 'p' + (++S.seq), name, mid: p.id, rt: S.mode === 'singles' ? p.rs : p.rd, pic: p.avatar || null, av: p.avatar ? null : nextAv() }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
+    S.line.push(e);
+    if (S.phase === 'run') { reorder(); fillCourts(); }
+    toast(name + ' checked in');
+    return true;
+  }
+  function forget(e) { if (e && e.gid) S.gone = (S.gone || []).concat('g:' + e.gid); if (e && e.mid) { S.gone = (S.gone || []).concat(e.mid); if (S.on) PBRank.remove(S.on.id, S.on.secret, e.mid).catch(() => {}); } }
 
   // call the next game onto court k (front of the line = the next balanced game)
   function callTo(k) {
@@ -224,7 +245,7 @@
 
   /* ---------- live board: this device publishes the courts; TVs (board.html) and players' phones follow ---------- */
   var pushT = null, waitSince = {};
-  const pl = (e) => ({ n: e.name, r: e.rid || null, m: e.mid || null });
+  const pl = (e) => ({ n: e.name, r: e.rid || null, m: e.mid || null, a: avUrl(e) });
   function nextBlocks() {
     if (isTour()) return [];
     const nd = need(), out = [];
@@ -322,10 +343,17 @@
     n.innerHTML = LIM >= MAXC ? '' : (LIM === 2 ? 'Free plan: up to 2 courts and 16 players.' : 'Your plan covers ' + LIM + ' courts.') + ' <a href="/play/?tab=plan">' + (PBAuth.user ? 'Start a free trial or get a pass →' : 'Sign in for a 7-day free trial →') + '</a>';
     n.classList.toggle('hidden', !n.innerHTML); if (show) n.classList.add('flash');
   }
+  async function regsOf(sb, id) {
+    const q = (cols) => sb.from('dk_op_regs').select(cols).eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false });
+    let r = await q('id,member_id,name,status,checked_in_at,av'); if (r.error) r = await q('id,member_id,name,status,checked_in_at');
+    const regs = r.data || [], ids = regs.filter((x) => x.member_id).map((x) => x.member_id);
+    if (ids.length) { try { const { data: ms } = await sb.from('dk_members').select('id,avatar_url').in('id', ids); (ms || []).forEach((m) => regs.forEach((x) => { if (x.member_id === m.id) x.pic = m.avatar_url; })); } catch (e) {} }
+    return { data: regs };
+  }
   async function loadEvent() {
     const id = new URLSearchParams(location.search).get('event') || S.eventId; if (!PBAuth.user) { paintClub(); return; } if (!id) { paintClub(); return; }
     const sb = PBAuth.client;
-    const [{ data: ev }, { data: regs }] = await Promise.all([sb.from('dk_op_events').select('id,title,courts,slug,organizer,club,logo_url,color').eq('id', id).maybeSingle(), sb.from('dk_op_regs').select('id,member_id,name,status,checked_in_at').eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false })]);
+    const [{ data: ev }, { data: regs }] = await Promise.all([sb.from('dk_op_events').select('id,title,courts,slug,organizer,club,logo_url,color').eq('id', id).maybeSingle(), regsOf(sb, id)]);
     if (!ev || ev.organizer !== PBAuth.user.id) { if (S.eventId) { S.eventId = null; save(); } paintClub(); return; }
     EV = { ev, regs: regs || [] };
     if (S.eventId !== ev.id) { S.eventId = ev.id; save(); }
@@ -364,7 +392,7 @@
     box.innerHTML = '<div><b>' + esc(EV.ev.title) + '</b><span>' + ci.length + ' checked in · ' + all.length + ' confirmed online</span></div>'
       + '<button type="button" class="op-btn" id="evIn"' + (ci.length ? '' : ' disabled') + '>Add checked-in (' + ci.length + ')</button><button type="button" class="op-btn ghost" id="evAll"' + (all.length ? '' : ' disabled') + '>Add all confirmed</button>'
       + '<a class="op-link" href="/play/?e=' + EV.ev.id + '">Registrations ›</a>';
-    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name })) n++; } else n += addNames(r.name, S.phase === 'run'); const en = everyone().find((x) => (r.member_id ? x.mid === r.member_id : x.name === clean(r.name))); if (en) en.rid = r.id; }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
+    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name, avatar: r.pic || null })) n++; } else n += addNames(r.name, S.phase === 'run'); const en = everyone().find((x) => (r.member_id ? x.mid === r.member_id : x.name === clean(r.name))); if (en) { en.rid = r.id; if (!r.member_id && r.av) en.av = r.av; } }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
     $('evIn').onclick = () => add(ci); $('evAll').onclick = () => add(all);
   }
   setInterval(() => { if (EV && S.phase !== 'done' && !document.hidden) loadEvent(); }, 30000);
@@ -488,13 +516,13 @@
   const pool = () => (pk.editing ? groupOf(S.slots[pk.k]) : []).concat(PBMatch.priority(S.line));
   function paintPicker() {
     const m = $('pkModal'), n = need(), half = n / 2, all = pool(), byId = (id) => all.find((e) => e.id === id);
-    const slot = (i) => { const e = byId(pk.sel[i]); return '<button type="button" class="op-pk-s' + (e ? ' on' : '') + '" data-pk="slot" data-i="' + i + '">' + (e ? '<b>' + esc(e.name) + '</b><small>tap to remove</small>' : '<small>' + (i < half ? 'Side A' : 'Side B') + '</small>') + '</button>'; };
+    const slot = (i) => { const e = byId(pk.sel[i]); return '<button type="button" class="op-pk-s' + (e ? ' on' : '') + '" data-pk="slot" data-i="' + i + '">' + (e ? face(e) + '<b>' + esc(e.name) + '</b><small>tap to remove</small>' : '<small>' + (i < half ? 'Side A' : 'Side B') + '</small>') + '</button>'; };
     const full = pk.sel.filter(Boolean).length === n;
     m.innerHTML = '<div class="op-card op-pk"><div class="op-row"><h2 class="op-h">Court ' + (pk.k + 1) + (pk.editing ? ' · change players' : ' · pick players') + '</h2><button type="button" class="op-x" data-pk="close" aria-label="Close">✕</button></div>'
       + '<div class="op-pk-m"><div>' + Array.from({ length: half }, (_, i) => slot(i)).join('') + '</div><em>VS</em><div>' + Array.from({ length: half }, (_, i) => slot(i + half)).join('') + '</div></div>'
       + '<div class="op-pk-tools"><button type="button" class="op-btn ghost" data-pk="suggest">✨ Suggest</button><button type="button" class="op-btn ghost" data-pk="swap"' + (n === 4 && full ? '' : ' disabled') + '>⇄ Switch partners</button><button type="button" class="op-btn ghost" data-pk="clear">Clear</button></div>'
       + '<p class="op-note sm">Fewest games and longest wait first. Tap a player to put them on court.</p>'
-      + '<div class="op-pk-list">' + all.map((e) => { const i = pk.sel.indexOf(e.id); return '<button type="button" class="op-pk-p' + (i >= 0 ? ' on' : '') + '" data-pk="p" data-id="' + e.id + '"><b>' + esc(e.name) + '</b><small>' + ((e.w || 0) + (e.l || 0)) + ' games' + (e.lv ? ' · ' + LVT[e.lv] : e.rt ? ' · ' + e.rt : '') + (e.gd ? ' · ' + (e.gd === 'M' ? '♂' : '♀') : '') + (pk.orig.includes(e.id) ? ' · on court' : '') + '</small>' + (i >= 0 ? '<i>' + (i < half ? 'A' : 'B') + '</i>' : '') + '</button>'; }).join('') + '</div>'
+      + '<div class="op-pk-list">' + all.map((e) => { const i = pk.sel.indexOf(e.id); return '<button type="button" class="op-pk-p' + (i >= 0 ? ' on' : '') + '" data-pk="p" data-id="' + e.id + '">' + face(e) + '<span class="op-pk-t"><b>' + esc(e.name) + '</b><small>' + ((e.w || 0) + (e.l || 0)) + ' games' + (e.lv ? ' · ' + LVT[e.lv] : e.rt ? ' · ' + e.rt : '') + (e.gd ? ' · ' + (e.gd === 'M' ? '♂' : '♀') : '') + (pk.orig.includes(e.id) ? ' · on court' : '') + '</small></span>' + (i >= 0 ? '<i>' + (i < half ? 'A' : 'B') + '</i>' : '') + '</button>'; }).join('') + '</div>'
       + '<div class="op-btns"><button type="button" class="op-btn big" data-pk="go"' + (full ? '' : ' disabled') + '>' + (pk.editing ? 'Save players' : 'Start game on court ' + (pk.k + 1)) + '</button><button type="button" class="op-btn ghost" data-pk="close">Cancel</button></div></div>';
   }
   function pickClick(e) {
@@ -661,7 +689,7 @@
       lastErr = '';
       S.on.host = st.host || null;
       let changed = false;
-      if (S.phase !== 'done') (st.players || []).forEach((p) => { if (addMember(p)) changed = true; });
+      if (S.phase !== 'done') { (st.players || []).forEach((p) => { if (addMember(p)) changed = true; }); (st.guests || []).forEach((g) => { if (addGuest(g)) changed = true; }); if (st.guests) { const ids = new Set(st.guests.map((g) => g.id)); const n0 = S.line.length; S.line = S.line.filter((e) => !e.gid || ids.has(e.gid)); if (S.line.length !== n0) changed = true; } }
       save(); if (changed) render(); else paintQr();
       syncRanks();
     } catch (e) {
@@ -754,7 +782,7 @@
   function renderSetup() {
     const n = S.line.length, nd = need();
     $('ciCount').textContent = n + (n === 1 ? ' player' : ' players');
-    $('ciList').innerHTML = S.line.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + tag(e, true) + tags(e) + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Add the players who are here. You can paste a whole list.</li>';
+    $('ciList').innerHTML = S.line.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span>' + face(e) + '<b>' + esc(e.name) + '</b>' + tag(e, true) + tags(e) + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Add the players who are here. You can paste a whole list.</li>';
     $('opStart').disabled = n < nd;
     if (S.type === 'tour') { const pl = tPlan(), nt = pl.teams.length; $('opStart').disabled = nt < 2; $('ciNeed').textContent = nt < 2 ? 'At least ' + (S.mode === 'singles' ? 2 : 4) + ' players for a tournament.' : nt + ' ' + (S.mode === 'singles' ? 'players' : 'teams') + ' · ' + FMT[S.tfmt || 'se'] + (pl.out.length ? ' · 1 player sits out (odd number)' : ''); return; }
     const courtsUsed = Math.min(S.courts, Math.floor(n / nd));
@@ -772,7 +800,7 @@
         + '<div class="op-free">' + (can ? (MANUAL() ? '<button type="button" class="op-btn" data-act="pick" data-k="' + k + '">Pick players</button>' : '<button type="button" class="op-btn" data-act="call" data-k="' + k + '">Call next game</button><button type="button" class="op-link" data-act="pick" data-k="' + k + '">or choose players</button>') : '<p>' + (over() ? 'No new games after the time limit.' : 'Waiting for ' + need() + ' players') + '</p>') + '</div></article>';
     }
     const [A, B] = sides(groupOf(s));
-    const team = (side, w) => '<button type="button" class="op-team t' + w + '" data-act="result" data-k="' + k + '" data-w="' + w + '">' + side.map((e) => '<span' + (e.name.length > 9 ? ' class="lg"' : '') + '>' + esc(e.name) + (e.mid ? '<em class="op-mb" title="Ranked member">★</em>' : '') + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>') + '</span>').join('') + '<i>' + (w ? 'B' : 'A') + ' won</i></button>';
+    const team = (side, w) => '<button type="button" class="op-team t' + w + '" data-act="result" data-k="' + k + '" data-w="' + w + '">' + side.map((e) => '<span' + (e.name.length > 9 ? ' class="lg"' : '') + '>' + face(e, 'ct') + esc(e.name) + (e.mid ? '<em class="op-mb" title="Ranked member">★</em>' : '') + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>') + '</span>').join('') + '<i>' + (w ? 'B' : 'A') + ' won</i></button>';
     return '<article class="op-court"><header><b>COURT ' + (k + 1) + '</b><span>' + (s.label ? esc(s.label) + ' · ' : 'Game ' + s.no + ' · ') + 'to ' + S.to + ' · <time data-since="' + s.at + '">' + mmss(Date.now() - s.at) + '</time></span></header>'
       + '<div class="op-match">' + team(A, 0) + '<em>VS</em>' + team(B, 1) + '</div>'
       + '<div class="op-court-f"><button type="button" class="op-link" data-act="result" data-k="' + k + '">Enter result</button>' + (isTour() ? '' : '<button type="button" class="op-link" data-act="edit" data-k="' + k + '">Change players</button>') + '<button type="button" class="op-link" data-act="say" data-k="' + k + '" title="Call this game out loud">🔊</button>' + (isTour() ? '' : '<button type="button" class="op-link" data-act="sbd" data-k="' + k + '" title="Score this game on a DinkyKong scoreboard — the result comes back here">📺 Scoreboard</button>') + '</div></article>';
@@ -803,15 +831,15 @@
     else PBMatch.preview(S.line, mopts(), 3).forEach((g) => blocks.push(g));
     $('hNext').textContent = MANUAL() ? 'Suggested games' : 'Up next'; $('opShuffle').classList.toggle('hidden', STACK());
     $('opVoice').textContent = S.voice === false ? '🔇 Voice off' : '🔊 Voice on';
-    $('opNext').innerHTML = blocks.map((g, i) => { const [A, B] = sides(g); return '<div class="op-nx"><span>' + (i + 1) + '</span><b>' + esc(sideName(A)) + '</b><em>vs</em><b>' + esc(sideName(B)) + '</b></div>'; }).join('')
+    $('opNext').innerHTML = blocks.map((g, i) => { const [A, B] = sides(g); const fs = (X) => '<i class="op-fs">' + X.map((e) => face(e)).join('') + '</i>'; return '<div class="op-nx"><span>' + (i + 1) + '</span>' + fs(A) + '<b>' + esc(sideName(A)) + '</b><em>vs</em><b>' + esc(sideName(B)) + '</b>' + fs(B) + '</div>'; }).join('')
       || '<p class="op-empty">' + (over() ? 'Session time is up — finishing the last games.' : 'Everyone is on court. The next game is called when a court finishes.') + '</p>';
     $('lnCount').textContent = S.line.length ? S.line.length + ' waiting' : '';
     const shown = STACK() ? S.line : PBMatch.priority(S.line);
-    $('opLine').innerHTML = shown.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + rec(e) + tags(e)
+    $('opLine').innerHTML = shown.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span>' + face(e) + '<b>' + esc(e.name) + '</b>' + rec(e) + tags(e)
       + '<button type="button" class="op-x txt" data-act="rest" data-id="' + e.id + '" title="Sit out (water break, injury…)">Rest</button>'
       + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Nobody waiting.</li>';
     $('opRestWrap').classList.toggle('hidden', !S.rest.length);
-    $('opRest').innerHTML = S.rest.map((e) => '<li><b>' + esc(e.name) + '</b>' + rec(e) + '<button type="button" class="op-x txt" data-act="back" data-id="' + e.id + '">Back in</button><button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('');
+    $('opRest').innerHTML = S.rest.map((e) => '<li>' + face(e) + '<b>' + esc(e.name) + '</b>' + rec(e) + '<button type="button" class="op-x txt" data-act="back" data-id="' + e.id + '">Back in</button><button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('');
     $('opStand').innerHTML = standTable(standings().slice(0, 12));
   }
   function standTable(rows) {

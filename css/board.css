@@ -96,3 +96,19 @@ body.obs .tb { display: none; }
 .obs-m em { font-style: normal; color: #a3abc4; font-size: .7em; }
 .obs-n { display: flex; flex-direction: column; justify-content: center; padding: 0 22px; background: rgba(6,10,22,.94); max-width: 34%; }
 .obs-n small { color: #a3abc4; font-weight: 800; letter-spacing: .18em; font-size: 12px; } .obs-n b { color: #fff; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* avatars */
+.tb-av { width: 1.1em; height: 1.1em; border-radius: 50%; object-fit: cover; vertical-align: -.18em; margin-right: .25em; box-shadow: 0 0 0 .06em rgba(255,255,255,.35); background: rgba(255,255,255,.08); flex: none; }
+.tb-team span { display: flex; align-items: center; }
+.tb-team span .tb-av { width: 1em; height: 1em; }
+.tb-line li .tb-av { width: clamp(20px, 1.6vw, 36px); height: clamp(20px, 1.6vw, 36px); margin: 0; }
+.tb-fs { display: inline-flex; font-style: normal; vertical-align: middle; margin-right: .3em; }
+.tb-fs .tb-av { margin: 0; } .tb-fs .tb-av + .tb-av { margin-left: -.35em; }
+.tb-call .tb-fs .tb-av { width: 1.5em; height: 1.5em; box-shadow: 0 0 0 3px rgba(255,255,255,.5); }
+.tb-call div span { display: inline-flex; align-items: center; }
+.obs-a, .obs-b { display: inline-flex; align-items: center; }
+.obs-m .tb-fs .tb-av { width: 34px; height: 34px; }
+.tb-nx .tb-fs { width: auto; height: auto; min-width: 0; min-height: 0; background: none; border-radius: 0; display: inline-flex; vertical-align: middle; }
+.tb-nx .tb-fs .tb-av { width: 1.35em; height: 1.35em; }
+.tb-nx b { display: inline-flex; align-items: center; }
+.tb-line li b { min-width: 3.5em; }

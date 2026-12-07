@@ -216,3 +216,18 @@ a.op-btn { display: inline-flex; align-items: center; justify-content: center; t
 .op-club-a { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .op-club-a select { height: 42px; flex: 1; min-width: 180px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.3); color: var(--ink); padding: 0 10px; font: 600 14px var(--font-ui); text-transform: none; }
 .op-club-a .op-btn { min-height: 42px; font-size: 12px; }
+
+/* avatars: member photo or DK avatar */
+.op-av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; background: rgba(255,255,255,.08); box-shadow: 0 0 0 2px rgba(255,255,255,.12); }
+.op-plist li { padding-left: 6px; }
+.op-team span { justify-content: flex-start; align-items: center; }
+.op-team span small { margin-left: auto; }
+.op-av.ct { width: 1.25em; height: 1.25em; margin-right: .2em; }
+.op-fs { display: inline-flex; font-style: normal; } .op-fs .op-av { width: 22px; height: 22px; } .op-fs .op-av + .op-av { margin-left: -8px; }
+.op-nx { grid-template-columns: 22px auto 1fr auto 1fr auto; }
+.op-nx .op-nl { grid-column: 2 / -1; }
+.op-pk-p { flex-direction: row; align-items: center; gap: 8px; } .op-pk-p b { flex: 1; min-width: 0; }
+.op-pk-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.op-pk-s .op-av { width: 34px; height: 34px; }
+body.tv .op-fs .op-av { width: clamp(22px, 2vw, 36px); height: clamp(22px, 2vw, 36px); }
+.op-plist .op-av { width: 26px; height: 26px; } .op-plist li { gap: 8px; }
