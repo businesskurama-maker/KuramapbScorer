@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Court Board · DinkyKong Open Play</title>
+<meta name="description" content="Live open play court board: who is on each court, who is up next, and the waiting line.">
+<meta name="theme-color" content="#060a16">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/board.css">
+</head>
+<body>
+<div class="tb" id="tb">
+  <header class="tb-top">
+    <div class="tb-brand"><img id="tbLogo" src="/icons/dinkykong-logo.png" alt=""><div><small id="tbClub">DINKYKONG OPEN PLAY</small><b id="tbName">Court board</b></div></div>
+    <div class="tb-clock"><b id="tbClock">--:--</b><small id="tbLeft"></small></div>
+    <div class="tb-join hidden" id="tbJoin"><div class="tb-qr" id="tbQr"></div><div><small>Scan to join</small><b id="tbJoinUrl"></b></div></div>
+  </header>
+  <main class="tb-main">
+    <section class="tb-courts" id="tbCourts"></section>
+    <aside class="tb-side">
+      <section class="tb-card"><h2>Up next</h2><div id="tbNext"></div></section>
+      <section class="tb-card grow"><h2>Waiting <small id="tbWaitN"></small></h2><ol class="tb-line" id="tbLine"></ol></section>
+    </aside>
+  </main>
+  <div class="tb-call hidden" id="tbCall"></div>
+  <footer class="tb-foot"><span id="tbStand"></span><span class="tb-pw"><img src="/icons/dk-badge.webp" alt="" width="22" height="22">dinkykong.pro</span></footer>
+</div>
+<div class="tb-gate" id="tbGate">
+  <div class="tb-gate-in"><img src="/icons/dinkykong-logo.png" alt="" width="110"><h1>Court board</h1>
+    <form id="tbCodeF" class="hidden"><p>Enter the board code from the organizer’s Open Play screen.</p><input id="tbCode" maxlength="6" autocomplete="off" placeholder="ABC123"><button type="submit">Open</button></form>
+    <button type="button" id="tbStart" class="hidden">Tap to start · voice calls on</button>
+    <p class="tb-gate-s" id="tbGateS"></p>
+  </div>
+</div>
+<script src="/js/config.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/board.js"></script>
+</body>
+</html>

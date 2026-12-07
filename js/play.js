@@ -158,6 +158,7 @@
     paintPublic();
     route.poll = setInterval(async () => { if (document.hidden || !modal.classList.contains('hidden')) return; try { const d = await loadPublic(); if (d) { D = d; paintPublic(); } } catch (e) {} }, 25000);
     const code = P.get('checkin'); if (code) setTimeout(() => checkIn(code), 400);
+    loadLive(); setInterval(() => { if (!LB) loadLive(); }, 60000);
   }
   function eventState(E) {
     const end = new Date(E.ends_at || new Date(E.starts_at).getTime() + 6 * 3600e3);
@@ -210,6 +211,54 @@
     const c = $('plCancel'); if (c) c.onclick = () => cancelReg(mine);
     const ci = $('plCheck'); if (ci) ci.onclick = () => askCode();
     $('plShare').onclick = () => shareLink(location.origin + '/play/' + E.slug, E.title);
+    paintLive();
+  }
+
+  /* ---------- live courts: follow the organizer's board, tell me when I'm up ---------- */
+  let LB = null, lbCh = null, lastKey = '';
+  async function loadLive() {
+    if (!D) return;
+    const { data } = await sb.from('dk_op_boards').select('id,state,updated_at').eq('event_id', D.event.id).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    if (!data || !data.state || Date.now() - new Date(data.updated_at).getTime() > 12 * 3600e3) return;
+    LB = data; paintLive();
+    if (!lbCh) lbCh = sb.channel('lb-' + data.id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dk_op_boards', filter: 'id=eq.' + data.id }, (p) => { if (p.new && p.new.state) { LB.state = p.new.state; paintLive(); } }).subscribe();
+  }
+  function myStatus(st) {
+    const r = (D.mine || [])[0];
+    const isMe = (p) => p && ((r && p.r === r.id) || (me && p.m === me.id));
+    if (!r && !me) return null;
+    for (let k = 0; k < (st.courts || []).length; k++) { const c = st.courts[k]; if (c && c.a.concat(c.b).some(isMe)) return { key: 'c' + k + ':' + c.no, t: 'court', k, c }; }
+    for (let i = 0; i < (st.next || []).length; i++) { const g = st.next[i]; if (g.a.concat(g.b).some(isMe)) return { key: 'n' + i, t: 'next', i, g }; }
+    const pos = (st.line || []).findIndex(isMe); if (pos >= 0) return { key: 'l', t: 'line', pos, p: st.line[pos] };
+    if ((st.rest || []).some(isMe)) return { key: 'r', t: 'rest' };
+    return null;
+  }
+  function alertMe(title, body) {
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
+    try { const A = window.AudioContext || window.webkitAudioContext; if (A) { const a = alertMe.ctx || (alertMe.ctx = new A()), t = a.currentTime; [660, 880, 1100].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * .16); g.gain.exponentialRampToValueAtTime(0.3, t + i * .16 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * .16 + .45); o.connect(g).connect(a.destination); o.start(t + i * .16); o.stop(t + i * .16 + .5); }); } } catch (e) {}
+    try { if ('Notification' in window && Notification.permission === 'granted') { const o = { body, icon: '/icons/icon-192.png', tag: 'op-up', renotify: true, vibrate: [300, 150, 300] }; if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then((r) => r.showNotification(title, o)).catch(() => new Notification(title, o)); else new Notification(title, o); } } catch (e) {}
+  }
+  function paintLive() {
+    if (!LB || !D) return;
+    const st = LB.state, aside = document.querySelector('.pl-aside'); if (!aside) return;
+    let box = $('plLive'); if (!box) { box = document.createElement('section'); box.id = 'plLive'; box.className = 'bk-card pl-live'; aside.prepend(box); }
+    const ms = myStatus(st), names = (side) => side.map((p) => esc(p.n)).join(' & ');
+    let me2 = '';
+    if (ms && ms.t === 'court') me2 = '<div class="pl-up go"><small>YOU’RE UP!</small><b>Court ' + (ms.k + 1) + '</b><span>' + names(ms.c.a) + ' <em>vs</em> ' + names(ms.c.b) + '</span></div>';
+    else if (ms && ms.t === 'next') me2 = '<div class="pl-up soon"><small>' + (ms.i === 0 ? 'GET READY — YOU’RE NEXT' : 'COMING UP · GAME ' + (ms.i + 1)) + '</small><span>' + names(ms.g.a) + ' <em>vs</em> ' + names(ms.g.b) + '</span></div>';
+    else if (ms && ms.t === 'line') me2 = '<div class="pl-up wait"><small>IN LINE</small><b>#' + (ms.pos + 1) + '</b><span>' + (ms.p.g || 0) + ' game' + (ms.p.g === 1 ? '' : 's') + ' played' + (ms.p.s ? ' · waiting ' + Math.max(0, Math.round((Date.now() - ms.p.s) / 60000)) + ' min' : '') + '</span></div>';
+    else if (ms && ms.t === 'rest') me2 = '<div class="pl-up wait"><small>SITTING OUT</small><span>Tell the organizer when you’re ready to play again.</span></div>';
+    const can = 'Notification' in window && Notification.permission === 'default';
+    box.innerHTML = '<div class="bk-card-h"><h2><i class="pl-dot"></i>Live courts</h2><a href="/board.html?c=' + esc(LB.id) + '" target="_blank" rel="noopener">Court board ›</a></div>' + me2
+      + (st.courts || []).map((c, k) => '<div class="pl-lc"><b>' + (k + 1) + '</b>' + (c ? '<span>' + names(c.a) + ' <em>vs</em> ' + names(c.b) + '</span>' : '<span class="free">Open</span>') + '</div>').join('')
+      + (ms && can ? '<button type="button" class="bk-btn ghost wide sm" id="plNotif">🔔 Alert me when I’m up</button>' : '');
+    const nb = $('plNotif'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => paintLive());
+    const key = ms ? ms.key : '';
+    if (key && key !== lastKey && lastKey !== '') {
+      if (ms.t === 'court') alertMe('You’re up on Court ' + (ms.k + 1) + '!', names(ms.c.a).replace(/&amp;/g, '&') + ' vs ' + names(ms.c.b).replace(/&amp;/g, '&'));
+      else if (ms.t === 'next' && ms.i === 0) alertMe('Get ready — you’re next', 'Head to the courts.');
+    }
+    lastKey = key || '-';
   }
   function mineHtml(r, st) {
     const E = D.event;

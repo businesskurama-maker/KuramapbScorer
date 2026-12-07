@@ -1,0 +1,83 @@
+/* DinkyKong Open Play — TV court board */
+:root { --brand: #39ff14; --bg: #060a16; --panel: #0e1530; --line: rgba(255,255,255,.1); --ink: #f3f5fb; --ink2: #a3abc4; --b: #22d3ee; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden; }
+.hidden { display: none !important; }
+.tb { height: 100vh; display: flex; flex-direction: column; padding: 1.4vw 1.6vw 1vw; gap: 1.2vw; background:
+  radial-gradient(70vw 40vh at 90% -10%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 60%), var(--bg); }
+.tb-top { display: flex; align-items: center; gap: 2vw; }
+.tb-brand { display: flex; align-items: center; gap: 1vw; flex: 1; min-width: 0; }
+.tb-brand img { width: 4.6vw; height: 4.6vw; min-width: 46px; min-height: 46px; object-fit: contain; border-radius: 14px; }
+.tb-brand div { display: flex; flex-direction: column; min-width: 0; }
+.tb-brand small { font-weight: 800; letter-spacing: .2em; font-size: clamp(11px, .9vw, 18px); color: var(--brand); }
+.tb-brand b { font-size: clamp(20px, 2.3vw, 46px); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-clock { display: flex; flex-direction: column; align-items: center; }
+.tb-clock b { font: 400 clamp(34px, 3.6vw, 76px)/1 'Bebas Neue', sans-serif; letter-spacing: .05em; }
+.tb-clock small { color: var(--brand); font-weight: 700; font-size: clamp(11px, .9vw, 18px); }
+.tb-join { display: flex; align-items: center; gap: .8vw; padding: .5vw .8vw .5vw .5vw; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.tb-qr { width: 5.6vw; height: 5.6vw; min-width: 60px; min-height: 60px; background: #fff; border-radius: 10px; padding: 4px; } .tb-qr svg { width: 100%; height: 100%; display: block; }
+.tb-join div { display: flex; flex-direction: column; } .tb-join small { font-weight: 800; letter-spacing: .14em; font-size: clamp(10px, .8vw, 16px); color: var(--ink2); text-transform: uppercase; } .tb-join b { font-size: clamp(12px, 1vw, 20px); }
+.tb-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 25vw, 520px); gap: 1.2vw; }
+.tb-courts { display: grid; gap: 1vw; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+.tb-courts[data-n="1"] { grid-template-columns: 1fr; }
+.tb-courts[data-n="5"], .tb-courts[data-n="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tb-courts[data-n="7"], .tb-courts[data-n="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tb-court { min-height: 0; border-radius: 22px; background: linear-gradient(160deg, rgba(20,30,62,.95), rgba(10,16,36,.95)); border: 2px solid color-mix(in srgb, var(--brand) 40%, transparent); padding: 1vw 1.2vw; display: flex; flex-direction: column; gap: .6vw; overflow: hidden; }
+.tb-court header { display: flex; align-items: baseline; justify-content: space-between; gap: 1vw; }
+.tb-court header b { font: 400 clamp(26px, 2.8vw, 64px)/1 'Bebas Neue', sans-serif; letter-spacing: .06em; color: var(--brand); }
+.tb-court header span { font-weight: 700; color: var(--ink2); font-size: clamp(11px, .95vw, 20px); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.tb-match { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1vw; }
+.tb-match em { font: 400 clamp(20px, 2vw, 44px) 'Bebas Neue', sans-serif; color: var(--ink2); font-style: normal; }
+.tb-team { display: flex; flex-direction: column; gap: .3vw; padding: .8vw .7vw; border-radius: 16px; background: rgba(255,255,255,.04); height: 100%; justify-content: center; min-width: 0; }
+.tb-team span { font: 400 clamp(20px, 2.3vw, 60px)/1.05 "Bebas Neue", sans-serif; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-team.a span { color: var(--brand); } .tb-team.b span { color: var(--b); }
+.tb-courts[data-n="5"] .tb-team span, .tb-courts[data-n="6"] .tb-team span { font-size: clamp(18px, 1.9vw, 48px); }
+.tb-courts[data-n="7"] .tb-team span, .tb-courts[data-n="8"] .tb-team span { font-size: clamp(16px, 1.4vw, 36px); }
+.tb-court.free { border-style: dashed; border-color: var(--line); }
+.tb-free { flex: 1; display: grid; place-items: center; color: var(--ink2); font-weight: 700; font-size: clamp(14px, 1.3vw, 28px); }
+.tb-court.flash { animation: tbFlash 1.4s ease 3; }
+@keyframes tbFlash { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 6px var(--brand), 0 0 60px color-mix(in srgb, var(--brand) 60%, transparent); } }
+.tb-side { display: flex; flex-direction: column; gap: 1vw; min-height: 0; }
+.tb-card { border-radius: 20px; background: var(--panel); border: 1px solid var(--line); padding: 1vw 1.1vw; display: flex; flex-direction: column; gap: .7vw; min-height: 0; }
+.tb-card.grow { flex: 1; }
+.tb-card h2 { margin: 0; font: 400 clamp(22px, 2vw, 44px)/1 'Bebas Neue', sans-serif; letter-spacing: .08em; display: flex; align-items: baseline; gap: .6vw; }
+.tb-card h2 small { font: 700 clamp(12px, .9vw, 20px) 'Plus Jakarta Sans', sans-serif; color: var(--ink2); }
+.tb-nx { display: flex; align-items: center; gap: .8vw; padding: .5vw 0; border-top: 1px solid var(--line); }
+.tb-nx:first-of-type { border-top: 0; }
+.tb-nx i { flex: none; width: 2vw; height: 2vw; min-width: 26px; min-height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--brand); color: #06120a; font-style: normal; font-weight: 800; font-size: clamp(12px, 1vw, 20px); }
+.tb-nx div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2vw .5vw; min-width: 0; }
+.tb-nx b { font-size: clamp(13px, 1.1vw, 24px); } .tb-nx em { color: var(--ink2); font-style: normal; font-size: clamp(11px, .85vw, 18px); }
+.tb-line { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .4vw .8vw; overflow: hidden; align-content: start; }
+.tb-line li { display: flex; align-items: center; gap: .5vw; min-width: 0; padding: .35vw .5vw; border-radius: 10px; background: rgba(255,255,255,.03); }
+.tb-line li i { font-style: normal; color: var(--ink2); font-weight: 800; font-size: clamp(11px, .8vw, 17px); min-width: 1.4vw; }
+.tb-line li b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(12px, 1vw, 22px); }
+.tb-line li small { color: var(--brand); font-weight: 700; font-size: clamp(10px, .75vw, 16px); }
+.tb-line li.more { grid-column: 1 / -1; justify-content: center; color: var(--ink2); }
+.tb-empty { color: var(--ink2); margin: 0; font-size: clamp(12px, 1vw, 20px); }
+.tb-foot { display: flex; align-items: center; gap: 1.5vw; color: var(--ink2); font-size: clamp(11px, .9vw, 18px); }
+#tbStand { flex: 1; display: flex; gap: 1.4vw; overflow: hidden; white-space: nowrap; }
+#tbStand b { color: var(--brand); letter-spacing: .14em; } #tbStand i { font-style: normal; color: var(--ink); font-weight: 700; }
+.tb-pw { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.tb-call { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); min-width: 50vw; max-width: 90vw; padding: 1.4vw 2.4vw; border-radius: 26px; background: rgba(8,12,26,.96); border: 3px solid var(--brand); box-shadow: 0 30px 90px rgba(0,0,0,.6), 0 0 80px color-mix(in srgb, var(--brand) 35%, transparent); text-align: center; z-index: 10; }
+.tb-call.go { animation: tbIn .5s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes tbIn { from { transform: translate(-50%, 40px) scale(.9); opacity: 0; } }
+.tb-call small { display: block; font-weight: 800; letter-spacing: .3em; color: var(--ink2); font-size: clamp(12px, 1vw, 20px); }
+.tb-call > b { display: block; font: 400 clamp(48px, 6vw, 130px)/1 'Bebas Neue', sans-serif; color: var(--brand); letter-spacing: .05em; }
+.tb-call div { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; flex-wrap: wrap; font: 400 clamp(26px, 3vw, 64px)/1.1 'Bebas Neue', sans-serif; }
+.tb-call em { font-style: normal; color: var(--ink2); font-size: .7em; }
+.tb-gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(6,10,22,.94); }
+.tb-gate-in { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 24px; }
+.tb-gate h1 { margin: 0; font: 400 52px/1 'Bebas Neue', sans-serif; letter-spacing: .08em; }
+.tb-gate p { margin: 0; color: var(--ink2); }
+.tb-gate form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.tb-gate input { height: 56px; width: 220px; text-align: center; font: 700 28px 'Plus Jakarta Sans', sans-serif; letter-spacing: .2em; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-transform: uppercase; }
+.tb-gate button { height: 56px; padding: 0 28px; border-radius: 99px; border: 0; background: var(--brand); color: #06120a; font: 800 18px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+.tb-gate-s { min-height: 1.2em; }
+@media (max-width: 800px), (orientation: portrait) {
+  html, body { overflow: auto; }
+  .tb { height: auto; min-height: 100vh; }
+  .tb-main { grid-template-columns: 1fr; }
+  .tb-courts { grid-template-columns: 1fr !important; grid-auto-rows: auto; }
+  .tb-court { min-height: 160px; }
+  .tb-join { display: none; }
+}

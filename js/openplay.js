@@ -16,7 +16,7 @@
   const undo = [];
 
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} pushSoon(); }
   function step(fn) { undo.push(JSON.stringify(S)); if (undo.length > 30) undo.shift(); fn(); save(); render(); }
   function toast(t) { const el = $('opToast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 
@@ -28,7 +28,7 @@
   const MODE = () => S.match || 'stack';           // older saved sessions keep the paddle stack
   const STACK = () => MODE() === 'stack', MANUAL = () => MODE() === 'manual', KOTC = () => MODE() === 'kotc';
   const reorder = () => { if (STACK()) S.line = OP.order(fake(), S.line); };
-  const mopts = () => ({ mode: MANUAL() || KOTC() ? 'fair' : MODE(), need: need(), hist: S.hist || (S.hist = { p: {}, o: {} }), seed: S.seed || 1 });
+  const mopts = () => ({ mode: MANUAL() || KOTC() ? 'fair' : MODE(), need: need(), hist: S.hist || (S.hist = { p: {}, o: {} }), seed: S.seed || 1, pairs: S.pairs || null });
   function takeGroup(ids) {   // remove these players from the line, in this order
     const g = ids.map((id) => S.line.find((e) => e.id === id)).filter(Boolean);
     S.line = S.line.filter((e) => !ids.includes(e.id));
@@ -222,11 +222,45 @@
     return '<thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>PD</th></tr></thead><tbody>' + rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + r.w + '</td><td>' + r.l + '</td><td>' + (r.pd > 0 ? '+' : '') + r.pd + '</td></tr>').join('') + '</tbody>';
   }
 
+  /* ---------- live board: this device publishes the courts; TVs (board.html) and players' phones follow ---------- */
+  var pushT = null, waitSince = {};
+  const pl = (e) => ({ n: e.name, r: e.rid || null, m: e.mid || null });
+  function nextBlocks() {
+    if (isTour()) return [];
+    const nd = need(), out = [];
+    if (STACK()) { for (let i = 0; i + nd <= S.line.length && out.length < 3; i += nd) out.push(S.line.slice(i, i + nd)); }
+    else PBMatch.preview(S.line, mopts(), 3).forEach((g) => out.push(g));
+    return out;
+  }
+  function boardState() {
+    const now = Date.now(), line = STACK() ? S.line : PBMatch.priority(S.line);
+    line.forEach((e) => { if (!waitSince[e.id]) waitSince[e.id] = now; }); Object.keys(waitSince).forEach((id) => { if (!S.line.some((e) => e.id === id)) delete waitSince[id]; });
+    const ev = EV && EV.ev;
+    return { v: 1, at: now, phase: S.phase, name: S.name || (ev && ev.title) || 'Open play', club: BRAND && ev ? ev.club : null, logo: BRAND && ev ? ev.logo_url : null, color: BRAND && ev ? ev.color : null,
+      mode: MODE(), to: S.to, endsAt: S.endsAt || 0, games: S.games, voice: S.voice !== false,
+      courts: Array.from({ length: S.courts }, (_, k) => { const s = S.slots[k]; if (!s) return null; const [A, B] = sides(groupOf(s)); return { no: s.no, at: s.at, label: s.label || null, a: A.map(pl), b: B.map(pl) }; }),
+      next: nextBlocks().map((g) => { const [A, B] = sides(g); return { a: A.map(pl), b: B.map(pl) }; }),
+      line: S.phase === 'run' && !isTour() ? line.slice(0, 60).map((e) => Object.assign(pl(e), { g: (e.w || 0) + (e.l || 0), s: waitSince[e.id] })) : S.line.slice(0, 60).map(pl),
+      rest: S.rest.map(pl), stand: S.phase === 'setup' ? [] : standings().slice(0, 10).map((r) => ({ n: r.name, w: r.w, l: r.l })),
+      join: ev ? location.origin + '/play/' + ev.slug : null };
+  }
+  async function ensureBoard() {
+    if (S.board) return S.board;
+    if (!window.PBAuth || !PBAuth.client) return null;
+    try { const { data } = await PBAuth.client.rpc('dk_op_board_new', { p_event: EV ? EV.ev.id : null }); if (data && data.id) { S.board = data; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} return data; } } catch (e) {}
+    return null;
+  }
+  function pushSoon() { clearTimeout(pushT); if (S.phase === 'setup' && !S.board) return; pushT = setTimeout(pushNow, 600); }
+  async function pushNow() {
+    const b = await ensureBoard(); if (!b) return;
+    try { const { error } = await PBAuth.client.rpc('dk_op_board_push', { p_id: b.id, p_secret: b.secret, p_state: boardState(), p_event: EV ? EV.ev.id : null }); if (error && /NO_BOARD/.test(error.message)) { S.board = null; } } catch (e) {}
+  }
+
   /* ---------- plan limit (free: 2 courts) + online session players ---------- */
-  let LIM = 2, PLIM = 16, EV = null;
+  let LIM = 2, PLIM = 16, EV = null, BRAND = false, pairing = null;
   async function loadPlan() {
     if (!PBAuth.user) { LIM = 2; PLIM = 16; planNote(false); render(); return; }
-    try { const { data } = await PBAuth.client.rpc('dk_op_plan'); LIM = data ? (data.courts || MAXC) : 2; PLIM = data ? data.players : 16; } catch (e) { LIM = 2; PLIM = 16; }
+    try { const { data } = await PBAuth.client.rpc('dk_op_plan'); LIM = data ? (data.courts || MAXC) : 2; PLIM = data ? data.players : 16; BRAND = !!(data && data.branding); } catch (e) { LIM = 2; PLIM = 16; }
     if (S.phase === 'setup' && S.courts > LIM) { S.courts = LIM; save(); }
     planNote(false); render();
   }
@@ -239,7 +273,7 @@
   async function loadEvent() {
     const id = new URLSearchParams(location.search).get('event'); if (!id || !PBAuth.user) return;
     const sb = PBAuth.client;
-    const [{ data: ev }, { data: regs }] = await Promise.all([sb.from('dk_op_events').select('id,title,courts,slug,organizer').eq('id', id).maybeSingle(), sb.from('dk_op_regs').select('id,member_id,name,status,checked_in_at').eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false })]);
+    const [{ data: ev }, { data: regs }] = await Promise.all([sb.from('dk_op_events').select('id,title,courts,slug,organizer,club,logo_url,color').eq('id', id).maybeSingle(), sb.from('dk_op_regs').select('id,member_id,name,status,checked_in_at').eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false })]);
     if (!ev || ev.organizer !== PBAuth.user.id) return;
     EV = { ev, regs: regs || [] };
     if (S.phase === 'setup') { if (!S.name) S.name = ev.title.slice(0, 40); if (S.courts !== Math.min(ev.courts, LIM, MAXC)) S.courts = Math.min(ev.courts, LIM, MAXC); save(); render(); }
@@ -253,7 +287,7 @@
     box.innerHTML = '<div><b>' + esc(EV.ev.title) + '</b><span>' + ci.length + ' checked in · ' + all.length + ' confirmed online</span></div>'
       + '<button type="button" class="op-btn" id="evIn"' + (ci.length ? '' : ' disabled') + '>Add checked-in (' + ci.length + ')</button><button type="button" class="op-btn ghost" id="evAll"' + (all.length ? '' : ' disabled') + '>Add all confirmed</button>'
       + '<a class="op-link" href="/play/?e=' + EV.ev.id + '">Registrations ›</a>';
-    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name })) n++; } else n += addNames(r.name, S.phase === 'run'); }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
+    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name })) n++; } else n += addNames(r.name, S.phase === 'run'); const en = everyone().find((x) => (r.member_id ? x.mid === r.member_id : x.name === clean(r.name))); if (en) en.rid = r.id; }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
     $('evIn').onclick = () => add(ci); $('evAll').onclick = () => add(all);
   }
   setInterval(() => { if (EV && S.phase !== 'done' && !document.hidden) loadEvent(); }, 30000);
@@ -294,7 +328,7 @@
       S.slots = Array.from({ length: S.courts }, () => null); S.games = 0; S.log = [];
       tFill(); return;
     }
-    S.tour = null;
+    S.tour = null; S.pairs = S.pairs || {};
     S.phase = 'run'; S.startedAt = Date.now(); S.endsAt = S.minutes ? S.startedAt + S.minutes * 60000 : 0;
     S.slots = Array.from({ length: S.courts }, () => null); S.games = 0; S.log = [];
     reorder(); fillCourts();
@@ -306,6 +340,16 @@
     const e = everyone().find((x) => x.id === b.dataset.id); if (!e) return false;
     if (b.dataset.act === 'lv') { step(() => { e.lv = ((e.lv || 0) + 1) % 5; }); return true; }
     if (b.dataset.act === 'gd') { step(() => { e.gd = e.gd === 'M' ? 'F' : e.gd === 'F' ? undefined : 'M'; }); return true; }
+    if (b.dataset.act === 'pair') {
+      S.pairs = S.pairs || {};
+      const cur = S.pairs[e.id];
+      if (cur) { step(() => { delete S.pairs[cur]; delete S.pairs[e.id]; }); toast('Unpaired'); return true; }
+      if (!pairing || pairing === e.id) { pairing = pairing === e.id ? null : e.id; render(); if (pairing) toast('Now tap 🔗 on ' + e.name.split(' ')[0] + '’s partner'); return true; }
+      const a = pairing; pairing = null;
+      step(() => { [a, e.id].forEach((x) => { const o = S.pairs[x]; if (o) delete S.pairs[o]; }); S.pairs[a] = e.id; S.pairs[e.id] = a; });
+      const ma = everyone().find((x) => x.id === a); toast((ma ? ma.name : '') + ' & ' + e.name + ' will play together');
+      return true;
+    }
     return false;
   }
   $('opLine').addEventListener('click', (e) => {
@@ -453,17 +497,31 @@
   };
   $('opEnd').onclick = () => { if (confirm('End the session now? Games in progress are not counted.')) step(endSession); };
   $('opTv').onclick = () => {
+    if (document.body.classList.contains('tv')) return tvHere();
+    let m = $('tvModal');
+    if (!m) { m = document.createElement('div'); m.id = 'tvModal'; m.className = 'op-modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-tv=close]')) m.classList.add('hidden'); if (e.target.closest('[data-tv=here]')) { m.classList.add('hidden'); tvHere(); } }); }
+    m.classList.remove('hidden');
+    m.innerHTML = '<div class="op-card op-tvm"><div class="op-row"><h2 class="op-h">TV court board</h2><button type="button" class="op-x" data-tv="close" aria-label="Close">✕</button></div><div class="op-tvm-b"><div class="op-qr-img" id="tvQr"></div><div><p class="op-note">Open this on the TV, a laptop or a tablet at the courts. It updates live and calls each game out loud.</p><b class="op-tvm-link" id="tvLink">Connecting…</b><p class="op-note sm">Players who registered online also see “You’re up on Court 2” on their phones.</p></div></div>'
+      + '<div class="op-btns"><a class="op-btn" id="tvOpen" target="_blank" rel="noopener">Open TV board</a><button type="button" class="op-btn ghost" data-tv="here">Show on this screen</button></div></div>';
+    ensureBoard().then((b) => {
+      if (!b) { $('tvLink').textContent = 'Needs an internet connection'; return; }
+      const url = location.origin + '/board.html?c=' + b.id;
+      $('tvLink').textContent = url.replace(/^https?:\/\//, ''); $('tvOpen').href = url; pushNow();
+      PBCommon.loadScript(PBCommon.LIBS.qr).then(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('tvQr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }).catch(() => {});
+    });
+  };
+  function tvHere() {
     const on = !document.body.classList.contains('tv'); document.body.classList.toggle('tv', on);
     $('opTv').textContent = on ? 'Exit TV board' : 'TV board';
     if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
     if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     render();
   };
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('tv')) $('opTv').click(); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('tv')) tvHere(); });
   $('doneNew').onclick = () => {
     const players = standings().map((p) => p.name);
     const keep = confirm('Start a new session with the same ' + players.length + ' players checked in?');
-    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair, match: S.match || 'fair' }); if (keep) { addNames(players.join('\n')); } });
+    step(() => { S = fresh({ name: S.name, courts: S.courts, mode: S.mode, mix: S.mix, minutes: S.minutes, to: S.to, type: S.type, tfmt: S.tfmt, tpair: S.tpair, match: S.match || 'fair', board: S.board }); if (keep) { addNames(players.join('\n')); } });
     qrFor = ''; ensureOnline();
   };
   $('doneCopy').onclick = () => {
@@ -549,7 +607,12 @@
   const tag = (e, full) => (e.mid ? '<em class="op-mb" title="DinkyKong member · ranked' + (e.rt ? ' · rating ' + e.rt : '') + '">★' + (e.rt && full ? ' ' + e.rt : '') + '</em>' : '<em class="op-gs" title="Guest · not ranked">guest</em>');
   const LVN = ['–', 'B', 'I', 'A', 'P'], LVT = ['Set level', 'Beginner', 'Intermediate', 'Advanced', 'Pro'];
   const tags = (e) => '<button type="button" class="op-tg lv' + (e.lv || 0) + '" data-act="lv" data-id="' + e.id + '" title="' + LVT[e.lv || 0] + (e.rt ? ' · members use their rating' : '') + '">' + LVN[e.lv || 0] + '</button>'
-    + (MODE() === 'mixed' ? '<button type="button" class="op-tg gd" data-act="gd" data-id="' + e.id + '" title="Man / woman">' + (e.gd === 'M' ? '♂' : e.gd === 'F' ? '♀' : '?') + '</button>' : '');
+    + (MODE() === 'mixed' ? '<button type="button" class="op-tg gd" data-act="gd" data-id="' + e.id + '" title="Man / woman">' + (e.gd === 'M' ? '♂' : e.gd === 'F' ? '♀' : '?') + '</button>' : '')
+    + (need() === 4 && !STACK() ? pairTag(e) : '');
+  function pairTag(e) {
+    const m = S.pairs && S.pairs[e.id], mate = m && everyone().find((x) => x.id === m);
+    return '<button type="button" class="op-tg pr' + (mate ? ' on' : pairing === e.id ? ' wait' : '') + '" data-act="pair" data-id="' + e.id + '" title="' + (mate ? 'Plays with ' + esc(mate.name) + ' — tap to unpair' : 'Play together: tap here, then tap the partner') + '">🔗' + (mate ? '<span>' + esc(firstName(mate.name)) + '</span>' : '') + '</button>';
+  }
   const rec = (e) => tag(e) + (e.gp ? '<small>' + (e.w || 0) + '–' + (e.l || 0) + '</small>' : '<small class="new">NEW</small>');
   function segOn(id, v) { document.querySelectorAll('#' + id + ' button').forEach((b) => b.classList.toggle('on', String(b.dataset.v) === String(v))); }
 
@@ -637,7 +700,7 @@
     $('lnCount').textContent = S.line.length ? S.line.length + ' waiting' : '';
     const shown = STACK() ? S.line : PBMatch.priority(S.line);
     $('opLine').innerHTML = shown.map((e, i) => '<li><span class="op-n">' + (i + 1) + '</span><b>' + esc(e.name) + '</b>' + rec(e) + tags(e)
-      + '<button type="button" class="op-x txt" data-act="rest" data-id="' + e.id + '" title="Sit out (water break, injury…)">Sit out</button>'
+      + '<button type="button" class="op-x txt" data-act="rest" data-id="' + e.id + '" title="Sit out (water break, injury…)">Rest</button>'
       + '<button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('') || '<li class="op-empty">Nobody waiting.</li>';
     $('opRestWrap').classList.toggle('hidden', !S.rest.length);
     $('opRest').innerHTML = S.rest.map((e) => '<li><b>' + esc(e.name) + '</b>' + rec(e) + '<button type="button" class="op-x txt" data-act="back" data-id="' + e.id + '">Back in</button><button type="button" class="op-x" data-act="del" data-id="' + e.id + '" aria-label="Remove ' + esc(e.name) + '">✕</button></li>').join('');
@@ -676,5 +739,6 @@
   ensureOnline();
   if (window.PBAuth && PBAuth.enabled) PBAuth.init().then(() => { const mine = () => { if (S.on && !S.on.host && PBAuth.user) PBRank.claim(S.on.code).then(poll).catch(() => {}); }; mine(); PBAuth.onChange(() => { mine(); poll(); loadPlan(); }); loadPlan(); loadEvent(); }).catch(() => {});
   PBCommon.keepAwake && PBCommon.keepAwake();
+  setInterval(() => { if (S.phase === 'run' && !document.hidden) pushSoon(); }, 60000);
   PBCommon.registerSW && PBCommon.registerSW();
 })();
