@@ -50,6 +50,31 @@
     return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   }
 
+  // a face photo: centre square, 400 px, ≤ 200 KB. Signed-in people upload to their own folder; guests to the open play's folder
+  async function squareFace(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = url; });
+      const s0 = Math.min(img.naturalWidth, img.naturalHeight); let side = Math.min(400, s0);
+      for (let pass = 0; pass < 5; pass++) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = side; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+        g.drawImage(img, (img.naturalWidth - s0) / 2, (img.naturalHeight - s0) / 2, s0, s0, 0, 0, side, side);
+        for (const q of [0.84, 0.72, 0.6]) { let b = await toBlob(cv, 'image/webp', q); if (b && b.type !== 'image/webp') b = await toBlob(cv, 'image/jpeg', q); if (b && b.size <= MAXB) return b; }
+        side = Math.round(side * 0.8);
+      }
+      throw new Error('image');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function uploadFace(file, code) {
+    const blob = await squareFace(file);
+    const path = (me ? me.id + '/avatar-' : 'op-guest/' + code + '/face-') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (blob.type === 'image/jpeg' ? '.jpg' : '.webp');
+    const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/webp', upsert: false, cacheControl: '31536000' });
+    if (error) throw error;
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+  const pickFile = () => new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => res(i.files && i.files[0]); i.click(); });
+  const guestSaved = () => { try { return JSON.parse(localStorage.getItem('dk.op.guest')) || {}; } catch (e) { return {}; } };
+
   /* ---------- court links ---------- */
   async function loadCourts() {
     const [{ data }, { data: vs }] = await Promise.all([sb.from('dk_courts').select('id,name,town,url,badge,color,active,logo_url').order('sort').order('id'), sb.from('dk_venues').select('slug,name,address,logo_url,color,trial_until,paid_until,published,featured,verified').eq('featured', true).limit(40)]);
@@ -246,34 +271,54 @@
     if (!info) { toast('That code has ended or is not valid'); return; }
     if (info.status !== 'open') { toast('That session has ended'); return; }
     if (info.kind !== 'open') { setPending(x); needMember(); toast('Sign in to join this ranked match'); return; }
-    const G = 'dk.op.guest'; let saved = {}; try { saved = JSON.parse(localStorage.getItem(G)) || {}; } catch (e) {}
-    let av = saved.av || 0;
+    const G = 'dk.op.guest'; const saved = guestSaved();
+    let av = saved.av || 0, pic = saved.pic || null;
     const nm0 = saved.name || (me && me.user_metadata && me.user_metadata.full_name ? String(me.user_metadata.full_name).split(' ')[0] : '');
     const b = $('psBody'); b.onclick = null; b.onsubmit = null; viewPost = null; albumOf = null; sheet.classList.remove('hidden');
     const title = '<div class="gj-h"><img src="icons/dinkykong-logo.png" alt=""><div><small>OPEN PLAY</small><b>' + esc(info.name || 'Open play') + '</b>' + (info.host ? '<span>host @' + esc(info.host.handle) + '</span>' : '') + '</div></div>';
     const form = () => {
       b.innerHTML = '<form class="gj" id="gjForm">' + title
         + '<label class="gj-l">Your name<input id="gjName" data-nocaps maxlength="24" autocomplete="given-name" placeholder="e.g. Marco" value="' + esc(nm0) + '" required></label>'
-        + '<div class="gj-l">Pick your avatar</div><div class="gj-av">' + PBRank.AVATARS.map((u, i) => '<button type="button" data-av="' + (i + 1) + '"' + (av === i + 1 ? ' class="on"' : '') + ' aria-label="Avatar ' + (i + 1) + '"><img src="' + u + '" alt=""></button>').join('') + '</div>'
+        + '<div class="gj-l">Upload your photo or pick an avatar</div><div class="gj-av">'
+        + '<button type="button" data-av="pic" class="gj-pic' + (pic ? ' has' + (!av ? ' on' : '') : '') + '" aria-label="Upload my photo">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '') + '<span>📷<b>' + (pic ? 'Change' : 'My photo') + '</b></span></button>'
+        + PBRank.AVATARS.map((u, i) => '<button type="button" data-av="' + (i + 1) + '"' + (av === i + 1 ? ' class="on"' : '') + ' aria-label="Avatar ' + (i + 1) + '"><img src="' + u + '" alt=""></button>').join('') + '</div>'
+        + '<p class="gj-f gj-hint">' + (me ? 'Your photo is also saved to your DinkyKong profile.' : 'Your photo is kept for your DinkyKong profile when you sign up.') + '</p>'
         + '<button class="hm-btn gj-go" id="gjGo" type="submit">Join the line</button>'
         + '<p class="gj-f">Have a DinkyKong account? <button type="button" class="gj-link" id="gjSign">' + (me ? 'Make my player profile' : 'Sign in') + '</button> to use your own photo and get ranked.</p></form>';
-      b.querySelector('.gj-av').onclick = (e) => { const t = e.target.closest('button[data-av]'); if (!t) return; av = +t.dataset.av; b.querySelectorAll('.gj-av button').forEach((y) => y.classList.toggle('on', y === t)); };
+      b.querySelector('.gj-av').onclick = async (e) => {
+        const t = e.target.closest('button[data-av]'); if (!t) return;
+        if (t.dataset.av === 'pic') {
+          if (pic && !t.classList.contains('on') && !e.target.closest('span')) { av = 0; b.querySelectorAll('.gj-av button').forEach((y) => y.classList.toggle('on', y === t)); return; }
+          const f = await pickFile(); if (!f) return;
+          t.classList.add('busy');
+          try {
+            pic = await uploadFace(f, x.join);
+            if (me && member) { const r = await sb.from('dk_members').update({ avatar_url: pic, updated_at: new Date().toISOString() }).eq('id', me.id).select().single(); if (!r.error) member = r.data; }
+            try { localStorage.setItem(G, JSON.stringify(Object.assign(guestSaved(), { pic }))); } catch (e2) {}
+            av = 0; t.className = 'gj-pic has on'; t.innerHTML = '<img src="' + esc(pic) + '" alt=""><span>📷<b>Change</b></span>';
+            b.querySelectorAll('.gj-av button').forEach((y) => y.classList.toggle('on', y === t));
+          } catch (err) { t.classList.remove('busy'); toast('Could not upload that photo'); }
+          return;
+        }
+        av = +t.dataset.av; b.querySelectorAll('.gj-av button').forEach((y) => y.classList.toggle('on', y === t));
+      };
       $('gjSign').onclick = () => { closeSheet(); setPending(Object.assign({ member: 1 }, x)); needMember(); };
       $('gjForm').onsubmit = async (e) => {
         e.preventDefault();
         const name = $('gjName').value.trim();
         if (!name) { $('gjName').focus(); return; }
-        if (!av) { toast('Pick your avatar'); b.querySelector('.gj-av').classList.add('flash'); setTimeout(() => b.querySelector('.gj-av').classList.remove('flash'), 900); return; }
+        const usePic = !av && pic;
+        if (!av && !usePic) { toast('Upload a photo or pick an avatar'); b.querySelector('.gj-av').classList.add('flash'); setTimeout(() => b.querySelector('.gj-av').classList.remove('flash'), 900); return; }
         $('gjGo').disabled = true;
         try {
-          const r = await PBRank.guestJoin(x.join, name, av);
-          try { localStorage.setItem(G, JSON.stringify({ name, av })); } catch (e2) {}
+          const r = await PBRank.guestJoin(x.join, name, av || (1 + (name.length % 6)), usePic ? pic : null);
+          try { localStorage.setItem(G, JSON.stringify({ name, av, pic })); } catch (e2) {}
           done(r);
         } catch (err) { $('gjGo').disabled = false; toast(PBRank.msg(err)); }
       };
     };
     const done = (r) => {
-      b.innerHTML = '<div class="gj gj-ok">' + title + '<img class="gj-me" src="' + PBRank.AVATARS[(r.av || av) - 1] + '" alt=""><h3>' + esc(r.name) + '</h3><p>You’re checked in. Watch the court screen — your name and avatar show up when you’re called to a court.</p>'
+      b.innerHTML = '<div class="gj gj-ok">' + title + '<img class="gj-me" src="' + esc(r.pic || PBRank.AVATARS[(r.av || av || 1) - 1]) + '" alt=""><h3>' + esc(r.name) + '</h3><p>You’re checked in. Watch the court screen — your name and avatar show up when you’re called to a court.</p>'
         + '<div class="hm-row"><button type="button" class="hm-btn" id="gjOk">Done</button><button type="button" class="hm-btn ghost" id="gjEdit">Change name / avatar</button></div>'
         + '<button type="button" class="gj-link gj-leave" id="gjLeave">Leave this open play</button></div>';
       $('gjOk').onclick = () => closeSheet();
@@ -293,10 +338,21 @@
     b.innerHTML = '<div class="rk-consent"><h3>★ Ranked game</h3>'
       + (x.slot ? '<div class="rk-c-spot"><b>P' + x.slot + '</b><span>' + (x.slot <= 2 ? 'Left team' : 'Right team') + (info.mode === 'S' ? ' · singles' : ' · doubles') + (info.name ? '<br><small>' + esc(info.name) + '</small>' : '') + '</span></div>'
         : '<div class="rk-c-spot"><span><b style="font-size:20px">' + esc(info.name || (match ? 'Scoreboard match' : 'Open play')) + '</b><br><small>' + (match ? 'Scoreboard match' : 'Open play') + (info.host ? ' · host @' + esc(info.host.handle) : '') + '</small></span></div>')
+      + (!match ? '<div class="gj-mine"><img id="rkPicI" src="' + esc((member && member.avatar_url) || 'icons/av/av1.webp') + '" alt="" referrerpolicy="no-referrer"><span>This photo shows on the courts and TV board.</span><button type="button" class="gj-link" id="rkPic">Change photo</button></div>' : '')
       + '<p>This is a <b>ranking recording</b> game. By joining you agree that:</p><ul><li>the result of ' + (match ? 'this match' : 'every game you play in this session') + ' is recorded to your DinkyKong ranking (' + (info.mode === 'S' ? 'singles' : 'doubles') + '),</li><li>your name and rating are shown on the scoreboard and on DinkyKong,</li><li>wins raise your rating and losses lower it,</li><li>if every player has connected DUPR, the result is also sent to DUPR (about 30 minutes after the match).</li></ul>'
       + (taken ? '<p style="color:#ff9b8f">Spot P' + x.slot + ' is already taken by another player. If that is wrong, ask the scorer to free it.</p>' : '')
       + '<div class="hm-row"><button type="button" class="hm-btn" id="rkAgree">I agree, join</button><button type="button" class="hm-btn ghost" id="rkNo">Cancel</button></div></div>';
     $('rkNo').onclick = () => { closeSheet(); toast('Not joined'); };
+    if ($('rkPic')) $('rkPic').onclick = async () => {
+      const f = await pickFile(); if (!f) return;
+      $('rkPic').textContent = 'Uploading…';
+      try {
+        const url = await uploadFace(f, x.join);
+        const r = await sb.from('dk_members').update({ avatar_url: url, updated_at: new Date().toISOString() }).eq('id', me.id).select().single();
+        if (r.error) throw r.error; member = r.data; $('rkPicI').src = url; toast('Profile photo saved');
+      } catch (e) { toast('Could not upload that photo'); }
+      $('rkPic').textContent = 'Change photo';
+    };
     $('rkAgree').onclick = async () => {
       $('rkAgree').disabled = true;
       try {
@@ -405,7 +461,7 @@
     return '<form class="hm-card hm-form" id="pfForm"><b>' + (member ? 'Edit profile' : 'Create your player profile') + '</b>' +
       (me && me.email ? '<span class="hm-mail">Signed in as ✉ ' + esc(me.email) + '</span>' : '') +
       '<label class="hm-pic cover"><span>Featured photo</span><img id="pfCoverPrev" ' + (m.cover_url ? 'src="' + esc(m.cover_url) + '"' : 'class="hidden"') + ' alt=""><input type="file" id="pfCover" accept="image/*" hidden><i>Change</i></label>' +
-      '<label class="hm-pic av"><span>Profile photo</span><img id="pfAvPrev" src="' + esc(m.avatar_url || u.avatar_url || 'icons/icon-192.png') + '" alt="" referrerpolicy="no-referrer"><input type="file" id="pfAv" accept="image/*" hidden><i>Change</i></label>' +
+      '<label class="hm-pic av"><span>Profile photo</span><img id="pfAvPrev" src="' + esc(m.avatar_url || (!member && guestSaved().pic) || u.avatar_url || 'icons/icon-192.png') + '" alt="" referrerpolicy="no-referrer"><input type="file" id="pfAv" accept="image/*" hidden><i>Change</i></label>' +
       '<label class="hm-f"><span>Name</span><input id="pfName" maxlength="40" required value="' + esc(nm) + '"></label>' +
       '<label class="hm-f"><span>Username</span><input id="pfHandle" maxlength="20" required pattern="[a-z0-9_]{3,20}" value="' + esc(String(handle).toLowerCase()) + '" autocapitalize="none" spellcheck="false"><small>Lowercase only: a–z, 0–9 or _ (3–20)</small></label>' +
       '<label class="hm-f"><span>Home court</span><input id="pfCourt" maxlength="40" value="' + esc(m.home_court || '') + '" placeholder="e.g. YEPJO Courts"></label>' +
@@ -429,6 +485,7 @@
         if (!/^[a-z0-9_]{3,20}$/.test(row.handle)) throw new Error('handle');
         const rc = $('pfReclub').value.trim(); if (rc && !RECLUB_RE.test(rc)) throw new Error('reclub'); row.reclub_url = rc || null;
         if (pendingAv) row.avatar_url = await upload(pendingAv, 'avatar');
+        else if (!member && guestSaved().pic) row.avatar_url = guestSaved().pic;
         else if (!member && PBAuth.profile && PBAuth.profile.avatar_url) row.avatar_url = PBAuth.profile.avatar_url;
         if (pendingCover) row.cover_url = await upload(pendingCover, 'cover');
         const r = member ? await sb.from('dk_members').update(Object.assign(row, { updated_at: new Date().toISOString() })).eq('id', me.id).select().single()

@@ -209,3 +209,11 @@
 .pl-fs img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #0b1124; }
 .pl-fs img + img { margin-left: -6px; }
 .pl-up .pl-fs img { width: 26px; height: 26px; }
+.pl-avp { grid-template-columns: repeat(7, 1fr); }
+@media (max-width: 420px) { .pl-avp { grid-template-columns: repeat(4, 1fr); padding: 0; } }
+.pl-pic { position: relative; overflow: hidden; background: rgba(255,255,255,.06) !important; border: 2px dashed rgba(255,255,255,.3) !important; color: #fff; }
+.pl-pic.on { border: 3px solid var(--brand) !important; } .pl-pic.has { border-style: solid !important; }
+.pl-pic span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; line-height: 1; gap: 2px; }
+.pl-pic span b { font: 800 9px system-ui; letter-spacing: .05em; text-transform: uppercase; }
+.pl-pic.has span { inset: auto 0 0 0; height: 34%; font-size: 0; background: rgba(0,0,0,.6); }
+.pl-pic.busy { opacity: .5; }

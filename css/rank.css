@@ -116,3 +116,16 @@ label.tw-rank small { color: #aab3cc; font-size: 12.5px; line-height: 1.4; }
 .gj-ok p { margin: 0; font-size: 14px; line-height: 1.5; color: #cfd6f5; }
 .gj-leave { font-size: 13px; color: #ff9b8f; }
 .gj-h { padding-right: 54px; }
+.gj-av { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gj-pic { position: relative; overflow: hidden; background: rgba(255,255,255,.06) !important; border: 2px dashed rgba(255,255,255,.3) !important; color: #fff; }
+.gj-pic.on { border: 3px solid #39ff14 !important; }
+.gj-pic.has { border-style: solid !important; }
+.gj-pic span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; line-height: 1; gap: 3px; }
+.gj-pic span b { font: 800 10.5px var(--font-ui, system-ui); letter-spacing: .06em; text-transform: uppercase; }
+.gj-pic.has span { inset: auto 0 0 0; height: 34%; font-size: 0; background: rgba(0,0,0,.6); gap: 0; }
+.gj-pic.has span b { font-size: 9.5px; }
+.gj-pic.busy::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='14' fill='none' stroke='%2339ff14' stroke-width='4' stroke-dasharray='60 30'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 20 20' to='360 20 20' dur='.8s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/svg%3E") center / 40% no-repeat; }
+.gj-hint { font-size: 12px; margin-top: -4px; }
+.gj-mine { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 13px; color: #cfd6f5; }
+.gj-mine img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+.gj-mine span { flex: 1; }

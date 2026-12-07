@@ -70,13 +70,13 @@
     if (!g || !g.id || (S.gone || []).indexOf('g:' + g.id) >= 0) return false;
     const all = everyone();
     const had = all.find((e) => e.gid === g.id);
-    if (had) { if (had.av !== g.av) { had.av = g.av; return true; } return false; }
+    if (had) { if (had.av !== g.av || (had.pic || null) !== (g.pic || null)) { had.av = g.av; had.pic = g.pic || null; return true; } return false; }
     if (S.phase === 'done' || total() >= Math.min(MAXP, PLIM)) return false;
     const nm = clean(g.name); if (!nm) return false;
     const typed = all.find((e) => !e.mid && !e.gid && e.name === nm);
-    if (typed) { typed.gid = g.id; typed.av = g.av; return true; }
+    if (typed) { typed.gid = g.id; typed.av = g.av; typed.pic = g.pic || null; return true; }
     let name = nm; let n = 2; while (all.some((e) => e.name === name)) name = (nm.slice(0, 13) + ' ' + n++).slice(0, 16);
-    const e = { id: 'p' + (++S.seq), name, gid: g.id, av: g.av }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
+    const e = { id: 'p' + (++S.seq), name, gid: g.id, av: g.av, pic: g.pic || null }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
     S.line.push(e);
     if (S.phase === 'run') { reorder(); fillCourts(); }
     toast(name + ' checked in');
@@ -345,7 +345,7 @@
   }
   async function regsOf(sb, id) {
     const q = (cols) => sb.from('dk_op_regs').select(cols).eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false });
-    let r = await q('id,member_id,name,status,checked_in_at,av'); if (r.error) r = await q('id,member_id,name,status,checked_in_at');
+    const r = await q('id,member_id,name,status,checked_in_at,av,pic');
     const regs = r.data || [], ids = regs.filter((x) => x.member_id).map((x) => x.member_id);
     if (ids.length) { try { const { data: ms } = await sb.from('dk_members').select('id,avatar_url').in('id', ids); (ms || []).forEach((m) => regs.forEach((x) => { if (x.member_id === m.id) x.pic = m.avatar_url; })); } catch (e) {} }
     return { data: regs };
@@ -392,7 +392,7 @@
     box.innerHTML = '<div><b>' + esc(EV.ev.title) + '</b><span>' + ci.length + ' checked in · ' + all.length + ' confirmed online</span></div>'
       + '<button type="button" class="op-btn" id="evIn"' + (ci.length ? '' : ' disabled') + '>Add checked-in (' + ci.length + ')</button><button type="button" class="op-btn ghost" id="evAll"' + (all.length ? '' : ' disabled') + '>Add all confirmed</button>'
       + '<a class="op-link" href="/play/?e=' + EV.ev.id + '">Registrations ›</a>';
-    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name, avatar: r.pic || null })) n++; } else n += addNames(r.name, S.phase === 'run'); const en = everyone().find((x) => (r.member_id ? x.mid === r.member_id : x.name === clean(r.name))); if (en) { en.rid = r.id; if (!r.member_id && r.av) en.av = r.av; } }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
+    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name, avatar: r.pic || null })) n++; } else n += addNames(r.name, S.phase === 'run'); const en = everyone().find((x) => (r.member_id ? x.mid === r.member_id : x.name === clean(r.name))); if (en) { en.rid = r.id; if (!r.member_id && r.av) en.av = r.av; if (!r.member_id && r.pic) en.pic = r.pic; } }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
     $('evIn').onclick = () => add(ci); $('evAll').onclick = () => add(all);
   }
   setInterval(() => { if (EV && S.phase !== 'done' && !document.hidden) loadEvent(); }, 30000);

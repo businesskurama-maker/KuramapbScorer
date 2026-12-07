@@ -129,7 +129,7 @@
       const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'player').slice(0, 14);
       let r = null;
       for (let i = 0; i < 3; i++) {
-        r = await sb.from('dk_members').insert({ id: me.id, name, handle: base + '_' + Math.floor(1000 + Math.random() * 9000), avatar_url: (PBAuth.profile && PBAuth.profile.avatar_url) || null }).select('id,name,handle,avatar_url').single();
+        r = await sb.from('dk_members').insert({ id: me.id, name, handle: base + '_' + Math.floor(1000 + Math.random() * 9000), avatar_url: (() => { try { return (JSON.parse(localStorage.getItem('dk.op.guest')) || {}).pic || null; } catch (e) { return null; } })() || (PBAuth.profile && PBAuth.profile.avatar_url) || null }).select('id,name,handle,avatar_url').single();
         if (!r.error || !/handle/.test(r.error.message)) break;
       }
       if (r.error) { $('plPfGo').disabled = false; return toast(errMsg(r.error)); }
@@ -283,12 +283,12 @@
     const hasQr = !!(E.pay_qr_url || E.pay_number);
     let method = fee ? (hasQr ? 'qr' : 'venue') : 'free';
     const nm = (member && member.name) || '';
-    let pickAv = 0; try { pickAv = +(JSON.parse(localStorage.getItem('dk.op.guest')) || {}).av || 0; } catch (e) {}
+    let pickAv = 0, pic = null; try { const g0 = JSON.parse(localStorage.getItem('dk.op.guest')) || {}; pickAv = +g0.av || 0; pic = g0.pic || null; } catch (e) {}
     openSheet('reg', sheetHead(full ? 'Join the waitlist' : 'Register') + '<form class="bk-form" id="plRf">'
       + '<div class="bk-sh-sum"><div><b>' + esc(E.title) + '</b><span>' + dShort(E.starts_at) + ' · ' + tm(E.starts_at) + '</span></div><strong>' + (fee ? peso(E.fee) : 'Free') + '</strong></div>'
       + (me ? '' : '<p class="pl-signin-hint">Have a DinkyKong account? <button type="button" class="bk-link" id="plRfSign">Sign in</button> to keep your games and ratings. Or register as a guest:</p>')
       + '<label class="bk-f"><span>Name</span><input id="rfName" maxlength="40" required value="' + esc(nm) + '" autocomplete="name"></label>'
-      + (me ? '' : '<div class="bk-f"><span>Pick your avatar</span><div class="pl-avp" id="rfAv">' + [1, 2, 3, 4, 5, 6].map((n) => '<button type="button" data-av="' + n + '"' + (n === pickAv ? ' class="on"' : '') + ' aria-label="Avatar ' + n + '"><img src="/icons/av/av' + n + '.webp" alt=""></button>').join('') + '</div></div>')
+      + (me ? '' : '<div class="bk-f"><span>Upload your photo or pick an avatar</span><div class="pl-avp" id="rfAv"><button type="button" data-av="pic" class="pl-pic' + (pic ? ' has' + (!pickAv ? ' on' : '') : '') + '" aria-label="Upload my photo">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '') + '<span>📷<b>' + (pic ? 'Change' : 'Photo') + '</b></span></button>' + [1, 2, 3, 4, 5, 6].map((n) => '<button type="button" data-av="' + n + '"' + (n === pickAv ? ' class="on"' : '') + ' aria-label="Avatar ' + n + '"><img src="/icons/av/av' + n + '.webp" alt=""></button>').join('') + '</div></div>')
       + (me ? '' : '<label class="bk-f"><span>Mobile number</span><input id="rfPhone" maxlength="30" required inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></label>')
       + (fee && !full ? '<fieldset class="bk-pay"><legend>Payment</legend>'
         + (hasQr ? '<label class="bk-po"><input type="radio" name="rfPay" value="qr"' + (method === 'qr' ? ' checked' : '') + '><span><b>Pay now by QR</b><small>GCash, Maya or any bank app — then type the reference</small></span></label>' : '')
@@ -300,7 +300,24 @@
       + '<button type="submit" class="bk-btn wide" id="rfGo">' + (full ? 'Join waitlist' : fee ? 'Register' : 'Register — it’s free') + '</button>'
       + '<p class="bk-fine">Your name shows on the players list. Your number is shared only with the organizer.</p></form>');
     if (!me) $('plRfSign').onclick = () => PBAuth.signIn(location.pathname + location.search);
-    if (!me) $('rfAv').onclick = (e) => { const t = e.target.closest('button[data-av]'); if (!t) return; pickAv = +t.dataset.av; $('rfAv').querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === t)); };
+    const saveG = (o) => { try { localStorage.setItem('dk.op.guest', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('dk.op.guest') || '{}'), o))); } catch (e) {} };
+    if (!me) $('rfAv').onclick = async (e) => {
+      const t = e.target.closest('button[data-av]'); if (!t) return;
+      const sel = () => $('rfAv').querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === t));
+      if (t.dataset.av === 'pic') {
+        if (pic && !t.classList.contains('on') && !e.target.closest('span')) { pickAv = 0; sel(); return; }
+        const f = await new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => res(i.files && i.files[0]); i.click(); });
+        if (!f) return;
+        t.classList.add('busy');
+        try {
+          const blob = await PBMedia.shrink(f, 400, true);
+          pic = await PBMedia.upload(sb, 'op-guest/' + E.id, blob, 'face');
+          saveG({ pic }); pickAv = 0; t.className = 'pl-pic has on'; t.innerHTML = '<img src="' + esc(pic) + '" alt=""><span>📷<b>Change</b></span>'; sel();
+        } catch (err) { t.classList.remove('busy'); toast('Could not upload that photo'); }
+        return;
+      }
+      pickAv = +t.dataset.av; sel();
+    };
     sheet.querySelectorAll('input[name="rfPay"]').forEach((r) => { r.onchange = () => { method = r.value; $('rfQr').classList.toggle('hidden', method !== 'qr'); }; });
     $('plRf').onsubmit = async (e) => {
       e.preventDefault();
@@ -309,12 +326,12 @@
       const m = full ? (E.allow_venue_pay || !hasQr ? 'venue' : 'qr') : method;
       const ref = m === 'qr' && !full ? $('rfRef').value.trim() : null;
       if (m === 'qr' && !full && !ref) return toast(ERR.NEED_REF);
-      if (!me && !pickAv) { toast('Pick your avatar'); return; }
+      const usePic = !me && !pickAv && pic;
+      if (!me && !pickAv && !usePic) { toast('Upload a photo or pick an avatar'); return; }
       $('rfGo').disabled = true;
       const args = { p_event: E.id, p_name: name, p_phone: phone, p_method: full && m === 'qr' ? (E.allow_venue_pay ? 'venue' : 'qr') : m, p_ref: ref || (full && m === 'qr' ? 'WAITLIST' : null) };
-      let { data, error } = await sb.rpc('dk_op_register', me ? args : Object.assign({ p_av: pickAv }, args));
-      if (error && !me && /p_av|function|PGRST202/i.test((error.message || '') + (error.code || ''))) ({ data, error } = await sb.rpc('dk_op_register', args));
-      if (!me && pickAv) { try { localStorage.setItem('dk.op.guest', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('dk.op.guest') || '{}'), { name, av: pickAv }))); } catch (e) {} }
+      const { data, error } = await sb.rpc('dk_op_register', me ? args : Object.assign({ p_av: pickAv || (1 + (name.length % 6)), p_pic: usePic ? pic : null }, args));
+      if (!me) saveG({ name, av: pickAv, pic });
       $('rfGo').disabled = false;
       if (error) return toast(errMsg(error));
       if (data && data.token) addToken(data.token);
@@ -529,7 +546,7 @@
     const list = regs.filter((r) => rFilter === 'all' ? !['cancelled', 'rejected'].includes(r.status) : rFilter === 'in' ? r.checked_in_at && r.status === 'confirmed' : r.status === rFilter);
     const pill = (r) => r.status === 'confirmed' ? (r.checked_in_at ? '<i class="pl-pill live">Checked in</i>' : '<i class="pl-pill ok">Confirmed</i>') : r.status === 'pending' ? '<i class="pl-pill pend">To approve</i>' : r.status === 'waitlist' ? '<i class="pl-pill wait">Waitlist</i>' : '<i class="pl-pill bad">' + r.status + '</i>';
     const pay = (r) => r.method === 'qr' ? 'QR · ref <b>' + esc(r.pay_ref || '') + '</b>' : r.method === 'venue' ? 'Pays at venue' : r.method === 'walkin' ? 'Walk-in' : 'Free';
-    $('mRegs').innerHTML = list.length ? '<div class="pl-regs">' + list.map((r) => '<div class="pl-r" data-id="' + r.id + '"><span class="pl-av">' + avatar(r.m ? { name: r.name, avatar_url: r.m.avatar_url } : { name: r.name, av: r.av }) + '</span>'
+    $('mRegs').innerHTML = list.length ? '<div class="pl-regs">' + list.map((r) => '<div class="pl-r" data-id="' + r.id + '"><span class="pl-av">' + avatar(r.m ? { name: r.name, avatar_url: r.m.avatar_url } : { name: r.name, av: r.av, avatar_url: r.pic }) + '</span>'
       + '<div class="pl-r-t"><b>' + esc(r.name) + '</b><small>' + (r.m ? '@' + esc(r.m.handle) : 'Guest' + (r.phone ? ' · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '')) + ' · ' + pay(r) + (r.paid ? ' · <em>paid</em>' : '') + '</small></div>'
       + pill(r) + '<div class="pl-r-a">'
       + (r.status === 'pending' ? '<button type="button" class="bk-btn sm" data-a="' + (Number(M.fee) > 0 ? 'paid' : 'approve') + '">' + (Number(M.fee) > 0 && r.method === 'qr' ? 'Paid · approve' : Number(M.fee) > 0 ? 'Approve' : 'Approve') + '</button><button type="button" class="bk-btn ghost sm" data-a="reject" title="Reject">' + IC.x + '</button>' : '')

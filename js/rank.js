@@ -118,7 +118,7 @@
     end: (id, sec) => rpc('dk_op_end', { p_id: id, p_secret: sec || null }),
     // quick join without a DinkyKong account: a name + one of the 6 DK avatars (per-device token)
     guestToken: () => { try { let t = localStorage.getItem('dk.op.gtok'); if (!t) { t = secret(); localStorage.setItem('dk.op.gtok', t); } return t; } catch (e) { return secret(); } },
-    guestJoin: (code, name, av) => rpc('dk_op_guest_join', { p_code: code, p_name: name, p_av: av, p_token: window.PBRank.guestToken() }),
+    guestJoin: (code, name, av, pic) => rpc('dk_op_guest_join', { p_code: code, p_name: name, p_av: av, p_token: window.PBRank.guestToken(), p_pic: pic || null }),
     guestLeave: (code) => rpc('dk_op_guest_leave', { p_code: code, p_token: window.PBRank.guestToken() }),
     AVATARS: [1, 2, 3, 4, 5, 6].map((n) => '/icons/av/av' + n + '.webp'),
     rankOf: (member, kind) => rpc('dk_rank_of', { p_member: member, p_kind: kind })
