@@ -243,6 +243,17 @@
   .vx-empty.sm { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; padding: 6px 0; gap: 4px 10px; text-align: left; }
   .vx-empty.sm svg { width: 20px; height: 20px; margin: 0; color: var(--ok); } .vx-empty.sm span { flex-basis: 100%; padding-left: 30px; }
   .vx-hist { display: flex; flex-direction: column; }
+  .opx-gen { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .opx-gen label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+  .opx-gen label.w { flex: 1; min-width: 180px; }
+  .opx-gen select, .opx-gen input { height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--navy-900, #0b1020); color: var(--ink); padding: 0 10px; font: 600 14px system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+  .opx-gen input[type=number] { width: 80px; }
+  .opx-new { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(57,255,20,.4); background: rgba(57,255,20,.06); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .opx-new code { font: 700 15px ui-monospace, monospace; padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,.3); letter-spacing: .06em; }
+  .opx-vs { display: flex; flex-direction: column; margin-top: 10px; }
+  .opx-v { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .opx-v:first-child { border-top: 0; } .opx-v b { font-size: 14px; } .opx-v code { font: 700 13px ui-monospace, monospace; } .opx-v span { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 720px) { .opx-v { grid-template-columns: 1fr auto; } .opx-v > :nth-child(2), .opx-v > :nth-child(3) { grid-column: 1; } }
   .vx-vb { width: 16px; height: 16px; vertical-align: -2px; margin-left: 2px; }
   .vx-ver { grid-template-columns: auto minmax(0, 1.6fr) auto minmax(0, .7fr) auto; }
   .vx-ver .vx-pay-t span { white-space: normal; } .vx-ver .vx-pay-t a { color: var(--ball); }
@@ -268,7 +279,7 @@
   }
   @media (max-width: 560px) { .vx-card { padding: 14px; } .vx-kpi b { font-size: 28px; } }
   /* tabs */
-  .o-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--line); position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 15; }
+  .o-tabs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--line); position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 15; }
   .o-tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
   .o-tabs button svg { width: 18px; height: 18px; flex: none; }
   .o-tabs button.on { background: var(--ball); color: #071006; }
@@ -311,7 +322,8 @@
     .install-owner span { display: none; }
     .o-who { max-width: 44vw; padding: 0 10px; }
     .o-tabs { position: fixed; top: auto; left: 0; right: 0; bottom: 0; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; background: rgba(9,14,32,.97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-    .o-tabs { grid-template-columns: repeat(7, 1fr); }
+    .o-tabs { grid-template-columns: repeat(8, 1fr); }
+    .o-tabs button { font-size: 8.5px !important; letter-spacing: .04em !important; }
     .o-tabs button { flex-direction: column; gap: 3px; height: 54px; font-size: 9.5px; letter-spacing: .08em; border-radius: 12px; }
     .o-tabs button svg { width: 22px; height: 22px; }
     .o-tabs button.on { background: rgba(57,255,20,.12); color: var(--ball); }
@@ -556,6 +568,7 @@
       <button role="tab" data-view="trial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7V5h8v2M3 12h18"/></svg><span>LIVE codes</span></button>
       <button role="tab" data-view="bb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3.5 3.5 3.5 9.3 0 12.8M18.4 5.6c-3.5 3.5-3.5 9.3 0 12.8"/></svg><span>Basketball</span></button>
     <button role="tab" data-view="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg><span>Venues</span><i class="tab-badge zero" id="tabVen">0</i></button>
+    <button role="tab" data-view="opx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Open play</span><i class="tab-badge zero" id="tabOpx">0</i></button>
     <button role="tab" data-view="dupr"><img src="icons/dupr.webp" alt="" width="17" height="17" style="border-radius:4px"><span>DUPR</span><i class="tab-badge zero" id="tabDupr">0</i></button>
     </nav>
 
@@ -656,6 +669,34 @@
         <div id="venHist"></div>
       </div>
       <p class="vx-foot">Owners choose a package — 1 month, 3 months (3% off), 6 months (6% off) or 1 year (10% off) at ₱188 per court per month. <b>PayPal</b> payments are confirmed with PayPal and applied automatically. <b>InstaPay</b> payments wait here: check the last 6 digits of the reference in your bank app before approving. New venues get a 7-day trial; after expiry there is a 2-day grace period, then online booking closes. Only venues you mark <b>Featured</b> (and that are open) appear on the Home screen.</p>
+    </section>
+    <section class="o-view hidden vx" data-view="opx">
+      <div class="vx-head">
+        <div><h2>Open Play</h2><p>Organizers running sessions on DinkyKong · free up to 2 courts · <b>₱100</b> / court / day, <b>₱500</b> / week, <b>₱1,000</b> / month</p></div>
+        <a class="vx-btn ghost" href="/play/" target="_blank" rel="noopener">My sessions</a>
+      </div>
+      <div class="vx-kpis" id="opxKpis"></div>
+      <div class="vx-card">
+        <div class="vx-card-h"><h3>Pass payments to check</h3><span class="vx-count zero" id="opxPayCount">0</span></div>
+        <div id="opxPays" class="vx-pays"></div>
+      </div>
+      <div class="vx-card">
+        <div class="vx-card-h"><h3>Voucher codes</h3></div>
+        <p class="vx-muted" style="margin:-4px 0 10px">Give an organizer free access. Each code works once.</p>
+        <form class="opx-gen" id="opxGen">
+          <label><span>Length</span><select id="opxLen" data-nocaps><option value="1">1 day</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">3 months</option><option value="180">6 months</option><option value="365">1 year</option><option value="forever">Forever</option></select></label>
+          <label><span>Courts</span><select id="opxCourts" data-nocaps><option value="">Unlimited</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
+          <label><span>How many</span><input id="opxCount" type="number" min="1" max="50" value="1" data-nocaps></label>
+          <label class="w"><span>Note (who it’s for)</span><input id="opxNote" maxlength="120" placeholder="e.g. Tanauan PB Club" data-nocaps></label>
+          <button class="vx-btn" type="submit" id="opxGo">Create codes</button>
+        </form>
+        <div id="opxNew"></div>
+        <div id="opxVouchers" class="opx-vs"></div>
+      </div>
+      <div class="vx-card">
+        <div class="vx-card-h"><h3>Recent passes</h3></div>
+        <div id="opxHist" class="opx-vs"></div>
+      </div>
     </section>
     <section class="o-view hidden vx" data-view="dupr">
       <div class="vx-head">
@@ -888,6 +929,62 @@
   });
   document.addEventListener('click', (e) => { if (e.target.closest('.o-tabs [data-view="ven"]')) setTimeout(load, 50); });
   setTimeout(load, 2500); setInterval(load, 60000);
+})();
+</script>
+<script>
+/* Open Play: organizer pass payments (InstaPay) + voucher codes */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const day = (d) => new Date(d).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
+  const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : day(d); };
+  const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH');
+  const KIND = { day: 'Daily', week: 'Weekly', month: 'Monthly', trial: 'Free trial', voucher: 'Voucher' };
+  const kpi = (k, v, sub, tone) => '<div class="vx-kpi ' + (tone || '') + '"><small>' + k + '</small><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
+  const len = (v) => v.forever ? 'Forever' : v.days % 365 === 0 ? (v.days / 365) + ' year' + (v.days > 365 ? 's' : '') : v.days % 30 === 0 && v.days >= 30 ? (v.days / 30) + ' month' + (v.days > 30 ? 's' : '') : v.days + ' day' + (v.days > 1 ? 's' : '');
+  let busy = false;
+  async function load() {
+    if (busy || !window.PBAuth || !PBAuth.client || !PBAuth.user) return;
+    busy = true;
+    const { data, error } = await PBAuth.client.rpc('dk_admin_op');
+    busy = false;
+    if (error || !data) return;
+    const pend = data.passes.filter((p) => p.status === 'pending');
+    const tb = $('tabOpx'); tb.textContent = pend.length; tb.classList.toggle('zero', !pend.length);
+    $('opxPayCount').textContent = pend.length; $('opxPayCount').classList.toggle('zero', !pend.length);
+    const active = data.passes.filter((p) => p.status === 'approved' && (!p.ends_at || new Date(p.ends_at) > new Date()));
+    $('opxKpis').innerHTML = kpi('Sessions', data.events, 'last 30 days', 'ok') + kpi('Organizers', data.organizers, 'all time') + kpi('Active passes', active.length, active.filter((p) => p.kind === 'trial').length + ' on trial', 'trial') + kpi('Unused vouchers', data.vouchers.filter((v) => !v.redeemed_at).length, data.vouchers.length + ' made', 'warn');
+    $('opxPays').innerHTML = pend.length ? pend.map((p) => '<div class="vx-pay"><span class="vx-logo"><i style="background:#39ff14">' + esc((p.name || '?').slice(0, 1).toUpperCase()) + '</i></span>'
+      + '<div class="vx-pay-t"><b>' + esc(p.name) + '</b><span>@' + esc(p.handle) + ' · ' + ago(p.created_at) + '</span></div>'
+      + '<div class="vx-pay-t"><b>' + KIND[p.kind] + ' · ' + p.courts + ' court' + (p.courts > 1 ? 's' : '') + '</b><span>from ' + day(p.starts_at) + '</span></div>'
+      + '<div class="vx-pay-amt"><small>Ref ' + esc(p.reference) + '</small><b>' + peso(p.amount) + '</b></div>'
+      + '<div class="vx-pay-act"><button class="vx-btn ok" data-pok="' + p.id + '">Approve</button><button class="vx-btn ghost bad" data-pno="' + p.id + '">Reject</button></div></div>').join('')
+      : '<div class="vx-empty sm"><b>Nothing to check</b><span>Organizers pay by InstaPay from Open Play → Plan. Check the reference in your bank app, then approve.</span></div>';
+    $('opxVouchers').innerHTML = data.vouchers.slice(0, 60).map((v) => '<div class="opx-v"><code>' + esc(v.code) + '</code><span>' + len(v) + ' · ' + (v.courts ? v.courts + ' courts' : 'unlimited courts') + '</span><span>' + esc(v.note || '') + '</span>'
+      + (v.redeemed_at ? '<span class="vx-pill ok">Used by ' + esc(v.by || '?') + '</span>' : '<span class="vx-pill trial">Unused</span>') + '</div>').join('');
+    $('opxHist').innerHTML = data.passes.filter((p) => p.status !== 'pending').slice(0, 40).map((p) => '<div class="opx-v"><b>' + esc(p.name) + '</b><span>' + KIND[p.kind] + (p.kind === 'voucher' ? ' ' + esc(p.voucher_code || '') : '') + ' · ' + (p.courts ? p.courts + ' courts' : 'unlimited') + '</span><span>' + day(p.starts_at) + (p.ends_at ? ' – ' + day(p.ends_at) : ' · forever') + (p.amount > 0 ? ' · ' + peso(p.amount) : '') + '</span><span class="vx-pill ' + (p.status === 'approved' ? 'ok' : 'off') + '">' + p.status + '</span></div>').join('') || '<p class="vx-muted">No passes yet.</p>';
+  }
+  $('opxPays').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pok],[data-pno]'); if (!b) return;
+    const ok = !!b.dataset.pok; if (!confirm(ok ? 'Approve this pass? Check the reference in your bank app first.' : 'Reject this payment?')) return;
+    b.disabled = true;
+    const { error } = await PBAuth.client.rpc('dk_op_pass_review', { p_id: +(b.dataset.pok || b.dataset.pno), p_approve: ok });
+    if (error) alert('Could not update: ' + error.message);
+    load();
+  });
+  $('opxGen').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const lv = $('opxLen').value, forever = lv === 'forever', courts = $('opxCourts').value ? +$('opxCourts').value : null;
+    $('opxGo').disabled = true;
+    const { data, error } = await PBAuth.client.rpc('dk_op_voucher_create', { p_days: forever ? null : +lv, p_forever: forever, p_courts: courts, p_note: $('opxNote').value, p_count: Math.max(1, Math.min(50, +$('opxCount').value || 1)) });
+    $('opxGo').disabled = false;
+    if (error) return alert('Could not create codes: ' + error.message);
+    $('opxNew').innerHTML = '<div class="opx-new"><b>New codes:</b>' + data.map((c) => '<code>' + esc(c) + '</code>').join('') + '<button class="vx-btn sm ghost" type="button" id="opxCopy">Copy</button></div>';
+    $('opxCopy').onclick = async () => { try { await navigator.clipboard.writeText(data.join('\n')); $('opxCopy').textContent = 'Copied'; } catch (x) { prompt('Codes:', data.join(' ')); } };
+    $('opxNote').value = ''; load();
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest('.o-tabs [data-view="opx"]')) setTimeout(load, 50); });
+  setTimeout(load, 3000); setInterval(load, 60000);
 })();
 </script>
 <script>

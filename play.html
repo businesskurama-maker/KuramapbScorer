@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Play · DinkyKong</title>
+<meta name="description" content="Join a pickleball open play: see the details, register, pay the organizer and check in at the courts.">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/book.css">
+<link rel="stylesheet" href="/css/play.css">
+</head>
+<body class="bk pl">
+<header class="bk-top">
+  <a class="bk-brand" id="plBrand" href="/play/"><img id="plLogo" src="/icons/dk-badge.webp" alt=""><span id="plTitle">Open Play</span></a>
+  <span class="bk-sp"></span>
+  <a class="bk-chip ghost" href="/" id="plHome">DinkyKong</a>
+  <button class="bk-chip" id="plMe" type="button">Sign in</button>
+</header>
+
+<main class="bk-main" id="plMain">
+  <div class="bk-loading"><span></span>Loading…</div>
+</main>
+
+<footer class="bk-foot">
+  <a href="/" class="bk-powered"><img src="/icons/dk-badge.webp" alt="" width="28" height="28"><span>Powered by <b>DinkyKong.pro</b> by Chi Omega</span></a>
+</footer>
+
+<div class="bk-modal hidden" id="plModal" role="dialog" aria-modal="true"><div class="bk-sheet" id="plSheet"></div></div>
+<div class="bk-toast" id="plToast" role="status" aria-live="polite"></div>
+
+<script src="/js/config.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/media.js"></script>
+<script src="/js/play.js"></script>
+</body>
+</html>

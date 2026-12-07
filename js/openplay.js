@@ -38,7 +38,7 @@
     let added = 0, dup = 0;
     list.forEach((n) => {
       if (have.has(n)) { dup++; return; }
-      if (total() >= MAXP) return;
+      if (total() >= Math.min(MAXP, PLIM)) return;
       const e = { id: 'p' + (++S.seq), name: n }; e.ts = S.tc = Math.max(S.tc + 1, S.seq);
       S.line.push(e); have.add(n); added++;
     });
@@ -54,7 +54,7 @@
     if (!p || !p.id || (S.gone || []).indexOf(p.id) >= 0) return false;
     const all = everyone();
     if (all.some((e) => e.mid === p.id)) { all.forEach((e) => { if (e.mid === p.id) e.rt = S.mode === 'singles' ? p.rs : p.rd; }); return false; }
-    if (S.phase === 'done' || total() >= MAXP) return false;
+    if (S.phase === 'done' || total() >= Math.min(MAXP, PLIM)) return false;
     const nm = clean(p.name || p.handle);
     const guest = all.find((e) => !e.mid && e.name === nm);
     if (guest) { guest.mid = p.id; guest.rt = S.mode === 'singles' ? p.rs : p.rd; return true; }
@@ -193,12 +193,49 @@
     return '<thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>PD</th></tr></thead><tbody>' + rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + r.w + '</td><td>' + r.l + '</td><td>' + (r.pd > 0 ? '+' : '') + r.pd + '</td></tr>').join('') + '</tbody>';
   }
 
+  /* ---------- plan limit (free: 2 courts) + online session players ---------- */
+  let LIM = 2, PLIM = 16, EV = null;
+  async function loadPlan() {
+    if (!PBAuth.user) { LIM = 2; PLIM = 16; planNote(false); render(); return; }
+    try { const { data } = await PBAuth.client.rpc('dk_op_plan'); LIM = data ? (data.courts || MAXC) : 2; PLIM = data ? data.players : 16; } catch (e) { LIM = 2; PLIM = 16; }
+    if (S.phase === 'setup' && S.courts > LIM) { S.courts = LIM; save(); }
+    planNote(false); render();
+  }
+  function planNote(show) {
+    let n = $('sPlanNote');
+    if (!n) { n = document.createElement('p'); n.id = 'sPlanNote'; n.className = 'op-note op-plan'; $('sCourts').closest('.op-f').after(n); }
+    n.innerHTML = LIM >= MAXC ? '' : (LIM === 2 ? 'Free plan: up to 2 courts and 16 players.' : 'Your plan covers ' + LIM + ' courts.') + ' <a href="/play/?tab=plan">' + (PBAuth.user ? 'Start a free trial or get a pass →' : 'Sign in for a 7-day free trial →') + '</a>';
+    n.classList.toggle('hidden', !n.innerHTML); if (show) n.classList.add('flash');
+  }
+  async function loadEvent() {
+    const id = new URLSearchParams(location.search).get('event'); if (!id || !PBAuth.user) return;
+    const sb = PBAuth.client;
+    const [{ data: ev }, { data: regs }] = await Promise.all([sb.from('dk_op_events').select('id,title,courts,slug,organizer').eq('id', id).maybeSingle(), sb.from('dk_op_regs').select('id,member_id,name,status,checked_in_at').eq('event_id', id).eq('status', 'confirmed').order('checked_in_at', { ascending: true, nullsFirst: false })]);
+    if (!ev || ev.organizer !== PBAuth.user.id) return;
+    EV = { ev, regs: regs || [] };
+    if (S.phase === 'setup') { if (!S.name) S.name = ev.title.slice(0, 40); if (S.courts !== Math.min(ev.courts, LIM, MAXC)) S.courts = Math.min(ev.courts, LIM, MAXC); save(); render(); }
+    paintEvent();
+  }
+  function paintEvent() {
+    if (!EV) return;
+    let box = $('evBox');
+    if (!box) { box = document.createElement('div'); box.id = 'evBox'; box.className = 'op-ev'; $('qrBox').before(box); }
+    const ci = EV.regs.filter((r) => r.checked_in_at), all = EV.regs;
+    box.innerHTML = '<div><b>' + esc(EV.ev.title) + '</b><span>' + ci.length + ' checked in · ' + all.length + ' confirmed online</span></div>'
+      + '<button type="button" class="op-btn" id="evIn"' + (ci.length ? '' : ' disabled') + '>Add checked-in (' + ci.length + ')</button><button type="button" class="op-btn ghost" id="evAll"' + (all.length ? '' : ' disabled') + '>Add all confirmed</button>'
+      + '<a class="op-link" href="/play/?e=' + EV.ev.id + '">Registrations ›</a>';
+    const add = (list) => step(() => { let n = 0; list.forEach((r) => { if (r.member_id) { if (addMember({ id: r.member_id, name: r.name })) n++; } else n += addNames(r.name, S.phase === 'run'); }); toast(n ? n + ' player' + (n > 1 ? 's' : '') + ' added' : 'Everyone is already on the list'); });
+    $('evIn').onclick = () => add(ci); $('evAll').onclick = () => add(all);
+  }
+  setInterval(() => { if (EV && S.phase !== 'done' && !document.hidden) loadEvent(); }, 30000);
+
   /* ---------- setup ---------- */
   $('sCourts').innerHTML = Array.from({ length: MAXC }, (_, i) => '<button type="button" data-v="' + (i + 1) + '">' + (i + 1) + '</button>').join('');
   function seg(id, key, num) {
     $(id).addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const v = num ? +b.dataset.v : b.dataset.v;
+      if (key === 'courts' && v > LIM && v > S.courts) { planNote(true); toast(LIM === 2 ? 'Free plan: up to 2 courts — start a free trial for more' : 'Your plan covers ' + LIM + ' courts'); return; }
       if (S.phase === 'run' && key === 'courts') { step(() => setCourts(v)); return; }
       if (S.phase === 'run' && ['mode', 'type', 'tfmt', 'tpair'].indexOf(key) >= 0) return;
       if (key === 'mode') renameSoon();
@@ -406,7 +443,7 @@
 
   function render() {
     $('op').dataset.phase = S.phase;
-    segOn('sCourts', S.courts); segOn('sMode', S.mode); segOn('sMix', S.mix); segOn('sMin', S.minutes); segOn('sTo', S.to);
+    segOn('sCourts', S.courts); document.querySelectorAll('#sCourts button').forEach((b) => { const lk = +b.dataset.v > LIM; b.classList.toggle('lock', lk); b.title = lk ? 'Needs a trial or pass' : ''; }); segOn('sMode', S.mode); segOn('sMix', S.mix); segOn('sMin', S.minutes); segOn('sTo', S.to);
     const T = S.type === 'tour';
     segOn('sType', S.type || 'queue'); segOn('sFmt', S.tfmt || 'se'); segOn('sPair', S.tpair || 'balanced');
     $('sMixRow').classList.toggle('hidden', S.mode === 'singles' || T);
@@ -511,7 +548,7 @@
   if (S.phase === 'run' && S.slots.length !== S.courts) setCourts(S.courts);
   render();
   ensureOnline();
-  if (window.PBAuth && PBAuth.enabled) PBAuth.init().then(() => { const mine = () => { if (S.on && !S.on.host && PBAuth.user) PBRank.claim(S.on.code).then(poll).catch(() => {}); }; mine(); PBAuth.onChange(() => { mine(); poll(); }); }).catch(() => {});
+  if (window.PBAuth && PBAuth.enabled) PBAuth.init().then(() => { const mine = () => { if (S.on && !S.on.host && PBAuth.user) PBRank.claim(S.on.code).then(poll).catch(() => {}); }; mine(); PBAuth.onChange(() => { mine(); poll(); loadPlan(); }); loadPlan(); loadEvent(); }).catch(() => {});
   PBCommon.keepAwake && PBCommon.keepAwake();
   PBCommon.registerSW && PBCommon.registerSW();
 })();

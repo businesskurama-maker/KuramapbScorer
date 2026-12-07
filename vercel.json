@@ -1,7 +1,28 @@
 {
   "rewrites": [
-    { "source": "/book", "destination": "/book.html" },
-    { "source": "/book/", "destination": "/book.html" },
-    { "source": "/book/:slug", "destination": "/book.html" }
+    {
+      "source": "/book",
+      "destination": "/book.html"
+    },
+    {
+      "source": "/book/",
+      "destination": "/book.html"
+    },
+    {
+      "source": "/book/:slug",
+      "destination": "/book.html"
+    },
+    {
+      "source": "/play",
+      "destination": "/play.html"
+    },
+    {
+      "source": "/play/",
+      "destination": "/play.html"
+    },
+    {
+      "source": "/play/:slug",
+      "destination": "/play.html"
+    }
   ]
 }

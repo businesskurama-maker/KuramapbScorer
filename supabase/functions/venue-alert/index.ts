@@ -3,6 +3,7 @@
 //  { payment: id } → push to the DinkyKong owner (a court owner paid the monthly fee)
 //  { msg: id }     → push to the venue owner + staff devices (a player sent a chat message)
 //  { verify: venue } → push to the DinkyKong owner (a court owner asked for the Verified badge)
+//  { oppass: id }  → push to the DinkyKong owner (an open play organizer paid for a pass)
 // Each booking status / payment is announced once (claimed with an update), and only while it is fresh.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import webpush from 'npm:web-push@3.6.7';
@@ -12,7 +13,7 @@ const fmtH = (h: number) => { const s = h % 12 || 12; return s + (h < 12 || h ==
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false }, 405);
-  let body: { booking?: number; payment?: number; msg?: number; verify?: string } = {};
+  let body: { booking?: number; payment?: number; msg?: number; verify?: string; oppass?: number } = {};
   try { body = await req.json(); } catch { return json({ ok: false }, 400); }
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: cfg } = await sb.from('push_config').select('vapid_public,vapid_private,vapid_subject').eq('id', 1).single();
@@ -62,6 +63,12 @@ Deno.serve(async (req) => {
     const { data: s } = await sb.from('push_subscriptions').select('id,endpoint,p256dh,auth');
     subs = s || []; table = 'push_subscriptions';
     payload = JSON.stringify({ title: 'Verification request · ' + v.name, body: (v.address || '') + '\nTap to review in Venues.', url: '/owner/?tab=ven', tag: 'verify-' + body.verify });
+  } else if (body.oppass) {
+    const { data: p } = await sb.from('dk_op_passes').update({ notified_at: new Date().toISOString() }).eq('id', Number(body.oppass)).eq('status', 'pending').is('notified_at', null).gte('created_at', since).select('id,organizer,kind,courts,amount,reference').maybeSingle();
+    if (!p) return json({ ok: true, skipped: true });
+    const [{ data: m }, { data: s }] = await Promise.all([sb.from('dk_members').select('name').eq('id', p.organizer).maybeSingle(), sb.from('push_subscriptions').select('id,endpoint,p256dh,auth')]);
+    subs = s || []; table = 'push_subscriptions';
+    payload = JSON.stringify({ title: 'Open play pass · PHP ' + p.amount, body: (m?.name || 'An organizer') + ' · ' + p.courts + ' court' + (p.courts > 1 ? 's' : '') + ' · ' + p.kind + ' · ref …' + p.reference + '\nTap to check and approve.', url: '/owner/?tab=opx', tag: 'oppass-' + p.id });
   } else return json({ ok: false }, 400);
 
   let sent = 0;
