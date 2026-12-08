@@ -46,6 +46,10 @@
     const sat = ctx.createWaveShaper(); { const n = 2048, c = new Float32Array(n), k = 2; for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } sat.curve = c; sat.oversample = '4x'; }
     const trim = ctx.createGain(); trim.gain.value = .94;
     comp.connect(gain); gain.connect(sat); sat.connect(trim); trim.connect(ctx.destination); out = comp;
+    // Keep-alive: TVs (HDMI), soundbars and Bluetooth speakers put their audio to sleep after a few seconds of digital
+    // silence and need a moment to wake up — which swallowed the FIRST number of a score call. A far-below-hearing
+    // signal (≈ −72 dB at 30 Hz) keeps the output awake while the scoreboard is open.
+    try { const ka = ctx.createOscillator(), kg = ctx.createGain(); ka.type = 'sine'; ka.frequency.value = 30; kg.gain.value = .00025; ka.connect(kg); kg.connect(ctx.destination); ka.start(); } catch (e) {}
     ctx.onstatechange = () => listeners.forEach((f) => f());
     return ctx;
   }
@@ -135,8 +139,10 @@
   async function say(items) {
     const my = ++gen; stopAll();
     await withTimeout(load(), 8000); if (my !== gen) return;
+    const was = ctx && ctx.state === 'running';
     await wake(); if (my !== gen || !ctx) return;
-    let t = ctx.currentTime + .05;
+    // a little lead-in so the first word is never clipped (longer when the audio engine just woke up)
+    let t = ctx.currentTime + (was ? .12 : .4);
     for (const it of items) {
       if (my !== gen) return;
       if (typeof it === 'string') {
