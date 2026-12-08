@@ -25,10 +25,11 @@
 .dkg-h { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #dfe6f6; }
 .dkg-h small { font-weight: 600; letter-spacing: 0; text-transform: none; color: #7f8aa8; }
 .dkg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
-.dkg-grid button { position: relative; aspect-ratio: 1; border-radius: 50%; padding: 0; border: 3px solid transparent; background: #141c36; cursor: pointer; overflow: hidden; transition: transform .12s, border-color .12s; }
+.dkg-grid button { position: relative; aspect-ratio: 1; border-radius: 50%; padding: 0; border: 3px solid transparent; background: #141c36; cursor: pointer; overflow: visible; transition: transform .12s, border-color .12s; }
 .dkg-grid button img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 .dkg-grid button:hover { transform: scale(1.05); } .dkg-grid button.on { border-color: #39ff14; box-shadow: 0 0 0 3px rgba(57,255,20,.25); }
-.dkg-grid button.on::after { content: '✓'; position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-radius: 50%; background: #39ff14; color: #041400; font: 900 13px/22px system-ui; text-align: center; }
+.dkg-grid button.on::after { content: '✓'; position: absolute; right: -6px; bottom: -6px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; background: #39ff14; color: #041400; font: 900 14px/26px system-ui; text-align: center; border: 3px solid #0c1329; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.dkg-grid { padding: 4px 6px 6px 2px; }
 .dkg-grid .dkg-up { font-size: 10.5px !important; text-transform: none; letter-spacing: 0; display: grid; place-items: center; border: 2px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.04); color: #fff; font-size: 11px; font-weight: 800; line-height: 1.2; text-align: center; }
 .dkg-grid .dkg-up span { display: block; font-size: 20px; margin-bottom: 2px; }
 .dkg-go { width: 100%; height: 54px; margin-top: 18px; border: 0; border-radius: 16px; background: linear-gradient(90deg, #39ff14, #22d3ee); color: #041400; font: inherit; font-size: 17px; font-weight: 900; cursor: pointer; }
