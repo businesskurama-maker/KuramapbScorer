@@ -311,7 +311,7 @@
         if (!av && !usePic) { toast('Upload a photo or pick an avatar'); b.querySelector('.gj-av').classList.add('flash'); setTimeout(() => b.querySelector('.gj-av').classList.remove('flash'), 900); return; }
         $('gjGo').disabled = true;
         try {
-          const r = await PBRank.guestJoin(x.join, name, av || (1 + (name.length % 6)), usePic ? pic : null);
+          const r = await PBRank.guestJoin(x.join, name, av || (1 + (name.length % 15)), usePic ? pic : null);
           try { localStorage.setItem(G, JSON.stringify({ name, av, pic })); } catch (e2) {}
           done(r);
         } catch (err) { $('gjGo').disabled = false; toast(PBRank.msg(err)); }

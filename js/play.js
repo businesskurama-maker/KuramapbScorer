@@ -71,7 +71,7 @@
   const qrLib = () => PBCommon.loadScript(PBCommon.LIBS.qr);
   const qrSvg = (text) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); };
   // members show their profile photo; everyone else the DK avatar they picked (or one given by name)
-  const dkAv = (p) => '/icons/av/av' + ((p && p.av >= 1 && p.av <= 6) ? p.av : ((String((p && p.name) || '').length % 6) + 1)) + '.webp';
+  const dkAv = (p) => '/icons/av/av' + ((p && p.av >= 1 && p.av <= 15) ? p.av : ((String((p && p.name) || '').length % 15) + 1)) + '.webp';
   const avatar = (p) => '<img src="' + esc(p && p.avatar_url ? p.avatar_url : dkAv(p)) + '" alt="" referrerpolicy="no-referrer">';
 
   /* ---------- boot ---------- */
@@ -290,7 +290,7 @@
       + '<div class="bk-sh-sum"><div><b>' + esc(E.title) + '</b><span>' + dShort(E.starts_at) + ' · ' + tm(E.starts_at) + '</span></div><strong>' + (fee ? peso(E.fee) : 'Free') + '</strong></div>'
       + (me ? '' : '<p class="pl-signin-hint">Have a DinkyKong account? <button type="button" class="bk-link" id="plRfSign">Sign in</button> to keep your games and ratings. Or register as a guest:</p>')
       + '<label class="bk-f"><span>Name</span><input id="rfName" maxlength="40" required value="' + esc(nm) + '" autocomplete="name"></label>'
-      + (me ? '' : '<div class="bk-f"><span>Upload your photo or pick an avatar</span><div class="pl-avp" id="rfAv"><button type="button" data-av="pic" class="pl-pic' + (pic ? ' has' + (!pickAv ? ' on' : '') : '') + '" aria-label="Upload my photo">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '') + '<span>📷<b>' + (pic ? 'Change' : 'Photo') + '</b></span></button>' + [1, 2, 3, 4, 5, 6].map((n) => '<button type="button" data-av="' + n + '"' + (n === pickAv ? ' class="on"' : '') + ' aria-label="Avatar ' + n + '"><img src="/icons/av/av' + n + '.webp" alt=""></button>').join('') + '</div></div>')
+      + (me ? '' : '<div class="bk-f"><span>Upload your photo or pick an avatar</span><div class="pl-avp" id="rfAv"><button type="button" data-av="pic" class="pl-pic' + (pic ? ' has' + (!pickAv ? ' on' : '') : '') + '" aria-label="Upload my photo">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '') + '<span>📷<b>' + (pic ? 'Change' : 'Photo') + '</b></span></button>' + Array.from({ length: 15 }, (_, i) => i + 1).map((n) => '<button type="button" data-av="' + n + '"' + (n === pickAv ? ' class="on"' : '') + ' aria-label="Avatar ' + n + '"><img src="/icons/av/av' + n + '.webp" alt=""></button>').join('') + '</div></div>')
       + (me ? '' : '<label class="bk-f"><span>Mobile number</span><input id="rfPhone" maxlength="30" required inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></label>')
       + (fee && !full ? '<fieldset class="bk-pay"><legend>Payment</legend>'
         + (hasQr ? '<label class="bk-po"><input type="radio" name="rfPay" value="qr"' + (method === 'qr' ? ' checked' : '') + '><span><b>Pay now by QR</b><small>GCash, Maya or any bank app — then type the reference</small></span></label>' : '')
@@ -332,7 +332,7 @@
       if (!me && !pickAv && !usePic) { toast('Upload a photo or pick an avatar'); return; }
       $('rfGo').disabled = true;
       const args = { p_event: E.id, p_name: name, p_phone: phone, p_method: full && m === 'qr' ? (E.allow_venue_pay ? 'venue' : 'qr') : m, p_ref: ref || (full && m === 'qr' ? 'WAITLIST' : null) };
-      const { data, error } = await sb.rpc('dk_op_register', me ? args : Object.assign({ p_av: pickAv || (1 + (name.length % 6)), p_pic: usePic ? pic : null }, args));
+      const { data, error } = await sb.rpc('dk_op_register', me ? args : Object.assign({ p_av: pickAv || (1 + (name.length % 15)), p_pic: usePic ? pic : null }, args));
       if (!me) saveG({ name, av: pickAv, pic });
       $('rfGo').disabled = false;
       if (error) return toast(errMsg(error));

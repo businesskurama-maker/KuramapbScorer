@@ -65,8 +65,8 @@
   }
 
   // avatars: members show their profile photo; everyone else one of the 6 DK avatars
-  function nextAv() { S.avn = ((S.avn || Math.floor(Math.random() * 6)) % 6) + 1; return S.avn; }
-  const avUrl = (e) => (e && e.pic) || '/icons/av/av' + ((e && e.av) || (((e && e.name ? e.name.length : 0) % 6) + 1)) + '.webp';
+  function nextAv() { S.avn = ((S.avn || Math.floor(Math.random() * 15)) % 15) + 1; return S.avn; }
+  const avUrl = (e) => (e && e.pic) || '/icons/av/av' + ((e && e.av) || (((e && e.name ? e.name.length : 0) % 15) + 1)) + '.webp';
   const face = (e, c) => '<img class="op-av' + (c ? ' ' + c : '') + '" src="' + esc(avUrl(e)) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icons/av/av1.webp\'">';
   // a guest who scanned the check-in QR and picked a name + avatar on their phone
   function addGuest(g) {
