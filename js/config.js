@@ -10,5 +10,7 @@ window.PB_CONFIG = {
   // Google OAuth Web Client ID (Google Cloud → APIs & Services → Credentials). When set, sign-in uses Google's own
   // button on dinkykong.pro, so Google's screen shows our site instead of the Supabase address.
   googleClientId: '728667455268-biqoa2gdvd2n0ig2vemd75bqv5cjqqit.apps.googleusercontent.com',
+  // RIDE-SAFE (separate Supabase project): driver approvals endpoint used by the Ride-Safe tab on the owner page.
+  rideSafeAdminUrl: 'https://sftjymsvojwkunihurna.supabase.co/functions/v1/owner-admin',
   vapidPublicKey: 'BHQkHCcSS667tABSCh1u_o5fewgqo-roVy7JyHEFIqPhNSGqBZlOqEIFlOeMsVKa1bMrChzMk_EBvbgezYmMHoo'
 };
