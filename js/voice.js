@@ -135,6 +135,16 @@
     });
   }
 
+  let lastEnd = -10, noiseBuf = null;
+  function wakeBreath(t) {
+    try {
+      if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) { const n = Math.floor(ctx.sampleRate * .6); noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+      const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = .7;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.006, t + .12); g.gain.setValueAtTime(.006, t + .32); g.gain.linearRampToValueAtTime(0, t + .45);
+      src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + .5); active.push(src);
+    } catch (e) {}
+  }
   // items: clip key | { gap: seconds } | { tts: 'Name', fallback: 'teama' }
   async function say(items) {
     const my = ++gen; stopAll();
@@ -143,6 +153,10 @@
     await wake(); if (my !== gen || !ctx) return;
     // a little lead-in so the first word is never clipped (longer when the audio engine just woke up)
     let t = ctx.currentTime + (was ? .12 : .4);
+    // Bluetooth speakers mute their amplifier during silence and fade back in when sound arrives — that ate the first
+    // number. After a quiet spell, send a very soft "wake" breath (about −44 dB, faded in and out) and start talking
+    // once the speaker is awake.
+    if (ctx.currentTime - lastEnd > 2.5) { wakeBreath(t); t += .5; }
     for (const it of items) {
       if (my !== gen) return;
       if (typeof it === 'string') {
@@ -172,6 +186,7 @@
         if (!ok && it.fallback && bufs[it.fallback]) { const src = ctx.createBufferSource(); src.buffer = bufs[it.fallback]; src.connect(out); src.start(t); active.push(src); t += bufs[it.fallback].duration + .05; }
       }
     }
+    lastEnd = Math.max(lastEnd, t);
     await sleep((t - ctx.currentTime) * 1000);   // resolves when everything has been spoken
     return my === gen;
   }
