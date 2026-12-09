@@ -521,6 +521,7 @@
   .rs-act { display: flex; gap: 8px; flex-wrap: wrap; } .rs-note { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
   .rs-rep p { margin: 0; font-size: 13.5px; color: var(--ink-2); white-space: pre-line; word-break: break-word; }
   .rs-row { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; } .rs-row:first-child { border-top: 0; } .rs-row > b { font-size: 14px; flex: 1 1 160px; } .rs-row > span { color: var(--ink-2); flex: 1 1 200px; min-width: 0; }
+  .rs-face { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); background: var(--navy-700); flex: none; } .rs-row .rs-face { width: 36px; height: 36px; } .rs-face.none { display: grid; place-items: center; font-size: 9px; color: var(--ink-3); text-align: center; line-height: 1.1; }
   .rs-err { padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,80,100,.5); background: rgba(255,80,100,.08); font-size: 14px; } .rs-err.hidden { display: none; }
 </style>
 </head>
@@ -738,7 +739,7 @@
     </section>
     <section class="o-view hidden vx" data-view="ride">
       <div class="vx-head">
-        <div><h2>Ride-Safe drivers</h2><p>Check each driver’s licence and photos, then approve them as a <b>verified driver</b>.</p></div>
+        <div><h2>Ride-Safe drivers</h2><p>Check each driver’s selfie, licence and photos, then approve them as a <b>verified driver</b>.</p></div>
         <a class="vx-btn ghost" href="https://ride-safe.dinkykong.pro/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>Open Ride-Safe</a>
       </div>
       <div class="rs-err hidden" id="rideErr"></div>
@@ -1135,6 +1136,7 @@
   const veh = (d) => '<span class="rs-tag' + (d.vehicle_type === 'motorcycle' ? ' motor' : '') + '">' + (d.vehicle_type === 'motorcycle' ? 'Single motorcycle' : 'Trike') + '</span>';
   const numLabel = (d) => (d.vehicle_type === 'motorcycle' ? 'Plate no. ' : 'Police no. ') + esc(d.trike_police_number || '—');
   const doc = (label, u) => safeUrl(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="' + label + '" loading="lazy">' + label + '</a>' : '<span class="rs-miss">' + label + ' missing</span>';
+  const face = (d) => (/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(d.avatar_url || '') ? '<img class="rs-face" src="' + esc(d.avatar_url) + '" alt="Selfie of ' + esc(d.full_name) + '" referrerpolicy="no-referrer">' : '<span class="rs-face none">No selfie</span>');
   let busy = false, openDocs = null;
   async function call(body) {
     const token = await PBAuth.accessToken();
@@ -1157,7 +1159,7 @@
     $('rideRepCount').textContent = open.length; $('rideRepCount').classList.toggle('zero', !open.length);
     $('rideKpis').innerHTML = kpi('To verify', pend.length, 'waiting for a decision', pend.length ? 'warn' : '') + kpi('Verified', ver.length, ver.filter((d) => d.is_online).length + ' online now', 'ok')
       + kpi('Suspended', D.filter((d) => d.status === 'suspended').length, 'cannot take bookings', '') + kpi('Open reports', open.length, 'from riders', open.length ? 'warn' : '');
-    $('ridePend').innerHTML = pend.length ? pend.map((d) => '<div class="rs-drv"><div class="rs-drv-h"><b>' + esc(d.full_name) + '</b>' + veh(d) + '<span>' + numLabel(d) + ' · ' + esc(d.phone || 'no phone') + (d.vehicle_desc ? ' · ' + esc(d.vehicle_desc) : '') + ' · sent ' + ago(d.submitted_at) + '</span></div>'
+    $('ridePend').innerHTML = pend.length ? pend.map((d) => '<div class="rs-drv"><div class="rs-drv-h">' + face(d) + '<b>' + esc(d.full_name) + '</b>' + veh(d) + '<span>' + numLabel(d) + ' · ' + esc(d.phone || 'no phone') + (d.vehicle_desc ? ' · ' + esc(d.vehicle_desc) : '') + ' · sent ' + ago(d.submitted_at) + '</span></div>'
       + '<div class="rs-docs">' + doc('Driver’s licence', d.license_url) + doc('Selfie with licence', d.selfie_license_url) + doc('Selfie with vehicle no.', d.selfie_trike_url) + '</div>'
       + '<div class="rs-act"><button class="vx-btn ok" data-rs="approve" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Approve as verified driver</button><button class="vx-btn ghost bad" data-rs="reject" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Reject</button></div></div>').join('')
       : '<div class="vx-empty sm"><b>No drivers waiting</b><span>New drivers appear here after they upload their licence, a selfie with the licence and a selfie with their vehicle number in Ride-Safe.</span></div>';
@@ -1165,7 +1167,7 @@
       + (r.details ? '<p>' + esc(r.details) + '</p>' : '') + '<div class="rs-act"><button class="vx-btn sm ghost" data-rs="resolve" data-id="' + esc(r.id) + '">Mark as handled</button></div></div>').join('')
       : '<div class="vx-empty sm"><b>No open reports</b><span>Riders can report a driver from their trip. Reports show here.</span></div>';
     const rest = D.filter((d) => d.status !== 'pending');
-    $('rideAll').innerHTML = rest.map((d) => '<div class="rs-row"><b>' + esc(d.full_name) + (d.status === 'verified' ? ' ✔' : '') + '</b><span>' + (d.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Trike') + ' · ' + numLabel(d) + ' · ' + esc(d.phone || '') + '</span><span>'
+    $('rideAll').innerHTML = rest.map((d) => '<div class="rs-row">' + face(d) + '<b>' + esc(d.full_name) + (d.status === 'verified' ? ' ✔' : '') + '</b><span>' + (d.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Trike') + ' · ' + numLabel(d) + ' · ' + esc(d.phone || '') + '</span><span>'
         + (d.status === 'verified' ? (d.is_online ? 'Online' : 'Verified') + (d.rating_count ? ' · ★ ' + Number(d.rating_avg).toFixed(1) + ' (' + d.rating_count + ')' : '') : d.status === 'suspended' ? 'Suspended · ' + esc(d.rejection_reason || '') : 'Rejected · ' + esc(d.rejection_reason || '')) + '</span>'
         + (d.status === 'verified' ? '<button class="vx-btn sm ghost bad" data-rs="suspend" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Suspend</button>'
           : d.status === 'suspended' ? '<button class="vx-btn sm ghost" data-rs="approve" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Reinstate</button>' : '')
