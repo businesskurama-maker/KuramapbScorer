@@ -754,7 +754,7 @@
       <div class="vx-card">
         <div class="vx-card-h"><h3>Driver donations to check</h3><span class="vx-count zero" id="rideDonCount">0</span></div>
         <div id="rideDons"></div>
-        <p class="rs-note">Drivers get one free month from approval, then donate (from ₱50) for each further month. Check the reference number against your InstaPay / GCash record before approving. Approving adds one month.</p>
+        <p class="rs-note">Drivers get one free month from approval, then donate (from ₱50) for each further month. Check the reference number against your GCash or GoTyme record before approving. Approving adds one month.</p>
       </div>
       <div class="vx-card">
         <div class="vx-card-h"><h3>Reports from riders</h3><span class="vx-count zero" id="rideRepCount">0</span></div>
@@ -1148,6 +1148,7 @@
   const banForm = (d) => '<form class="rs-banform" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '"><select name="len" aria-label="Length of ban">'
     + [['3', '3 days'], ['7', '1 week'], ['14', '2 weeks'], ['30', '1 month'], ['90', '3 months'], ['180', '6 months'], ['perm', 'Permanent ban'], ['hold', 'Suspend until reinstated']].map((o) => '<option value="' + o[0] + '">' + o[1] + '</option>').join('')
     + '</select><input name="why" data-nocaps maxlength="280" placeholder="Reason shown to the driver" aria-label="Reason"><button class="vx-btn sm bad" type="submit">Apply</button><button class="vx-btn sm ghost" type="button" data-rs="banclose">Cancel</button></form>';
+  const payName = (m) => ({ gcash: 'GCash', gotyme: 'GoTyme', instapay: 'InstaPay' }[m] || 'Other');
   let busy = false, openDocs = null, banOpen = null;
   async function call(body) {
     const token = await PBAuth.accessToken();
@@ -1169,11 +1170,11 @@
     const n = pend.length + open.length + gifts.length, tb = $('tabRide'); tb.textContent = n; tb.classList.toggle('zero', !n);
     $('ridePendCount').textContent = pend.length; $('ridePendCount').classList.toggle('zero', !pend.length);
     $('rideDonCount').textContent = gifts.length; $('rideDonCount').classList.toggle('zero', !gifts.length);
-    $('rideDons').innerHTML = (gifts.length ? gifts.map((g) => '<div class="rs-drv"><div class="rs-drv-h"><b>' + esc(g.driver_name) + '</b><span class="rs-tag">₱' + Number(g.amount).toLocaleString('en-PH') + '</span><span>' + (g.method === 'gcash' ? 'GCash' : 'InstaPay / QR Ph') + ' · Ref <b style="font-size:14px;letter-spacing:.04em">' + esc(g.reference) + '</b> · sent ' + ago(g.created_at) + '</span></div>'
+    $('rideDons').innerHTML = (gifts.length ? gifts.map((g) => '<div class="rs-drv"><div class="rs-drv-h"><b>' + esc(g.driver_name) + '</b><span class="rs-tag">₱' + Number(g.amount).toLocaleString('en-PH') + '</span><span>' + payName(g.method) + ' · Ref <b style="font-size:14px;letter-spacing:.04em">' + esc(g.reference) + '</b> · sent ' + ago(g.created_at) + '</span></div>'
       + '<div class="rs-docs" style="grid-template-columns:minmax(0,180px)">' + doc('Receipt', g.receipt_url) + '</div>'
       + '<div class="rs-act"><button class="vx-btn ok" data-rs="don-ok" data-id="' + esc(g.id) + '" data-name="' + esc(g.driver_name) + '">Approve · add 1 month</button><button class="vx-btn ghost bad" data-rs="don-no" data-id="' + esc(g.id) + '" data-name="' + esc(g.driver_name) + '">Reject</button></div></div>').join('')
       : '<div class="vx-empty sm"><b>No donations waiting</b><span>When a driver sends a donation with its reference number and receipt, it shows here.</span></div>')
-      + (G.filter((g) => g.status !== 'pending').slice(0, 8).map((g) => '<div class="rs-row"><b>' + esc(g.driver_name) + '</b><span>₱' + Number(g.amount).toLocaleString('en-PH') + ' · ' + (g.method === 'gcash' ? 'GCash' : 'InstaPay') + ' · Ref ' + esc(g.reference) + '</span><span>' + (g.status === 'approved' ? 'Approved' : 'Rejected' + (g.note ? ' · ' + esc(g.note) : '')) + ' · ' + ago(g.reviewed_at) + '</span></div>').join(''));
+      + (G.filter((g) => g.status !== 'pending').slice(0, 8).map((g) => '<div class="rs-row"><b>' + esc(g.driver_name) + '</b><span>₱' + Number(g.amount).toLocaleString('en-PH') + ' · ' + payName(g.method) + ' · Ref ' + esc(g.reference) + '</span><span>' + (g.status === 'approved' ? 'Approved' : 'Rejected' + (g.note ? ' · ' + esc(g.note) : '')) + ' · ' + ago(g.reviewed_at) + '</span></div>').join(''));
     $('rideRepCount').textContent = open.length; $('rideRepCount').classList.toggle('zero', !open.length);
     $('rideKpis').innerHTML = kpi('To verify', pend.length, 'waiting for a decision', pend.length ? 'warn' : '') + kpi('Verified', ver.length, ver.filter((d) => d.is_online).length + ' online now', 'ok')
       + kpi('Banned / suspended', D.filter((d) => d.status === 'suspended').length, 'cannot take bookings', '') + kpi('Donations', gifts.length, 'waiting to be checked', gifts.length ? 'warn' : '');
