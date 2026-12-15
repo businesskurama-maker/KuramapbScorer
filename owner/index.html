@@ -752,6 +752,11 @@
         <p class="rs-note">Driver identification is confidential — for security checks only. Photo links open for 10 minutes. Rejecting an application deletes its photos.</p>
       </div>
       <div class="vx-card">
+        <div class="vx-card-h"><h3>Driver donations to check</h3><span class="vx-count zero" id="rideDonCount">0</span></div>
+        <div id="rideDons"></div>
+        <p class="rs-note">Drivers get one free month from approval, then donate (from ₱50) for each further month. Check the reference number against your InstaPay / GCash record before approving. Approving adds one month.</p>
+      </div>
+      <div class="vx-card">
         <div class="vx-card-h"><h3>Reports from riders</h3><span class="vx-count zero" id="rideRepCount">0</span></div>
         <div id="rideReps"></div>
       </div>
@@ -1160,11 +1165,18 @@
     busy = false;
     const D = data.drivers || [], R = data.reports || [];
     const pend = D.filter((d) => d.status === 'pending'), ver = D.filter((d) => d.status === 'verified'), open = R.filter((r) => r.status === 'open');
-    const n = pend.length + open.length, tb = $('tabRide'); tb.textContent = n; tb.classList.toggle('zero', !n);
+    const G = data.donations || [], gifts = G.filter((g) => g.status === 'pending');
+    const n = pend.length + open.length + gifts.length, tb = $('tabRide'); tb.textContent = n; tb.classList.toggle('zero', !n);
     $('ridePendCount').textContent = pend.length; $('ridePendCount').classList.toggle('zero', !pend.length);
+    $('rideDonCount').textContent = gifts.length; $('rideDonCount').classList.toggle('zero', !gifts.length);
+    $('rideDons').innerHTML = (gifts.length ? gifts.map((g) => '<div class="rs-drv"><div class="rs-drv-h"><b>' + esc(g.driver_name) + '</b><span class="rs-tag">₱' + Number(g.amount).toLocaleString('en-PH') + '</span><span>' + (g.method === 'gcash' ? 'GCash' : 'InstaPay / QR Ph') + ' · Ref <b style="font-size:14px;letter-spacing:.04em">' + esc(g.reference) + '</b> · sent ' + ago(g.created_at) + '</span></div>'
+      + '<div class="rs-docs" style="grid-template-columns:minmax(0,180px)">' + doc('Receipt', g.receipt_url) + '</div>'
+      + '<div class="rs-act"><button class="vx-btn ok" data-rs="don-ok" data-id="' + esc(g.id) + '" data-name="' + esc(g.driver_name) + '">Approve · add 1 month</button><button class="vx-btn ghost bad" data-rs="don-no" data-id="' + esc(g.id) + '" data-name="' + esc(g.driver_name) + '">Reject</button></div></div>').join('')
+      : '<div class="vx-empty sm"><b>No donations waiting</b><span>When a driver sends a donation with its reference number and receipt, it shows here.</span></div>')
+      + (G.filter((g) => g.status !== 'pending').slice(0, 8).map((g) => '<div class="rs-row"><b>' + esc(g.driver_name) + '</b><span>₱' + Number(g.amount).toLocaleString('en-PH') + ' · ' + (g.method === 'gcash' ? 'GCash' : 'InstaPay') + ' · Ref ' + esc(g.reference) + '</span><span>' + (g.status === 'approved' ? 'Approved' : 'Rejected' + (g.note ? ' · ' + esc(g.note) : '')) + ' · ' + ago(g.reviewed_at) + '</span></div>').join(''));
     $('rideRepCount').textContent = open.length; $('rideRepCount').classList.toggle('zero', !open.length);
     $('rideKpis').innerHTML = kpi('To verify', pend.length, 'waiting for a decision', pend.length ? 'warn' : '') + kpi('Verified', ver.length, ver.filter((d) => d.is_online).length + ' online now', 'ok')
-      + kpi('Banned / suspended', D.filter((d) => d.status === 'suspended').length, 'cannot take bookings', '') + kpi('Open reports', open.length, 'from riders', open.length ? 'warn' : '');
+      + kpi('Banned / suspended', D.filter((d) => d.status === 'suspended').length, 'cannot take bookings', '') + kpi('Donations', gifts.length, 'waiting to be checked', gifts.length ? 'warn' : '');
     $('ridePend').innerHTML = pend.length ? pend.map((d) => '<div class="rs-drv"><div class="rs-drv-h">' + face(d) + '<b>' + esc(d.full_name) + '</b>' + veh(d) + '<span>' + numLabel(d) + ' · ' + esc(d.phone || 'no phone') + (d.vehicle_desc ? ' · ' + esc(d.vehicle_desc) : '') + ' · sent ' + ago(d.submitted_at) + '</span></div>'
       + '<div class="rs-docs">' + doc('Driver’s licence', d.license_url) + doc('Selfie with licence', d.selfie_license_url) + doc('Selfie with vehicle no.', d.selfie_trike_url) + '</div>'
       + '<div class="rs-act"><button class="vx-btn ok" data-rs="approve" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Approve as verified driver</button><button class="vx-btn ghost bad" data-rs="reject" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Reject</button></div></div>').join('')
@@ -1174,7 +1186,7 @@
       : '<div class="vx-empty sm"><b>No open reports</b><span>Riders can report a driver from their trip. Reports show here.</span></div>';
     const rest = D.filter((d) => d.status !== 'pending');
     $('rideAll').innerHTML = rest.map((d) => '<div class="rs-row">' + face(d) + '<b>' + esc(d.full_name) + (d.status === 'verified' ? ' ✔' : '') + '</b><span>' + (d.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Trike') + ' · ' + numLabel(d) + ' · ' + esc(d.phone || '') + '</span><span>'
-        + (d.status === 'verified' ? (d.is_online ? 'Online' : 'Verified') + (d.rating_count ? ' · ★ ' + Number(d.rating_avg).toFixed(1) + ' (' + d.rating_count + ')' : '') : d.status === 'suspended' ? '<b class="rs-ban">' + banText(d) + '</b> · ' + esc(d.rejection_reason || '') : 'Rejected · ' + esc(d.rejection_reason || '')) + '</span>'
+        + (d.status === 'verified' ? (d.is_online ? 'Online' : 'Verified') + (d.access_until ? (new Date(d.access_until) > new Date() ? ' · active until ' + day(d.access_until) : ' · <b class="rs-ban">month ended ' + day(d.access_until) + '</b>') : '') + (d.rating_count ? ' · ★ ' + Number(d.rating_avg).toFixed(1) + ' (' + d.rating_count + ')' : '') : d.status === 'suspended' ? '<b class="rs-ban">' + banText(d) + '</b> · ' + esc(d.rejection_reason || '') : 'Rejected · ' + esc(d.rejection_reason || '')) + '</span>'
         + (d.status === 'verified' ? '<button class="vx-btn sm ghost bad" data-rs="banform" data-id="' + esc(d.user_id) + '">Ban / suspend</button>'
           : d.status === 'suspended' ? '<button class="vx-btn sm ghost" data-rs="approve" data-id="' + esc(d.user_id) + '" data-name="' + esc(d.full_name) + '">Lift ban</button><button class="vx-btn sm ghost bad" data-rs="banform" data-id="' + esc(d.user_id) + '">Change</button>' : '')
         + (banOpen === d.user_id ? banForm(d) : '')
@@ -1189,7 +1201,9 @@
     if (act === 'banform') { banOpen = banOpen === id ? null : id; load(); return; }
     if (act === 'banclose') { banOpen = null; load(); return; }
     let body;
-    if (act === 'resolve') { if (!confirm('Mark this report as handled?')) return; body = { action: 'resolve_report', id }; }
+    if (act === 'don-ok') { if (!confirm('Approve this donation from ' + name + '? One month is added to their driver account.')) return; body = { action: 'donation', id, approve: true }; }
+    else if (act === 'don-no') { const why = prompt('Reject this donation from ' + name + '?\n\nReason shown to the driver:', 'Reference number not found'); if (why === null) return; body = { action: 'donation', id, approve: false, note: why }; }
+    else if (act === 'resolve') { if (!confirm('Mark this report as handled?')) return; body = { action: 'resolve_report', id }; }
     else if (act === 'approve') { if (!confirm((b.textContent === 'Lift ban' ? 'Lift the ban on ' + name + '? They can drive again at once.' : 'Approve ' + name + ' as a verified driver? Riders will be able to book them.'))) return; body = { action: 'review', driver: id, decision: 'approve' }; }
     else { const why = prompt((act === 'reject' ? 'Reject ' + name + '? Their photos are deleted and they can apply again.' : 'Suspend ' + name + '? They go offline and cannot take bookings.') + '\n\nReason shown to the driver:', ''); if (why === null) return; body = { action: 'review', driver: id, decision: act, reason: why }; }
     b.disabled = true;
