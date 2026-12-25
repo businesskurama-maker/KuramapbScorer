@@ -21,7 +21,26 @@
   }
   // air horn before each new game is called (falls back to the two-tone chime if the clip can't play)
   const horn = new Audio("/sounds/airhorn.mp3"); horn.preload = "auto"; horn.volume = .6;
+  // The air horn goes through the same audio engine as the voice (which works on tablets) once the page has been tapped.
+  let hornBuf = null;
+  function loadHornBuf() {
+    if (hornBuf) return;
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      const a = chime.ctx || (chime.ctx = new A());
+      fetch('/sounds/airhorn.mp3').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+        .then((b) => new Promise((res, rej) => a.decodeAudioData(b, res, rej))).then((b) => { hornBuf = b; }).catch(() => {});
+    } catch (e) {}
+  }
   function chime() {
+    try {
+      const a = chime.ctx;
+      if (hornBuf && a) {
+        if (a.state !== 'running') a.resume().catch(() => {});
+        const src = a.createBufferSource(), g = a.createGain(); src.buffer = hornBuf; g.gain.value = .6;
+        src.connect(g).connect(a.destination); src.start(); return;
+      }
+    } catch (e) {}
     try { horn.currentTime = 0; const p = horn.play(); if (p && p.catch) p.catch(() => ding()); return; } catch (e) {}
     ding();
   }
@@ -41,7 +60,7 @@
   })();
   $('tbCodeF').onsubmit = (e) => { e.preventDefault(); code = $('tbCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return; history.replaceState(null, '', '?c=' + code); $('tbCodeF').classList.add('hidden'); connect(); };
   $('tbStart').onclick = () => {
-    voiceOn = true; ding(); speak('Voice calls are on.');
+    voiceOn = true; ding(); loadHornBuf(); speak('Voice calls are on.');
     $('tbGate').classList.add('hidden');
     try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
