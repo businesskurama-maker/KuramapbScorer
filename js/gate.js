@@ -106,7 +106,7 @@
       let r;
       if (member) r = await sb.from('dk_members').update({ name: nm, avatar_url: pick, profile_done_at: now, updated_at: now }).eq('id', PBAuth.user.id).select('id,name,handle,avatar_url,profile_done_at').single();
       else {
-        const base = nm.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 18) || 'player';
+        const base = nm.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 14) || 'player';
         for (let i = 0; i < 4; i++) {
           r = await sb.from('dk_members').insert({ id: PBAuth.user.id, name: nm, handle: base + '_' + Math.floor(1000 + Math.random() * 9000), avatar_url: pick, profile_done_at: now }).select('id,name,handle,avatar_url,profile_done_at').single();
           if (!r.error || !/handle/.test(r.error.message || '')) break;
