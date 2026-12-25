@@ -242,7 +242,7 @@
     $('qCall').classList.remove('hidden'); clearTimeout(qCallT); qCallT = setTimeout(() => $('qCall').classList.add('hidden'), 9000);
     if (!window.PBVoice || s.voice === 0) return;
     const say = (t) => q.kind === 'teams' ? tc(s.names[t]) : pl(t).map(tc).join(', and ');
-    PBVoice.say([{ horn: true }, { tts: 'Now playing, game ' + (q.games || 1) + '.', rate: .9 }, { tts: say(0) + '.', rate: .8 }, { gap: .15 }, { tts: 'versus.', rate: .85 }, { gap: .15 }, { tts: say(1) + '.', rate: .8 }, { gap: .2 }, { tts: 'Please go to the court.', rate: .9 }]);
+    PBVoice.say([{ horn: true }, 'tag', { gap: .25 }, { tts: 'Now playing, game ' + (q.games || 1) + '.', rate: .9 }, { tts: say(0) + '.', rate: .8 }, { gap: .15 }, { tts: 'versus.', rate: .85 }, { gap: .15 }, { tts: say(1) + '.', rate: .8 }, { gap: .2 }, { tts: 'Please go to the court.', rate: .9 }]);
   }
   function queueDone() {
     const st = (E.publicState(state).queue || {}).standings || [];
@@ -265,7 +265,7 @@
     const fromPlayers = (t) => { const w = words(s.names[t]), pw = words(pl(t).join(' ')); return pl(t).length > 0 && w.length > 0 && w.every((x) => pw.includes(x)); };
     const side = (t) => pl(t).length && (def(s.names[t]) || fromPlayers(t)) ? pl(t).map(tc).join(', and ') : (def(s.names[t]) ? (t ? 'Team B' : 'Team A') : tc(s.names[t])) + (pl(t).length ? ', ' + pl(t).map(tc).join(' and ') : '');
     // names read slowly, one phrase at a time, so they carry across the court
-    PBVoice.say([{ horn: true }, { tts: side(0) + '.', rate: .8 }, { gap: .15 }, { tts: 'versus.', rate: .85 }, { gap: .15 }, { tts: side(1) + '.', rate: .8 }, { gap: .2 }, { tts: 'Let\'s play!', rate: .9 }]);
+    PBVoice.say([{ horn: true }, 'tag', { gap: .25 }, { tts: side(0) + '.', rate: .8 }, { gap: .15 }, { tts: 'versus.', rate: .85 }, { gap: .15 }, { tts: side(1) + '.', rate: .8 }, { gap: .2 }, { tts: 'Let\'s play!', rate: .9 }]);
   }
   function announce(ev) {
     if (!window.PBVoice || state.settings.voice === 0) return;
