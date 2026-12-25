@@ -95,7 +95,7 @@
   }
   function unlock() {
     ensureCtx(); if (ctx && ctx.state !== 'running') { if (ctx.state === 'closed') rebuild(); ctx.resume().catch(() => {}); }
-    load();
+    load(); loadHorn();
     try { if (window.speechSynthesis && !unlock.tts) { unlock.tts = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   }
   ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((e) => document.addEventListener(e, unlock, { capture: true, passive: true }));
@@ -168,6 +168,7 @@
       else if (it.horn) {   // air horn before a new match
         const hb = await loadHorn(); if (my !== gen) return;
         if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .55; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
+        else { try { const a = new Audio('/sounds/airhorn.mp3'); a.volume = .6; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
       }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);
