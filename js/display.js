@@ -287,7 +287,7 @@
         const g = state.gameLog[state.gameLog.length - 1] || { a: 0, b: 0 };
         const ws = ev.team ? g.b : g.a, ls = ev.team ? g.a : g.b;
         const who = isDef(ev.team) ? [(ev.type === 'match' ? 'wm_' : 'wg_') + (ev.team ? 'b' : 'a')] : [nameItem(ev.team), ev.type === 'match' ? 'winsmatch' : 'winsgame'];
-        items = [ev.type === 'match' ? 'match' : 'game', gap].concat(who, [gap], V.callItems(ws + '-' + ls));
+        items = [ev.type === 'match' ? 'match' : 'game', gap].concat(who, [gap], V.callItems(ws + '-' + ls), ev.type === 'match' ? [{ gap: .35 }, 'tag'] : []);
         break;
       }
     }
