@@ -620,6 +620,16 @@
         </div>
         <p class="note">24 = 1 day · 72 = 3 days · 168 = 1 week · 720 = 1 month. Negative removes hours. The user must have signed in once.</p>
       </details>
+      <details class="how add-time"><summary>＋ Grant a pass</summary>
+        <div class="topup">
+          <input class="text-in" id="gEmail" type="email" placeholder="user@gmail.com" autocomplete="off">
+          <select class="text-in" id="gKind"><option value="days">Days</option><option value="months">Months</option><option value="forever">Forever</option></select>
+          <input class="text-in" id="gCount" type="number" value="1" min="1" step="1" placeholder="How many">
+          <input class="text-in" id="gNote" placeholder="Note (e.g. GCash ref)">
+          <button class="big-btn" id="gGo">Grant</button>
+        </div>
+        <p class="note">Forever never expires. Days and months are added to any pass the player already has.</p>
+      </details>
       <div class="msg" id="tMsg"></div>
       <div class="table-wrap"><table>
         <thead><tr><th>User</th><th>Time bank</th><th>Pass</th><th>Phone</th><th>Quick add</th></tr></thead>

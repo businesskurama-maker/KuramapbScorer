@@ -272,6 +272,10 @@
     const { data, error } = await sb.rpc('admin_add_hours', { target_email: email, p_hours: hours, note: note || null });
     if (error) throw new Error(errCode(error)); return data;
   }
+  async function grantPass(email, kind, count, note) {
+    const { data, error } = await sb.rpc('admin_grant_pass', { target_email: email, p_kind: kind, p_count: count, note: note || null });
+    if (error) throw new Error(errCode(error)); return data;
+  }
   async function resetDevice(uid) {
     const { error } = await sb.rpc('admin_reset_device', { target: uid });
     if (error) throw new Error(errCode(error));
@@ -302,7 +306,7 @@
     async createLiveCode(note) { const { data, error } = await sb.rpc('admin_create_live_code', { p_note: note || null }); if (error) throw new Error(error.message); return data; },
     async listLiveCodes() { const { data, error } = await sb.from('live_codes').select('code,note,minutes,created_at,expires_at,redeemed_at,revoked').order('created_at', { ascending: false }).limit(30); if (error) throw error; return data; },
     async revokeLiveCode(code) { const { error } = await sb.rpc('admin_revoke_live_code', { p_code: code }); if (error) throw new Error(error.message); },
-    listUsers, ledger, ledgerPage, addCredits, packages, requestPurchase, myPurchases, adminPurchases, reviewPurchase, addHours, resetDevice,
+    listUsers, ledger, ledgerPage, addCredits, packages, requestPurchase, myPurchases, adminPurchases, reviewPurchase, addHours, grantPass, resetDevice,
     get user() { return user; }, get profile() { return profile; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); }
   };

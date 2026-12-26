@@ -44,11 +44,12 @@
         '<td class="' + (active ? 'pass-on' : '') + '">' + (active ? 'until ' + fmt(u.pass_until) : '—') +
           (u.live_until && new Date(u.live_until) > new Date() ? '<br><span class="live-tag">LIVE</span> until ' + fmt(u.live_until) : (u.live_hours ? '<br><span class="live-tag">LIVE</span> ' + u.live_hours + ' h ready' : '')) + '</td>' +
         '<td>' + (u.bound_device ? '<button class="mini-btn" data-reset="' + esc(u.id) + '" title="Allow this user to switch phones">Locked · reset</button>' : '<span style="color:var(--ink-3)">none</span>') + '</td>' +
-        '<td><div class="quick">' + [[24, '+1 day'], [168, '+1 wk']].map(([n, l]) => '<button data-e="' + esc(u.email) + '" data-n="' + n + '">' + l + '</button>').join('') + '</div></td>' +
+        '<td><div class="quick">' + [[24, '+1 day'], [168, '+1 wk']].map(([n, l]) => '<button data-e="' + esc(u.email) + '" data-n="' + n + '">' + l + '</button>').join('') + '<button data-fe="' + esc(u.email) + '">Forever</button></div></td>' +
         '</tr>';
     }).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">No users yet. Users appear after their first Google sign-in.</td></tr>';
     labelCells('rows');
     $('rows').querySelectorAll('button[data-e]').forEach((b) => b.onclick = () => add(b.dataset.e, Number(b.dataset.n), 'Manual hours'));
+    $('rows').querySelectorAll('button[data-fe]').forEach((b) => b.onclick = () => grant(b.dataset.fe, 'forever', 1, 'Pass granted: forever'));
     $('rows').querySelectorAll('button[data-reset]').forEach((b) => b.onclick = async () => {
       if (!confirm('Reset the phone lock? The user can then sign in on a new phone.')) return;
       try { await PBAuth.resetDevice(b.dataset.reset); msg('Phone lock reset.', 'ok'); loadAll(); } catch (e) { msg('Error: ' + e.message, 'bad'); }
@@ -192,7 +193,24 @@
     }
   }
 
+  async function grant(email, kind, count, note) {
+    email = String(email || '').trim().toLowerCase();
+    if (!email) return msg('Enter the user’s Google email.', 'bad');
+    if (kind !== 'forever' && (!Number.isInteger(count) || count < 1)) return msg('Enter a whole number of days or months (1 or more).', 'bad');
+    msg('Saving…');
+    try {
+      const until = await PBAuth.grantPass(email, kind, count, note);
+      msg(kind === 'forever' ? email + ' can use the app forever.' : email + ' pass is now active until ' + fmt(until) + '.', 'ok');
+      loadAll();
+    } catch (e) {
+      const m = e.message;
+      msg(m === 'USER_NOT_FOUND' ? email + ' has not signed in yet. Ask them to sign in with Google once.' :
+        m === 'NOT_ADMIN' ? 'Your account is not an admin.' :
+        m === 'BAD_PASS_REQUEST' ? 'Choose days (1–3650) or months (1–120).' : 'Error: ' + m, 'bad');
+    }
+  }
   $('tGo').onclick = () => add($('tEmail').value, parseInt($('tAmount').value, 10), $('tNote').value);
+  $('gGo').onclick = () => { const k = $('gKind').value; grant($('gEmail').value, k, parseInt($('gCount').value, 10), $('gNote').value); };
   $('search').oninput = () => { userPage = 0; renderUsers(); };
   $('reload').onclick = loadAll;
   $('loginBtn').onclick = () => PBAuth.signIn();
