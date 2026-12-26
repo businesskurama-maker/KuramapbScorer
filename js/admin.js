@@ -162,9 +162,26 @@
         : '<div class="note">No one is using the app right now.</div>';
     } catch (e) { box.innerHTML = '<div class="note">Could not load: ' + esc(e.message) + '</div>'; }
   }
+  let usagePage = 1;
+  async function loadUsage(page) {
+    if (page) usagePage = page;
+    const box = $('usageLog'), pager = $('usagePager'); if (!box) return;
+    try {
+      const rows = await PBAuth.activityPage(usagePage);
+      const total = rows.length ? Number(rows[0].total) : 0;
+      const pages = Math.max(1, Math.ceil(Math.min(total, 88) / 20));
+      if (usagePage > pages) { usagePage = pages; return loadUsage(); }
+      box.innerHTML = rows.length ? rows.map((r) => '<div class="online-row"><b>' + esc(r.name || r.mail || 'Player') + '</b><span>' + esc(r.mail || '') + '</span><em>' + esc(APP_LABEL[r.app_name] || r.app_name || 'App') + '</em><em>' + esc(DEV_LABEL[r.device_type] || r.device_type) + '</em><small>' + new Date(r.seen_at).toLocaleString() + '</small></div>').join('')
+        : '<div class="note">No usage recorded yet.</div>';
+      pager.innerHTML = '<button id="usagePrev"' + (usagePage <= 1 ? ' disabled' : '') + '>‹ Prev</button><span>Page ' + usagePage + ' of ' + pages + ' · ' + Math.min(total, 88) + ' entries</span><button id="usageNext"' + (usagePage >= pages ? ' disabled' : '') + '>Next ›</button>';
+      $('usagePrev').onclick = () => loadUsage(usagePage - 1);
+      $('usageNext').onclick = () => loadUsage(usagePage + 1);
+    } catch (e) { box.innerHTML = '<div class="note">Could not load: ' + esc(e.message) + '</div>'; pager.innerHTML = ''; }
+  }
   function ago(d) { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 1 ? 'just now' : m + ' min ago'; }
   async function loadAll() {
     loadOnline();
+    loadUsage(1);
     try {
       users = await PBAuth.listUsers();
       renderUsers();

@@ -91,7 +91,21 @@
     const dev = /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? 'tablet' : /Mobi|iPhone|Android/i.test(ua) ? 'phone' : 'desktop';
     try { sb.rpc('dk_presence_ping', { p_app: page, p_device: dev }).then(() => {}, () => {}); } catch (e) {}
   }
-  function startPing() { if (pingT) return; pingNow(); pingT = setInterval(pingNow, 60000); }
+  function deviceOf() {
+    const ua = navigator.userAgent || '';
+    return /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? 'tablet' : /Mobi|iPhone|Android/i.test(ua) ? 'phone' : 'desktop';
+  }
+  // One usage entry per page open (the database keeps only the newest 88).
+  function logVisit() {
+    if (!sb || !user) return;
+    const page = location.pathname.replace(/\/+$/, '').split('/').pop().replace(/\.html$/, '') || 'home';
+    try { sb.rpc('dk_activity_log', { p_app: page, p_device: deviceOf() }).then(() => {}, () => {}); } catch (e) {}
+  }
+  function startPing() { if (pingT) return; pingNow(); logVisit(); pingT = setInterval(pingNow, 60000); }
+  async function activityPage(page) {
+    const { data, error } = await sb.rpc('admin_activity_page', { p_page: page || 1 });
+    if (error) throw new Error(errCode(error)); return data || [];
+  }
   async function onlineUsers() {
     const { data, error } = await sb.rpc('admin_online_users');
     if (error) throw new Error(errCode(error)); return data || [];
@@ -321,7 +335,7 @@
     async createLiveCode(note) { const { data, error } = await sb.rpc('admin_create_live_code', { p_note: note || null }); if (error) throw new Error(error.message); return data; },
     async listLiveCodes() { const { data, error } = await sb.from('live_codes').select('code,note,minutes,created_at,expires_at,redeemed_at,revoked').order('created_at', { ascending: false }).limit(30); if (error) throw error; return data; },
     async revokeLiveCode(code) { const { error } = await sb.rpc('admin_revoke_live_code', { p_code: code }); if (error) throw new Error(error.message); },
-    listUsers, ledger, ledgerPage, addCredits, packages, requestPurchase, myPurchases, adminPurchases, reviewPurchase, addHours, grantPass, onlineUsers, resetDevice,
+    listUsers, ledger, ledgerPage, addCredits, packages, requestPurchase, myPurchases, adminPurchases, reviewPurchase, addHours, grantPass, onlineUsers, activityPage, resetDevice,
     get user() { return user; }, get profile() { return profile; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); }
   };

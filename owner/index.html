@@ -296,6 +296,10 @@
   .online-row span { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .online-row em { font-style: normal; font-weight: 600; }
   .online-row small { color: var(--ink-3); }
+  .pager { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .pager button { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line, #e5e7eb); background: #fff; cursor: pointer; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .pager span { color: var(--ink-3); }
   @media (max-width: 640px) { .online-row { grid-template-columns: 1fr 1fr; } .online-row span { display: none; } }
   .hours-note { margin: 0 0 8px; font-size: 12px; }
   details.how { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: rgba(255,255,255,.02); }
@@ -647,6 +651,9 @@
     <section class="card o-view hidden" data-view="act">
       <div class="v-head"><div class="v-t"><h2>Online now</h2><p>Players using the app in the last 3 minutes, with the page they are on and the device.</p></div></div>
       <div class="online-list" id="onlineNow"><div class="note">Loading…</div></div>
+      <div class="v-head" style="margin-top:14px"><div class="v-t"><h2>Usage log</h2><p>Each time a player opens a DinkyKong console. Newest first, 20 per page, last 88 kept.</p></div></div>
+      <div class="online-list" id="usageLog"><div class="note">Loading…</div></div>
+      <div class="pager" id="usagePager"></div>
       <div class="v-head" style="margin-top:14px"><div class="v-t"><h2>Recent activity</h2><p>Every change to a time bank — donations, quick adds and manual top-ups.</p></div></div>
       <div class="table-wrap"><table>
         <thead><tr><th>When</th><th>User</th><th>Change</th><th>Reason</th></tr></thead>
