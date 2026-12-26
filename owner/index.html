@@ -773,6 +773,15 @@
       <div class="vx-card">
         <div class="vx-card-h"><h3>All drivers</h3></div>
         <div id="rideAll"></div>
+        <details class="how add-time" style="margin-top:12px"><summary>＋ Grant driver access</summary>
+          <div class="topup">
+            <select class="text-in" id="rideGrantDriver"><option value="">Choose a verified driver</option></select>
+            <select class="text-in" id="rideGrantKind"><option value="days">Days</option><option value="months">Months</option><option value="forever">Forever</option></select>
+            <input class="text-in" id="rideGrantCount" type="number" value="1" min="1" step="1" placeholder="How many">
+            <button class="big-btn" id="rideGrantGo" type="button">Grant</button>
+          </div>
+          <p class="note">Forever never expires. Days and months are added to the driver's current access end date.</p>
+        </details>
       </div>
     </section>
     <section class="o-view hidden vx" data-view="dupr">
@@ -1168,6 +1177,14 @@
     if (!r.ok) throw new Error(j.error || 'Ride-Safe did not answer (' + r.status + ').');
     return j;
   }
+  $('rideGrantGo').onclick = async () => {
+    const driver = $('rideGrantDriver').value, kind = $('rideGrantKind').value, count = parseInt($('rideGrantCount').value, 10);
+    if (!driver) return fail('Choose a driver first.');
+    try {
+      await call({ action: 'grant_access', driver, kind, count });
+      fail(''); load();
+    } catch (e) { fail('Ride-Safe: ' + e.message); }
+  };
   function fail(m) { const e = $('rideErr'); e.textContent = m || ''; e.classList.toggle('hidden', !m); }
   async function load() {
     if (busy || !URL_ || !window.PBAuth || !PBAuth.client || !PBAuth.user) return;
@@ -1196,6 +1213,7 @@
       + (r.details ? '<p>' + esc(r.details) + '</p>' : '') + '<div class="rs-act"><button class="vx-btn sm ghost" data-rs="resolve" data-id="' + esc(r.id) + '">Mark as handled</button></div></div>').join('')
       : '<div class="vx-empty sm"><b>No open reports</b><span>Riders can report a driver from their trip. Reports show here.</span></div>';
     const rest = D.filter((d) => d.status !== 'pending');
+    { const sel = $('rideGrantDriver'), keep = sel.value; sel.innerHTML = '<option value="">Choose a verified driver</option>' + ver.map((d) => '<option value="' + esc(d.user_id) + '">' + esc(d.full_name) + '</option>').join(''); sel.value = keep; }
     $('rideAll').innerHTML = rest.map((d) => '<div class="rs-row">' + face(d) + '<b>' + esc(d.full_name) + (d.status === 'verified' ? ' ✔' : '') + '</b><span>' + (d.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Trike') + ' · ' + numLabel(d) + ' · ' + esc(d.phone || '') + '</span><span>'
         + (d.status === 'verified' ? (d.is_online ? 'Online' : 'Verified') + (d.access_until ? (new Date(d.access_until) > new Date() ? ' · active until ' + day(d.access_until) : ' · <b class="rs-ban">month ended ' + day(d.access_until) + '</b>') : '') + (d.rating_count ? ' · ★ ' + Number(d.rating_avg).toFixed(1) + ' (' + d.rating_count + ')' : '') : d.status === 'suspended' ? '<b class="rs-ban">' + banText(d) + '</b> · ' + esc(d.rejection_reason || '') : 'Rejected · ' + esc(d.rejection_reason || '')) + '</span>'
         + (d.status === 'verified' ? '<button class="vx-btn sm ghost bad" data-rs="banform" data-id="' + esc(d.user_id) + '">Ban / suspend</button>'
