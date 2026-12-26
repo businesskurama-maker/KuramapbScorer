@@ -291,6 +291,12 @@
   .v-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .v-head h2 { margin: 0 !important; font-size: 24px !important; }
   .v-head .live-tag { margin-left: auto; }
+  .online-list { display: grid; gap: 6px; }
+  .online-row { display: grid; grid-template-columns: 1.4fr 1.6fr auto auto auto; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; font-size: 13px; }
+  .online-row span { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .online-row em { font-style: normal; font-weight: 600; }
+  .online-row small { color: var(--ink-3); }
+  @media (max-width: 640px) { .online-row { grid-template-columns: 1fr 1fr; } .online-row span { display: none; } }
   .hours-note { margin: 0 0 8px; font-size: 12px; }
   details.how { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: rgba(255,255,255,.02); }
   details.how > summary { list-style: none; cursor: pointer; padding: 10px 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
@@ -639,7 +645,9 @@
     </section>
 
     <section class="card o-view hidden" data-view="act">
-      <div class="v-head"><div class="v-t"><h2>Recent activity</h2><p>Every change to a time bank — donations, quick adds and manual top-ups.</p></div></div>
+      <div class="v-head"><div class="v-t"><h2>Online now</h2><p>Players using the app in the last 3 minutes, with the page they are on and the device.</p></div></div>
+      <div class="online-list" id="onlineNow"><div class="note">Loading…</div></div>
+      <div class="v-head" style="margin-top:14px"><div class="v-t"><h2>Recent activity</h2><p>Every change to a time bank — donations, quick adds and manual top-ups.</p></div></div>
       <div class="table-wrap"><table>
         <thead><tr><th>When</th><th>User</th><th>Change</th><th>Reason</th></tr></thead>
         <tbody id="ledger"></tbody>

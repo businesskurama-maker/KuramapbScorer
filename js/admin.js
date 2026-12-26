@@ -152,7 +152,19 @@
   $('trialCopy').onclick = () => lastTrial && copy(lastTrial.code, $('trialCopy'));
   $('trialShare').onclick = () => lastTrial && copy('Your DinkyKong LIVE trial code: ' + lastTrial.code + '\nOpen https://dinkykong.pro on your TV or laptop, choose LIVE, then type the code under “Have a trial code?”. It unlocks LIVE (1–6 courts + OBS lower third) for 1 hour from when you enter it. Use it within 7 days.', $('trialShare'));
 
+  const APP_LABEL = { play: 'Scorer', remote: 'Scorer remote', display: 'Scoreboard', board: 'Court board', book: 'Court booking', coach: 'Coach booking', live: 'LIVE for OBS', openplay: 'Open Play', venue: 'Venue', owner: 'Owner console', home: 'Home', rank: 'Rankings' };
+  const DEV_LABEL = { phone: '📱 Phone', tablet: '📟 Tablet', desktop: '💻 Desktop' };
+  async function loadOnline() {
+    const box = $('onlineNow'); if (!box) return;
+    try {
+      const rows = await PBAuth.onlineUsers();
+      box.innerHTML = rows.length ? rows.map((r) => '<div class="online-row"><b>' + esc(r.name || r.mail || 'Player') + '</b><span>' + esc(r.mail || '') + '</span><em>' + esc(APP_LABEL[r.app_name] || r.app_name || 'App') + '</em><em>' + esc(DEV_LABEL[r.device_type] || r.device_type) + '</em><small>' + ago(r.seen_at) + '</small></div>').join('')
+        : '<div class="note">No one is using the app right now.</div>';
+    } catch (e) { box.innerHTML = '<div class="note">Could not load: ' + esc(e.message) + '</div>'; }
+  }
+  function ago(d) { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 1 ? 'just now' : m + ' min ago'; }
   async function loadAll() {
+    loadOnline();
     try {
       users = await PBAuth.listUsers();
       renderUsers();
