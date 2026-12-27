@@ -106,7 +106,23 @@
       .then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((b) => { bufs[k] = b; }).catch(() => {})));
     return loading;
   }
+  // One audio element for sound-effect fallbacks. It is primed on the first tap, so the browser lets it play later
+  // (a brand-new element created during a score update is blocked on some tablets). Falls back to MP3 if WebM fails.
+  let sfxEl = null, primed = false;
+  function sfxElement() { if (!sfxEl) sfxEl = new Audio(); return sfxEl; }
+  function primeSfx() {
+    if (primed) return; primed = true;
+    try { const a = sfxElement(); a.muted = true; a.src = sfxUrl('airhorn'); const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.muted = false; }, () => { a.muted = false; }); } catch (e) {}
+  }
+  function playSfxEl(name, vol) {
+    try {
+      const a = sfxElement(); a.muted = false; a.volume = vol; let alt = false;
+      a.onerror = () => { if (alt) return; alt = true; a.src = '/sounds/' + name + '.mp3'; const q = a.play(); if (q && q.catch) q.catch(() => {}); };
+      a.src = sfxUrl(name); const p = a.play(); if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
   function unlock() {
+    primeSfx();
     ensureCtx(); if (ctx && ctx.state !== 'running') { if (ctx.state === 'closed') rebuild(); ctx.resume().catch(() => {}); }
     load(); loadHorn(); loadDing(); loadPop();
     try { if (window.speechSynthesis && !unlock.tts) { unlock.tts = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
@@ -193,17 +209,17 @@
       else if (it.horn) {   // air horn before a new match
         const hb = await loadHorn(); if (my !== gen) return;
         if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .55; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
-        else { try { const a = new Audio(sfxUrl('airhorn')); a.volume = .6; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+        else playSfxEl('airhorn', .6);
       }
       else if (it.pop) {   // pop before a point, side-out or second-server call
         const pb = await loadPop(); if (my !== gen) return;
         if (pb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = pb; const g = ctx.createGain(); g.gain.value = 1; src.connect(g); g.connect(out); src.start(t); active.push(src); t += pb.duration; }
-        else { try { const a = new Audio(sfxUrl('pop')); a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += .2; }
+        else { playSfxEl('pop', 1); t += .2; }
       }
       else if (it.ding) {   // ding before the final match score
         const db = await loadDing(); if (my !== gen) return;
         if (db) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = db; const g = ctx.createGain(); g.gain.value = 1; src.connect(g); g.connect(out); src.start(t); active.push(src); t += db.duration; }
-        else { try { const a = new Audio(sfxUrl('ding')); a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += 2.2; }
+        else { playSfxEl('ding', 1); t += 2.2; }
       }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);
