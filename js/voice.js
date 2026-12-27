@@ -95,7 +95,7 @@
   }
   function unlock() {
     ensureCtx(); if (ctx && ctx.state !== 'running') { if (ctx.state === 'closed') rebuild(); ctx.resume().catch(() => {}); }
-    load(); loadHorn();
+    load(); loadHorn(); loadDing();
     try { if (window.speechSynthesis && !unlock.tts) { unlock.tts = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   }
   ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((e) => document.addEventListener(e, unlock, { capture: true, passive: true }));
@@ -145,7 +145,14 @@
       src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + .5); active.push(src);
     } catch (e) {}
   }
-  // items: clip key | { gap: seconds } | { tts: 'Name', fallback: 'teama' }
+  // short ding played before a score update, so the speaker is awake before the first number
+  let dingBuf = null, dingP = null;
+  function loadDing() {
+    if (dingBuf) return Promise.resolve(dingBuf); if (dingP) return dingP; if (!ensureCtx()) return Promise.resolve(null);
+    return (dingP = fetch('/sounds/ding.mp3').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((b) => (dingBuf = b)).catch(() => { dingP = null; return null; }));
+  }
+  // items: clip key | { gap: seconds } | { tts: 'Name', fallback: 'teama' } | { ding: true }
   async function say(items) {
     const my = ++gen; stopAll();
     await withTimeout(load(), 8000); if (my !== gen) return;
@@ -169,6 +176,10 @@
         const hb = await loadHorn(); if (my !== gen) return;
         if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .55; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
         else { try { const a = new Audio('/sounds/airhorn.mp3'); a.volume = .6; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+      }
+      else if (it.ding) {   // ding before a score update
+        const db = await loadDing(); if (my !== gen) return;
+        if (db) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = db; const g = ctx.createGain(); g.gain.value = .6; src.connect(g); g.connect(out); src.start(t); active.push(src); t += db.duration + .1; }
       }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);
