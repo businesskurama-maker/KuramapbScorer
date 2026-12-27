@@ -108,7 +108,7 @@
   }
   function unlock() {
     ensureCtx(); if (ctx && ctx.state !== 'running') { if (ctx.state === 'closed') rebuild(); ctx.resume().catch(() => {}); }
-    load(); loadHorn(); loadDing();
+    load(); loadHorn(); loadDing(); loadPop();
     try { if (window.speechSynthesis && !unlock.tts) { unlock.tts = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   }
   ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((e) => document.addEventListener(e, unlock, { capture: true, passive: true }));
@@ -164,7 +164,13 @@
     if (dingBuf) return Promise.resolve(dingBuf); if (dingP) return dingP; if (!ensureCtx()) return Promise.resolve(null);
     return (dingP = fetchSfx('ding').then((b) => { if (b) dingBuf = b; else dingP = null; return b; }));
   }
-  // items: clip key | { gap: seconds } | { tts: 'Name', fallback: 'teama' } | { ding: true }
+  // short pop played before each score call (points, side-outs, second server)
+  let popBuf = null, popP = null;
+  function loadPop() {
+    if (popBuf) return Promise.resolve(popBuf); if (popP) return popP; if (!ensureCtx()) return Promise.resolve(null);
+    return (popP = fetchSfx('pop').then((b) => { if (b) popBuf = b; else popP = null; return b; }));
+  }
+  // items: clip key | { gap: seconds } | { tts: 'Name', fallback: 'teama' } | { ding: true } | { pop: true }
   async function say(items) {
     const my = ++gen; stopAll();
     await withTimeout(load(), 8000); if (my !== gen) return;
@@ -189,10 +195,15 @@
         if (hb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = hb; const g = ctx.createGain(); g.gain.value = .55; src.connect(g); g.connect(out); src.start(t); active.push(src); t += hb.duration + .25; }
         else { try { const a = new Audio(sfxUrl('airhorn')); a.volume = .6; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
       }
-      else if (it.ding) {   // ding before a score update
+      else if (it.pop) {   // pop before a point, side-out or second-server call
+        const pb = await loadPop(); if (my !== gen) return;
+        if (pb) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = pb; const g = ctx.createGain(); g.gain.value = 1; src.connect(g); g.connect(out); src.start(t); active.push(src); t += pb.duration; }
+        else { try { const a = new Audio(sfxUrl('pop')); a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += .2; }
+      }
+      else if (it.ding) {   // ding before the final match score
         const db = await loadDing(); if (my !== gen) return;
-        if (db) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = db; const g = ctx.createGain(); g.gain.value = 1; src.connect(g); g.connect(out); src.start(t); active.push(src); t += db.duration + .8; }
-        else { try { const a = new Audio(sfxUrl('ding')); a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += 1.0; }
+        if (db) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = db; const g = ctx.createGain(); g.gain.value = 1; src.connect(g); g.connect(out); src.start(t); active.push(src); t += db.duration; }
+        else { try { const a = new Audio(sfxUrl('ding')); a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += 2.2; }
       }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);
