@@ -20,7 +20,7 @@
       speechSynthesis.speak(u); } catch (e) {}
   }
   // air horn before each new game is called (falls back to the two-tone chime if the clip can't play)
-  const horn = new Audio("/sounds/airhorn.mp3"); horn.preload = "auto"; horn.volume = .6;
+  const horn = new Audio("/sounds/airhorn.webm"); horn.preload = "auto"; horn.volume = .6;
   // The air horn goes through the same audio engine as the voice (which works on tablets) once the page has been tapped.
   let hornBuf = null;
   function loadHornBuf() {
@@ -28,7 +28,7 @@
     try {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
       const a = chime.ctx || (chime.ctx = new A());
-      fetch('/sounds/airhorn.mp3').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      fetch('/sounds/airhorn.webm').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
         .then((b) => new Promise((res, rej) => a.decodeAudioData(b, res, rej))).then((b) => { hornBuf = b; }).catch(() => {});
     } catch (e) {}
   }
