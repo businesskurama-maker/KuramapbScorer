@@ -547,9 +547,9 @@
     const nameItem = (t) => isDef(t) ? (t ? 'teamb' : 'teama') : { tts: titleCase(s.names[t]), fallback: t ? 'teamb' : 'teama' };
     let items = null;
     switch (ev.type) {
-      case 'point': case 'undo': case 'server': items = st.gameOver || st.matchOver || st.playForServe ? null : [{ pop: true }, { gap: .8 }].concat(call); break;
-      case 'sideout': items = [{ pop: true }, { gap: .8 }, 'sideout', gap].concat(call); break;
-      case 'second': items = [{ pop: true }, { gap: .8 }, 'second', gap].concat(call); break;
+      case 'point': case 'undo': case 'server': items = st.gameOver || st.matchOver || st.playForServe ? null : [{ pop: true }, { gap: 1.5 }].concat(call); break;
+      case 'sideout': items = [{ pop: true }, { gap: 1.5 }, 'sideout', gap].concat(call); break;
+      case 'second': items = [{ pop: true }, { gap: 1.5 }, 'second', gap].concat(call); break;
       case 'pfsStart': items = ['pfs']; break;
       case 'toss': items = ['toss', gap].concat(isDef(ev.team) ? [ev.team ? 'sf_b' : 'sf_a'] : [nameItem(ev.team), 'servesfirst'], [gap], call); break;
       case 'timeout': items = isDef(ev.team) ? [ev.team ? 'to_b' : 'to_a'] : ['timeout', nameItem(ev.team)]; break;
