@@ -274,8 +274,8 @@
     const isDef = (t) => /^TEAM [AB]$/i.test(String(state.settings.names[t] || '').trim()) || !String(state.settings.names[t] || '').trim();
     let items = null;
     switch (ev.type) {
-      case 'point': case 'undo': case 'server': items = state.gameOver || state.matchOver || state.playForServe ? null : call; break;
-      case 'sideout': items = ['sideout', gap].concat(call); break;
+      case 'point': case 'undo': case 'server': items = state.gameOver || state.matchOver || state.playForServe ? null : [{ ding: true }].concat(call); break;
+      case 'sideout': items = [{ ding: true }, 'sideout', gap].concat(call); break;
       case 'second': items = ['second', gap].concat(call); break;
       case 'pfsStart': items = ['pfs']; break;
       case 'toss': items = ['toss', gap].concat(isDef(ev.team) ? [ev.team ? 'sf_b' : 'sf_a'] : [nameItem(ev.team), 'servesfirst'], [gap], call); break;
