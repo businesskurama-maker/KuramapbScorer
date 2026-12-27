@@ -191,8 +191,8 @@
       }
       else if (it.ding) {   // ding before a score update
         const db = await loadDing(); if (my !== gen) return;
-        if (db) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = db; const g = ctx.createGain(); g.gain.value = .6; src.connect(g); g.connect(out); src.start(t); active.push(src); t += db.duration + .1; }
-        else { try { const a = new Audio(sfxUrl('ding')); a.volume = .6; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += 2.3; }
+        if (db) { t = Math.max(t, ctx.currentTime + .03); const src = ctx.createBufferSource(); src.buffer = db; const g = ctx.createGain(); g.gain.value = 1; src.connect(g); g.connect(out); src.start(t); active.push(src); t += db.duration + .8; }
+        else { try { const a = new Audio(sfxUrl('ding')); a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} t += 1.0; }
       }
       else if (it.chime) {   // two-tone "ding-dong" before an announcement
         t = Math.max(t, ctx.currentTime + .03);
