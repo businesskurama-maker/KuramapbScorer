@@ -977,7 +977,7 @@
     const v = $('scanVideo'); v.srcObject = scanStream; await v.play().catch(() => {});
     $('scanner').classList.remove('hidden'); $('scanBtn').textContent = 'Stop scanning';
     if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; } }
-    if (!detector && typeof jsQR === 'undefined') { await loadScript(['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', 'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js']).catch(() => {}); }
+    if (!detector && typeof jsQR === 'undefined') { await loadScript(['/vendor/jsQR.js', 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', 'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js']).catch(() => {}); }
     const cv = $('scanCanvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
     let busy = false;
     const tick = async () => {

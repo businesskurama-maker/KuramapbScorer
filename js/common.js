@@ -23,16 +23,19 @@
 
   const LIBS = {
     peer: [
+      '/vendor/peerjs.min.js',
       'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js',
       'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
       'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
     ],
     qr: [
+      '/vendor/qrcode.js',
       'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
       'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
       'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'
     ],
     jsqr: [
+      '/vendor/jsQR.js',
       'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
       'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'
     ]

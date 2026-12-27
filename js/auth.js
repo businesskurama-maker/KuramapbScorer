@@ -3,6 +3,7 @@
   const cfg = window.PB_CONFIG || {};
   const enabled = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
   const SB_URLS = [
+    '/vendor/supabase.js',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js',
     'https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'
   ];
