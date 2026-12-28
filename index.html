@@ -248,6 +248,18 @@
     </div>
   </div>
 </main>
+<style>
+.mix-panel{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:60;display:flex;gap:14px;padding:10px 12px;border-radius:14px;background:rgba(8,10,18,.62);border:1px solid rgba(255,255,255,.14);color:#e8ecf5;font:600 12px/1.2 system-ui,sans-serif;user-select:none}
+.mix-col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mix-col span{font-size:18px}
+.mix-col input[type=range]{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;width:28px;height:170px;accent-color:#00e5ff;margin:0}
+.mix-col small{font-size:11px;opacity:.85;min-width:40px;text-align:center}
+@media (max-aspect-ratio:1/1){.mix-panel{right:auto;left:50%;top:auto;bottom:8px;transform:translateX(-50%);flex-direction:column;width:min(92vw,420px)}.mix-col{flex-direction:row;width:100%}.mix-col input[type=range]{writing-mode:horizontal-tb;direction:ltr;-webkit-appearance:auto;width:100%;height:auto;flex:1}}
+</style>
+<div class="mix-panel" id="mixPanel" aria-label="Sound mix">
+  <label class="mix-col" title="Voice over volume"><span>🎙</span><input type="range" id="voiceVol" min="0" max="200" step="5" aria-label="Voice over volume"><small id="voiceVolV">100%</small></label>
+  <label class="mix-col" title="Music bed volume"><span>🎵</span><input type="range" id="bedVol" min="0" max="50" step="1" aria-label="Music bed volume"><small id="bedVolV">10%</small></label>
+</div>
 <script src="js/config.js"></script>
 <script src="js/common.js"></script>
 <script src="js/auth.js"></script>

@@ -43,6 +43,12 @@
     return (hornP = fetchSfx('airhorn').then((b) => { if (b) hornBuf = b; else hornP = null; return b; }));
   }
   let ctx = null, out = null, bufs = {}, loading = null, gen = 0, active = [];
+  let vbus = null, bedBus = null;
+  // mixer levels, saved on this device: voice over 0–200% (default 100%), music bed 0–50% (default 10%)
+  const storedVol = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch (e) { return d; } };
+  let voiceLvl = storedVol('dk.voiceVol', 1), bedLvl = storedVol('dk.bedVol', .1);
+  function setVoiceVolume(v) { voiceLvl = Math.max(0, Math.min(2, +v || 0)); try { localStorage.setItem('dk.voiceVol', String(voiceLvl)); } catch (e) {} if (vbus && ctx) vbus.gain.setTargetAtTime(voiceLvl, ctx.currentTime, .02); }
+  function setBedVolume(v) { bedLvl = Math.max(0, Math.min(.5, +v || 0)); try { localStorage.setItem('dk.bedVol', String(bedLvl)); } catch (e) {} if (bedBus && ctx) bedBus.gain.setTargetAtTime(bedLvl, ctx.currentTime, .02); }
   const listeners = [];
   // extra push for the calls players must hear across the court
   const BOOST = { call_out: 1.8, call_point: 1.8, call_kitchen: 1.8, mp: 1.8, gp: 1.5, sideout: 1.7, second: 1.5, teama: 1.3, teamb: 1.3, to_a: 1.3, to_b: 1.3, sf_a: 1.3, sf_b: 1.3, wg_a: 1.2, wg_b: 1.2, wm_a: 1.2, wm_b: 1.2 };
@@ -58,7 +64,10 @@
     const gain = ctx.createGain(); gain.gain.value = 4.5;
     const sat = ctx.createWaveShaper(); { const n = 2048, c = new Float32Array(n), k = 2; for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } sat.curve = c; sat.oversample = '4x'; }
     const trim = ctx.createGain(); trim.gain.value = .94;
-    comp.connect(gain); gain.connect(sat); sat.connect(trim); trim.connect(ctx.destination); out = comp;
+    comp.connect(gain); gain.connect(sat); sat.connect(trim); trim.connect(ctx.destination);
+    // voice goes through its own volume (vbus) into the compressor; the music bed has its own volume and skips the compressor
+    vbus = ctx.createGain(); vbus.gain.value = voiceLvl; vbus.connect(comp); out = vbus;
+    bedBus = ctx.createGain(); bedBus.gain.value = bedLvl; bedBus.connect(ctx.destination);
     // Keep-alive: TVs (HDMI), soundbars and Bluetooth speakers put their audio to sleep after a few seconds of digital
     // silence and need a moment to wake up — which swallowed the FIRST number of a score call. A far-below-hearing
     // signal (≈ −72 dB at 30 Hz) keeps the output awake while the scoreboard is open.
@@ -186,12 +195,12 @@
   }
   async function startBed() {
     if (!AC) return;
-    const b = await loadBed(); if (!b || !ctx || !out) return;
+    const b = await loadBed(); if (!b || !ctx || !out || !bedBus) return;
     if (bedSrc && bedCtx === ctx) return;
     try { if (bedSrc) bedSrc.stop(); } catch (e) {}
-    const src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = b; src.loop = true; g.gain.value = .1;
-    src.connect(g); g.connect(out); src.start();
+    const src = ctx.createBufferSource();
+    src.buffer = b; src.loop = true;
+    src.connect(bedBus); src.start();
     bedSrc = src; bedCtx = ctx;
   }
   // short ding played before a score update, so the speaker is awake before the first number
@@ -278,10 +287,22 @@
     bufs = {}; for (const k in pending) delete pending[k]; loading = null; loadedAt = 0;
     if (ctx) load();
   }
-  window.PBVoice = { setPack, get pack() { return pack; }, PACKS: Object.keys(PACKS),
+  window.PBVoice = { setVoiceVolume, setBedVolume, get voiceVolume() { return voiceLvl; }, get bedVolume() { return bedLvl; }, setPack, get pack() { return pack; }, PACKS: Object.keys(PACKS),
     say, num, callItems, unlock, load, prefetch,
     ready: () => !!ctx && ctx.state === 'running',
     supported: !!AC,
     onState: (f) => listeners.push(f)
   };
 })();
+
+// mixer sliders on the scoreboard page (index.html): voice over volume and music bed volume
+function bindMix() {
+  const v = document.getElementById('voiceVol'), b = document.getElementById('bedVol'); if (!v || !b) return;
+  const vl = document.getElementById('voiceVolV'), bl = document.getElementById('bedVolV');
+  v.value = Math.round(window.PBVoice.voiceVolume * 100); b.value = Math.round(window.PBVoice.bedVolume * 100);
+  const show = () => { if (vl) vl.textContent = v.value + '%'; if (bl) bl.textContent = b.value + '%'; };
+  v.addEventListener('input', () => { window.PBVoice.setVoiceVolume(v.value / 100); show(); });
+  b.addEventListener('input', () => { window.PBVoice.setBedVolume(b.value / 100); show(); });
+  show();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindMix); else bindMix();
