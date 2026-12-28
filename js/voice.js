@@ -122,9 +122,9 @@
     } catch (e) {}
   }
   function unlock() {
-    primeSfx();
+    primeSfx(); startBed();
     ensureCtx(); if (ctx && ctx.state !== 'running') { if (ctx.state === 'closed') rebuild(); ctx.resume().catch(() => {}); }
-    load(); loadHorn(); loadDing(); loadPop();
+    load(); loadHorn(); loadDing(); loadPop(); loadBed();
     try { if (window.speechSynthesis && !unlock.tts) { unlock.tts = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   }
   ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((e) => document.addEventListener(e, unlock, { capture: true, passive: true }));
@@ -174,6 +174,26 @@
       src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + d + .05); active.push(src);
     } catch (e) {}
   }
+  // Low background bed (10% of the voice level) that loops under the announcements, so Bluetooth speakers
+  // stay awake between calls instead of sleeping and waking for every score.
+  let bedBuf = null, bedBufCtx = null, bedP = null, bedSrc = null, bedCtx = null;
+  function loadBed() {
+    if (!ensureCtx()) return Promise.resolve(null);
+    if (bedBuf && bedBufCtx === ctx) return Promise.resolve(bedBuf);
+    if (bedP && bedP.ctx === ctx) return bedP.p;
+    const p = fetchSfx('bed').then((b) => { if (b) { bedBuf = b; bedBufCtx = ctx; } return b; });
+    bedP = { ctx, p }; return p;
+  }
+  async function startBed() {
+    if (!AC) return;
+    const b = await loadBed(); if (!b || !ctx || !out) return;
+    if (bedSrc && bedCtx === ctx) return;
+    try { if (bedSrc) bedSrc.stop(); } catch (e) {}
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b; src.loop = true; g.gain.value = .1;
+    src.connect(g); g.connect(out); src.start();
+    bedSrc = src; bedCtx = ctx;
+  }
   // short ding played before a score update, so the speaker is awake before the first number
   let dingBuf = null, dingP = null;
   function loadDing() {
@@ -192,6 +212,7 @@
     await withTimeout(load(), 8000); if (my !== gen) return;
     const was = ctx && ctx.state === 'running';
     await wake(); if (my !== gen || !ctx) return;
+    startBed();
     // a little lead-in so the first word is never clipped (longer when the audio engine just woke up)
     let t = ctx.currentTime + (was ? .12 : .4);
     // Bluetooth speakers mute their amplifier during silence and fade back in when sound arrives — that ate the first
