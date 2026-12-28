@@ -165,13 +165,13 @@
   }
 
   let lastEnd = -10, noiseBuf = null;
-  function wakeBreath(t) {
+  function wakeBreath(t, d = .5) {
     try {
       if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) { const n = Math.floor(ctx.sampleRate * .6); noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
       const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-      src.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = .7;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.006, t + .12); g.gain.setValueAtTime(.006, t + .32); g.gain.linearRampToValueAtTime(0, t + .45);
-      src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + .5); active.push(src);
+      src.buffer = noiseBuf; src.loop = d > .6; bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = .7;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.006, t + .12); g.gain.setValueAtTime(.006, t + d - .13); g.gain.linearRampToValueAtTime(0, t + d);
+      src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + d + .05); active.push(src);
     } catch (e) {}
   }
   // short ding played before a score update, so the speaker is awake before the first number
@@ -197,7 +197,10 @@
     // Bluetooth speakers mute their amplifier during silence and fade back in when sound arrives — that ate the first
     // number. After a quiet spell, send a very soft "wake" breath (about −44 dB, faded in and out) and start talking
     // once the speaker is awake.
-    if (ctx.currentTime - lastEnd > 2.5) { wakeBreath(t); t += .5; }
+    // score calls (pop / ding) always get a longer soft breath first, so the speaker is awake before the first number
+    const scoreCall = items.some((it) => it && (it.pop || it.ding));
+    if (scoreCall) { wakeBreath(t, 1.2); t += 1.2; }
+    else if (ctx.currentTime - lastEnd > 2.5) { wakeBreath(t); t += .5; }
     for (const it of items) {
       if (my !== gen) return;
       if (typeof it === 'string') {
