@@ -3,6 +3,15 @@
 
 .remote { gap: clamp(6px, 1.4dvh, 14px); }
 
+/* Connection Status line under the header */
+.conn-kind {
+  text-align: center; font-size: clamp(10px, 1.35dvh, 12px); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink-3, #6f7f99); padding: 2px 0 0; flex: none;
+}
+.conn-kind::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ffb547; margin-right: 8px; vertical-align: middle; }
+.conn-kind.ok { color: var(--ink-2, #9fb0c8); }
+.conn-kind.ok::before { background: #39ff14; box-shadow: 0 0 8px #39ff14; }
+
 /* Pairing screen (scan / type code / offline link) */
 .join {
   min-height: 0; flex: 1; overflow: hidden; justify-content: center;

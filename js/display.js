@@ -570,7 +570,16 @@
     if (pairOpen) renderPairUser();
   }
 
+  // Connection Status chip: Online when this board reaches the internet, otherwise Offline (phones can still link over the hotspot)
+  function renderConnStatus(st) {
+    const el = $('connChip'), txt = $('connTxt');
+    if (!el || !txt || !st) return;
+    const on = st.connection === 'online';
+    el.classList.toggle('ok', on); el.classList.toggle('warn', !on);
+    txt.textContent = 'Connection Status: ' + (on ? 'Online' : 'Offline');
+  }
   function setLinkStatus(st) {
+    renderConnStatus(st);
     const chip = $('linkChip'), txt = $('linkTxt');
     chip.classList.remove('ok', 'warn');
     const n = st.remotes || 0;

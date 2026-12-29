@@ -59,7 +59,7 @@
     const bc = makeRelay(code);
 
     // a phone linked directly (local wifi / offline hotspot) keeps the board "online" even while the signalling server is unreachable
-    const status = (s, extra) => { if (s !== 'online' && s !== 'newcode' && [...conns].some((c) => c.open)) s = 'online'; onStatus && onStatus(Object.assign({ state: s, remotes: conns.size + (bcRemotes.size), code }, extra || {})); };
+    const status = (s, extra) => { if (s !== 'online' && s !== 'newcode' && [...conns].some((c) => c.open)) s = 'online'; onStatus && onStatus(Object.assign({ state: s, remotes: conns.size + (bcRemotes.size), code, connection: (peer && peer.open) ? 'online' : 'offline' }, extra || {})); };
     const bcRemotes = new Map(); // id -> lastSeen
 
     function sendAll(msg) {

@@ -7,7 +7,15 @@
 
   let st = null;        // last state from display
   let link = null;
-  let connected = false, leaving = false, opNextBusy = false;
+  let connected = false, leaving = false, opNextBusy = false, lastConnState = '';
+  // Connection Status line: Online (internet) or Offline (hotspot), or Connecting / Reconnecting / Not connected
+  function renderConnKind() {
+    const el = $('connKind'); if (!el) return;
+    const s = lastConnState;
+    const label = s === 'connected' ? (offlineLink ? 'Offline' : 'Online') : s === 'connecting' ? 'Connecting…' : s === 'lost' ? 'Reconnecting…' : 'Not connected';
+    el.textContent = 'Connection Status: ' + label;
+    el.classList.toggle('ok', s === 'connected');
+  }
   let draft = null;     // settings being edited in the sheet
   const AUTH = PBAuth.enabled;
   let authed = !AUTH;   // TV has accepted this phone's sign-in
@@ -77,6 +85,7 @@
     if (sent) flash(sent + ' saved tap' + (sent > 1 ? 's' : '') + ' sent');
   }
   function setStatus(s) {
+    lastConnState = s;
     if (leaving) return;
     // LIVE court: if the referee loses the court, they must scan the QR or enter the code again
     if (mode === 'live' && s === 'connected') wasLive = true;   // LIVE referees now reconnect by themselves (see the connection checker)
@@ -90,7 +99,7 @@
     txt.textContent = labels[s] || s;
     if (s === 'connected') { el.classList.add('ok'); el.classList.toggle('slow', rtt > 400); flushQueue(); }
     if (s === 'nodisplay' || s === 'nolib') el.classList.add('bad');
-    renderCtrl(); paintSound(); renderReconn();
+    renderCtrl(); paintSound(); renderReconn(); renderConnKind();
   }
 
   /* ---------- Join ---------- */
@@ -99,6 +108,7 @@
     $('joinErr').textContent = msg || '';
     $('codeIn').value = code || '';
     $('statusTxt').textContent = 'Not paired';
+    lastConnState = ''; renderConnKind();
   }
   function join(c) {
     leaving = false; offlineLink = false; $('offAns').classList.add('hidden');
