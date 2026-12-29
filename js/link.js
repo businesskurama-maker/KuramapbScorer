@@ -44,7 +44,7 @@
   function peerOpts() {
     return {
       debug: 0,
-      config: { iceServers: [
+      config: { iceCandidatePoolSize: 2, iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:global.stun.twilio.com:3478' }

@@ -533,9 +533,10 @@
     if (action && action.a === 'call') { refCall(action.w); return; }
     if (action && action.a === 'rally' && action.side != null) action = { a: 'rally', team: sideTeam(action.side) };
     state = E.apply(state, action);
-    save(); render();
-    if (action && (action.a === 'q_next' || action.a === 'q_end') && state.lastEvent && state.lastEvent.type === 'qdone' && state.queue && !state.queue.on) queueDone();
+    // phones get the new score first (lowest latency); the board then saves and redraws
     if (link) link.broadcast(E.publicState(state));
+    save(); render();
+    if (action && (action.a === 'q_next' || action.a === 'q_end') && state.lastEvent && state.lastEvent.type === 'qdone' && state.queue && !state.queue.on) { queueDone(); if (link) link.broadcast(E.publicState(state)); }
     // new announcer voice chosen on the phone: switch now and let the venue hear it
     if (action && action.a === 'voice' && action.pack && window.PBVoice && state.settings.voice !== 0) {
       PBVoice.setPack(action.pack);
