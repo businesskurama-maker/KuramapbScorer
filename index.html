@@ -250,6 +250,7 @@
   </div>
 </main>
 <style>
+body:has(.overlay:not(.hidden)) .mix-panel{display:none !important}
 .mix-panel{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:22px;padding:8px 16px;border-radius:14px;background:rgba(8,10,18,.62);border:1px solid rgba(255,255,255,.14);color:#e8ecf5;font:600 12px/1.2 system-ui,sans-serif;user-select:none;max-width:min(94vw,620px)}
 .mix-col{display:flex;flex-direction:row;align-items:center;gap:10px;flex:1;min-width:0}
 .mix-col span{font-size:18px}
