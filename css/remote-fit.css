@@ -25,12 +25,33 @@
 .join .install-pill { margin: 0 auto; padding: .5em 1em; font-size: clamp(11px, 1.4dvh, 14px); }
 
 /* Popups: ONLINE/OFFLINE choice and the offline answer code */
-.off-ans { overflow-y: auto; padding: clamp(10px, 2dvh, 18px); }
-.off-ans-card { gap: clamp(6px, 1.4dvh, 12px); }
-.off-ans-card h2 { font-size: clamp(16px, 3.2dvh, 22px); }
-.off-ans-qr { width: min(80vw, 46dvh, 380px); padding: clamp(8px, 1.6dvh, 14px); }
-.off-ans .big-btn { padding: clamp(8px, 1.3dvh, 13px) 12px; }
-.off-ans-tip { font-size: clamp(11px, 1.4dvh, 13px); }
+.off-ans {
+  overflow-y: auto; padding: clamp(10px, 2dvh, 18px);
+  background: rgba(4, 7, 16, .8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.off-ans-card {
+  width: min(420px, 100%); gap: clamp(8px, 1.6dvh, 14px);
+  padding: clamp(18px, 3.4dvh, 28px) clamp(16px, 4vw, 26px);
+  background: linear-gradient(180deg, #131c36 0%, #0b1228 100%);
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 22px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .7);
+}
+.off-ans .eyebrow { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-2, #9fb0c8); }
+.off-ans-card h2 { font-family: 'Josefin Sans', system-ui, sans-serif; font-weight: 700; letter-spacing: .01em; font-size: clamp(18px, 3.4dvh, 24px); line-height: 1.2; }
+.off-ans-card > .big-btn { width: 100%; }
+.off-ans .big-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: clamp(12px, 2dvh, 16px) 14px; border-radius: 16px;
+  font-size: clamp(13px, 1.8dvh, 15px); letter-spacing: .1em; line-height: 1.2;
+}
+.off-ans .big-btn small {
+  display: block; font-size: clamp(11px, 1.5dvh, 13px); font-weight: 500;
+  letter-spacing: .02em; text-transform: none; opacity: .8;
+}
+.off-ans .big-btn.ghost { border-color: rgba(255, 255, 255, .14); }
+#linkCancel { width: auto !important; align-self: center; background: transparent !important; border: 0 !important; color: var(--ink-2, #9fb0c8) !important; padding: 8px 14px !important; font-size: 13px !important; letter-spacing: .14em !important; }
+.off-ans-qr { width: min(80vw, 46dvh, 380px); padding: clamp(8px, 1.6dvh, 14px); border-radius: 16px; }
+.off-ans-tip { font-size: clamp(11px, 1.4dvh, 13px); line-height: 1.4; }
 
 /* Tablet landscape, desktop and TV: a centred column with larger type */
 @media (min-width: 900px) {
