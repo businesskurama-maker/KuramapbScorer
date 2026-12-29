@@ -613,7 +613,7 @@
       off = await PBLink.offlineOffer();
       if (typeof qrcode === 'undefined') { $('offQr').innerHTML = '<span>QR maker not saved on this laptop yet. Open the app once with internet.</span>'; return; }
       const qr = qrcode(0, 'L'); qr.addData(off.text); qr.make();
-      $('offQr').innerHTML = '<img alt="Offline link code" src="' + qr.createDataURL(8, 0) + '">';
+      $('offQr').innerHTML = '<img alt="Offline link code" src="' + qr.createDataURL(9, 4) + '">';
       if (offStream) offStatus('Step 1: scan this with the phone · Step 2: show the phone’s code to the camera');
       offScan();
     } catch (e) { offStatus('Could not start the offline link on this browser.', 'bad'); }

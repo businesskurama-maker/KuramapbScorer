@@ -127,7 +127,7 @@
       if (typeof qrcode === 'undefined') await loadScript(PBCommon.LIBS.qr).catch(() => {});
       if (typeof qrcode === 'undefined') { $('offAnsQr').innerHTML = '<span>QR maker not saved on this phone. Open the remote once with internet.</span>'; return; }
       const qr = qrcode(0, 'L'); qr.addData(ans); qr.make();
-      $('offAnsQr').innerHTML = '<img alt="Show this to the laptop camera" src="' + qr.createDataURL(8, 0) + '">';
+      $('offAnsQr').innerHTML = '<img alt="Show this to the laptop camera" src="' + qr.createDataURL(10, 4) + '">';
       $('offAnsMsg').textContent = 'Waiting for the laptop…';
     };
     link = PBLink.offlineClient({ offer: text, onAnswer: showAnswer, onState, onMessage: onLinkMessage, onStatus: (st) => {
@@ -1009,6 +1009,7 @@
     $('scanner').classList.add('hidden'); $('scanBtn').textContent = 'Scan QR code';
   }
   $('scanBtn').onclick = () => (scanStream ? stopScan() : startScan());
+  $('scanOffBtn').onclick = () => { if (scanStream) { stopScan(); return; } $('joinHint').textContent = 'Point the camera at the laptop’s “Offline link” code.'; startScan(); };
 
   /* ---------- Boot ---------- */
   if (code && code.length === 6) { $('ctrl').classList.remove('hidden'); setStatus('connecting'); }
