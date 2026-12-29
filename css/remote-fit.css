@@ -1,0 +1,48 @@
+/* Remote pairing screen: fits one screen on phone, tablet, desktop and TV.
+   Loaded after app.css and rank.css, so these rules win. Sizes use dvh (visible height) and vw, so nothing needs scrolling. */
+
+.remote { gap: clamp(6px, 1.4dvh, 14px); }
+
+/* Pairing screen (scan / type code / offline link) */
+.join {
+  min-height: 0; flex: 1; overflow: hidden; justify-content: center;
+  gap: clamp(6px, 1.5dvh, 14px);
+  padding: clamp(2px, .8dvh, 10px) clamp(4px, 2vw, 16px);
+}
+.join .join-logo { height: clamp(26px, 6.5dvh, 60px) !important; width: auto !important; }
+.join h1 { margin: 0; font-size: clamp(18px, 3.8dvh, 34px); line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.join p { margin: 0; font-size: clamp(12px, 1.6dvh, 15px); line-height: 1.35; }
+.join .scanner { width: min(100%, 340px, 36dvh); }
+.join .big-btn { padding: clamp(8px, 1.3dvh, 13px) 12px; font-size: clamp(11px, 1.45dvh, 14px); letter-spacing: .1em; line-height: 1.25; white-space: normal; }
+.join .big-btn.ghost { white-space: normal; }
+.join .or { font-size: clamp(10px, 1.2dvh, 12px); letter-spacing: .1em; }
+.join .code-input {
+  font-size: clamp(22px, 4.2dvh, 40px);
+  padding: clamp(4px, 1dvh, 10px) 8px clamp(2px, .6dvh, 6px) .32em;
+  border-radius: 14px;
+}
+.join .err { font-size: 13px; }
+.join .install-pill { margin: 0 auto; padding: .5em 1em; font-size: clamp(11px, 1.4dvh, 14px); }
+
+/* Popups: ONLINE/OFFLINE choice and the offline answer code */
+.off-ans { overflow-y: auto; padding: clamp(10px, 2dvh, 18px); }
+.off-ans-card { gap: clamp(6px, 1.4dvh, 12px); }
+.off-ans-card h2 { font-size: clamp(16px, 3.2dvh, 22px); }
+.off-ans-qr { width: min(80vw, 46dvh, 380px); padding: clamp(8px, 1.6dvh, 14px); }
+.off-ans .big-btn { padding: clamp(8px, 1.3dvh, 13px) 12px; }
+.off-ans-tip { font-size: clamp(11px, 1.4dvh, 13px); }
+
+/* Tablet landscape, desktop and TV: a centred column with larger type */
+@media (min-width: 900px) {
+  .remote { max-width: 640px; }
+  .join h1 { font-size: clamp(26px, 4.4dvh, 46px); }
+  .join p { font-size: clamp(14px, 1.9dvh, 18px); }
+  .join .scanner { width: min(100%, 420px, 40dvh); }
+  .join .big-btn { font-size: clamp(13px, 1.7dvh, 17px); }
+  .join .code-input { font-size: clamp(30px, 5dvh, 52px); }
+}
+@media (min-width: 1400px) {
+  .remote { max-width: 760px; }
+  .join .join-logo { height: clamp(50px, 9dvh, 96px) !important; }
+  .join .scanner { width: min(100%, 480px, 44dvh); }
+}
