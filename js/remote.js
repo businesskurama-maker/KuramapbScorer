@@ -1013,6 +1013,8 @@
   $('scanBtn').onclick = () => (scanStream ? stopScan() : startScan());
   $('scanOffBtn').onclick = () => { if (scanStream) { stopScan(); return; } startOfflineScan(); };
   function startOfflineScan() { $('joinHint').textContent = 'Point the camera at the laptop’s “Offline link” code.'; startScan('offline'); }
+  // From the connected / reconnecting screen: open the scanner for the laptop's offline code (no internet handshake)
+  $('offHsBtn').onclick = () => { showJoin(''); startOfflineScan(); };
   // after an online code is scanned: ask how to connect
   let pendingCode = '';
   function askLinkMode(c) { pendingCode = c; $('linkChoice').classList.remove('hidden'); }
