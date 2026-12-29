@@ -1018,14 +1018,16 @@
   function askLinkMode(c) { pendingCode = c; $('linkChoice').classList.remove('hidden'); }
   $('linkOnline').onclick = () => { $('linkChoice').classList.add('hidden'); flash('Scoreboard found'); join(pendingCode); };
   $('linkOffline').onclick = () => { $('linkChoice').classList.add('hidden'); startOfflineScan(); };
-  $('linkCancel').onclick = () => { $('linkChoice').classList.add('hidden'); };
+  $('linkCancel').onclick = () => { $('linkChoice').classList.add('hidden'); showJoin(''); };
 
   /* ---------- Boot ---------- */
   if (code && code.length === 6) { $('ctrl').classList.remove('hidden'); setStatus('connecting'); }
   Promise.allSettled([loadScript(LIBS.peer), PBAuth.init()]).then(() => {
     renderAccount();
     let switched = false; try { switched = sessionStorage.getItem('aopb.switched') === '1'; sessionStorage.removeItem('aopb.switched'); } catch (e) {}
-    if (code && code.length === 6) join(code);
+    // Opened from a QR read by the phone's own camera (URL carries ?c=): ask ONLINE or OFFLINE first, unless it is a code already paired here
+    const fromLink = !!params.get('c') && !params.get('live') && !params.get('act') && code !== store.get('aopb.remoteCode', '');
+    if (code && code.length === 6) { if (fromLink) askLinkMode(code); else join(code); }
     else {
       showJoin();
       if (switched) {
