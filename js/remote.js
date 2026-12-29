@@ -968,7 +968,9 @@
     try { const u = new URL(t); const c = u.searchParams.get('c'); if (c) { scanMode = u.searchParams.get('live') === '1' ? 'live' : u.searchParams.get('act') === '1' ? 'act' : 'solo'; return PBLink.normCode(c); } } catch (e) {}
     const m = String(t).toUpperCase().match(/\b[A-Z0-9]{6}\b/); return m ? m[0] : '';
   }
-  async function startScan() {
+  // mode 'offline': the camera only accepts the laptop's offline code; 'any' (default): online code or offline code
+  async function startScan(mode) {
+    const offlineOnly = mode === 'offline';
     $('joinErr').textContent = '';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('joinErr').textContent = 'This browser can’t open the camera. Use your camera app or type the code.'; return; }
     try {
@@ -995,7 +997,7 @@
           }
           if (PBLink.isOffer(text)) { buzz([30, 40, 30]); joinOffline(text); return; }
           const c = text && codeFromText(text);
-          if (c && c.length === 6) { buzz([30, 40, 30]); flash('Scoreboard found'); join(c); return; }
+          if (!offlineOnly && c && c.length === 6) { buzz([30, 40, 30]); stopScan(); askLinkMode(c); return; }
         } catch (e) {}
         busy = false;
       }
@@ -1009,7 +1011,14 @@
     $('scanner').classList.add('hidden'); $('scanBtn').textContent = 'Scan QR code';
   }
   $('scanBtn').onclick = () => (scanStream ? stopScan() : startScan());
-  $('scanOffBtn').onclick = () => { if (scanStream) { stopScan(); return; } $('joinHint').textContent = 'Point the camera at the laptop’s “Offline link” code.'; startScan(); };
+  $('scanOffBtn').onclick = () => { if (scanStream) { stopScan(); return; } startOfflineScan(); };
+  function startOfflineScan() { $('joinHint').textContent = 'Point the camera at the laptop’s “Offline link” code.'; startScan('offline'); }
+  // after an online code is scanned: ask how to connect
+  let pendingCode = '';
+  function askLinkMode(c) { pendingCode = c; $('linkChoice').classList.remove('hidden'); }
+  $('linkOnline').onclick = () => { $('linkChoice').classList.add('hidden'); flash('Scoreboard found'); join(pendingCode); };
+  $('linkOffline').onclick = () => { $('linkChoice').classList.add('hidden'); startOfflineScan(); };
+  $('linkCancel').onclick = () => { $('linkChoice').classList.add('hidden'); };
 
   /* ---------- Boot ---------- */
   if (code && code.length === 6) { $('ctrl').classList.remove('hidden'); setStatus('connecting'); }
