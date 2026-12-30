@@ -267,8 +267,10 @@
       const m = l.match(/^a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (host|srflx)/i);
       if (m && !cands.some((c) => c[0] === m[1])) cands.push([m[1], m[2]]);
     });
-    cands.sort((a, b) => (a[0].indexOf(':') >= 0) - (b[0].indexOf(':') >= 0));   // IPv4 first
-    return prefix + [get('ice-ufrag'), get('ice-pwd'), hexToB64(fp), cands.slice(0, 6).map((c) => c[0] + '#' + c[1]).join(',')].join('|');
+    // Usable IPv4 first, then IPv6, then mDNS .local names (hotspots often cannot resolve them); link-local last
+    const rank = (c) => /\.local$/i.test(c[0]) ? 3 : /^169\.254\./.test(c[0]) ? 4 : c[0].indexOf(':') >= 0 ? 2 : 0;
+    cands.sort((a, b) => rank(a) - rank(b));
+    return prefix + [get('ice-ufrag'), get('ice-pwd'), hexToB64(fp), cands.slice(0, 10).map((c) => c[0] + '#' + c[1]).join(',')].join('|');
   }
   function unpackSdp(text, prefix, setup) {
     const parts = String(text).slice(prefix.length).split('|');

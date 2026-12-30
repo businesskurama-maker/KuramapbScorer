@@ -665,7 +665,9 @@
       offStatus('Phone linked offline ✓', 'ok'); toast('PHONE LINKED · OFFLINE');
       setTimeout(() => { if (!off) { offStopCam(); $('offOverlay').classList.add('hidden'); } }, 1200);
     } catch (e) {
-      offStatus('Could not reach the phone. Check that this laptop is connected to the phone’s hotspot, then tap New offline code.', 'bad');
+      offStatus(e && e.message === 'timeout'
+        ? 'The phone answered, but the link did not open. Both devices must be on the same hotspot. Turn the hotspot off and on, then tap New offline code.'
+        : 'Could not reach the phone. Check that this laptop is connected to the phone’s hotspot, then tap New offline code.', 'bad');
       off = null; o.close();
     }
   }
