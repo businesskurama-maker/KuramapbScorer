@@ -251,6 +251,15 @@
 </main>
 <style>
 body:has(.overlay:not(.hidden)) .mix-panel{display:none !important}
+.touch-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:55;display:none;align-items:center;gap:8px;padding:8px;border-radius:18px;background:rgba(8,10,18,.74);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px -12px rgba(0,0,0,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 20px)}
+.touch .touch-bar{display:flex}
+.touch-bar button{appearance:none;min-width:76px;min-height:58px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e8ecf5;font:700 13px/1.1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .15s}
+.touch-bar button:active{transform:scale(.96);background:rgba(255,255,255,.16)}
+.touch-bar .tb-pt{min-width:112px;background:linear-gradient(180deg,#39ff14,#22c40a);color:#06140a;border-color:transparent;font-size:15px}
+.touch-bar .tb-pt:active{background:linear-gradient(180deg,#2de010,#1aa808)}
+.touch-bar .tb-sep{width:1px;align-self:stretch;background:rgba(255,255,255,.12);margin:4px 2px}
+body:has(.overlay:not(.hidden)) .touch-bar,body:has(#chooser:not(.hidden)) .touch-bar{display:none !important}
+.touch .mix-panel{bottom:calc(80px + env(safe-area-inset-bottom))}
 .mix-panel{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:22px;padding:8px 16px;border-radius:14px;background:rgba(8,10,18,.62);border:1px solid rgba(255,255,255,.14);color:#e8ecf5;font:600 12px/1.2 system-ui,sans-serif;user-select:none;max-width:min(94vw,620px)}
 .mix-col{display:flex;flex-direction:row;align-items:center;gap:10px;flex:1;min-width:0}
 .mix-col span{font-size:18px}
@@ -261,6 +270,14 @@ body:has(.overlay:not(.hidden)) .mix-panel{display:none !important}
   <label class="mix-col" title="Voice over volume"><span>🎙</span><input type="range" id="voiceVol" min="0" max="200" step="5" aria-label="Voice over volume"><small id="voiceVolV">100%</small></label>
   <label class="mix-col" title="Music bed volume"><span>🎵</span><input type="range" id="bedVol" min="0" max="50" step="1" aria-label="Music bed volume"><small id="bedVolV">10%</small></label>
 </div>
+<nav class="touch-bar" id="touchBar" aria-label="Scoring controls">
+  <button class="tb-pt" data-k="l" type="button">◀ Left point</button>
+  <button data-k="u" type="button">Undo</button>
+  <button data-k="s" type="button">Switch</button>
+  <button data-k="q" type="button">Pair</button>
+  <button data-k="n" type="button">Next</button>
+  <button class="tb-pt" data-k="r" type="button">Right point ▶</button>
+</nav>
 <script src="js/config.js"></script>
 <script src="js/common.js"></script>
 <script src="js/auth.js"></script>

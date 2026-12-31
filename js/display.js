@@ -768,6 +768,27 @@
     }
   });
 
+  // Touch scoring bar (tablets and phones): same actions as the keys, so scoring continues with no internet
+  (function touchBar() {
+    const bar = $('touchBar'); if (!bar) return;
+    if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) document.documentElement.classList.add('touch');
+    const run = {
+      l: () => act({ a: 'rally', side: 0 }),
+      r: () => act({ a: 'rally', side: 1 }),
+      u: () => act({ a: 'undo' }),
+      s: () => act({ a: 'swap' }),
+      q: () => showPair(true),
+      n: () => {
+        if (state.matchOver) act(state.queue && state.queue.on ? { a: 'q_next' } : { a: 'new' });
+        else if (state.gameOver) act({ a: 'next' });
+      }
+    };
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-k]'); if (!b) return;
+      const fn = run[b.dataset.k]; if (fn) fn();
+    });
+  })();
+
   // Bluetooth / USB game controller: works with no internet at all
   //   LB or D-pad left = left team · RB or D-pad right = right team · B = undo · Start/A = next game / new match
   (function gamepad() {
