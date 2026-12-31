@@ -129,6 +129,11 @@
     }
     start();
     window.addEventListener('online', () => { if (!peer || peer.destroyed) start(); else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} } });
+    // A hotspot with no internet never fires 'online', so also check the internet connection on a timer
+    setInterval(() => {
+      if (destroyed || typeof Peer === 'undefined') return;
+      if (!peer || peer.destroyed) start(); else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
+    }, 10000);
 
     // A phone linked offline (hotspot + QR handshake) hands us its data channel directly.
     let offN = 0;

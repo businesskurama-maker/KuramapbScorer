@@ -127,6 +127,8 @@
   /* ---------- Offline link (no internet): the phone's hotspot + a QR handshake with the laptop ---------- */
   let offlineLink = false;
   function joinOffline(text) {
+    // Remember the online code so this phone can rejoin the scoreboard over the internet once it is back
+    if (code && code !== 'OFFLINE' && code.length === 6) store.set('aopb.lastOnlineCode', code);
     leaving = false; offlineLink = true; code = 'OFFLINE';
     setMode('solo'); store.del('aopb.remoteCode'); history.replaceState(null, '', 'remote.html');
     if (link) link.destroy();
@@ -296,7 +298,7 @@
     leaving = true;
     const l = link; link = null; st = null; connected = false; authed = false;
     setTimeout(() => { try { l && l.destroy(); } catch (e) {} }, notify ? 600 : 0);
-    store.del('aopb.remoteCode'); store.del('aopb.remoteMode'); store.del('aopb.liveRef'); code = ''; setMode('solo'); $('actDone').classList.add('hidden');
+    store.del('aopb.remoteCode'); store.del('aopb.remoteMode'); store.del('aopb.liveRef'); store.del('aopb.lastOnlineCode'); code = ''; setMode('solo'); $('actDone').classList.add('hidden');
     $('status').classList.remove('ok', 'bad');
     history.replaceState(null, '', 'remote.html');
     setGate(null); closeSheet(); showJoin(msg || '');
@@ -1089,6 +1091,20 @@
   }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && code && link && !leaving) { if (!connected) relink('wake'); else { try { link.sendMsg({ t: 'rtt', at: Date.now() }); } catch (e) {} } } });
   window.addEventListener('online', () => { if (code && link && !connected && !leaving) relink('online'); });
+  /* Internet back after an offline (hotspot) link or a drop? Rejoin the scoreboard online by itself.
+     A hotspot with no internet never fires the browser's online event, so check the internet directly.
+     HEAD requests skip the service worker's cache, so this only succeeds when the site is really reachable. */
+  let netProbing = false;
+  setInterval(async () => {
+    const last = store.get('aopb.lastOnlineCode', '');
+    if (!last || leaving || link || connected || netProbing || document.hidden) return;
+    if (scanStream || !$('offAns').classList.contains('hidden')) return;   // don't interrupt a scan or the offline answer code
+    netProbing = true;
+    try {
+      const r = await fetch('./remote.html?net=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+      if (r.ok && !link && !connected && !leaving) { flash('Internet is back · reconnecting to the scoreboard'); join(last); }
+    } catch (e) { /* still offline */ } finally { netProbing = false; }
+  }, 8000);
   $('reconnNow') && ($('reconnNow').onclick = () => { flash('Reconnecting…'); relink('tap'); });
   /* Stuck connecting? After 15 s offer "Scan again" (the scoreboard may have restarted with a new code). */
   setInterval(() => {
